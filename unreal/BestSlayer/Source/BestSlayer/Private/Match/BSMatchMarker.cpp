@@ -17,6 +17,9 @@
 #include "GameFramework/PlayerController.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaRift.h"
+#include "Vfx/BSAaaTear.h"
+#include "Vfx/BSPortalPane.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -73,19 +76,13 @@ namespace
 	const FLinearColor MatchCloth(0.10f, 0.052f, 0.028f);
 	/** Retour du héros : durée du trait de lumière (s). */
 	constexpr float MatchReturnBeamS = 0.9f;
-	/** Lames de lumière du rideau d'une porte. */
-	constexpr int32 MatchCurtainBlades = 9;
 	/** Intensités des repères ramenées sous le blanc : le code couleur doit survivre au bloom. */
 	constexpr float MatchGlowK = 0.42f;
-	/** Lumière d'une porte : fermée, une lueur froide ; ouverte, sa teinte. Au-dessus, elle virait au blanc pur (captures du PC, 30/12). */
-	constexpr float MatchGateGlow = 2.2f;
-	/** Une pièce de porte plus près de l'œil que cela (cm) s'efface ; elle revient un peu plus loin, sans clignoter. */
-	constexpr float MatchGateHideCm = 190.f;
-	constexpr float MatchGateShowCm = 250.f;
-	/** Porte entre l'œil et le combat (cm) : ses traits de lumière naissent à la première distance et sont entiers à la seconde. Plus près, il ne reste que la pierre :
-	 *  un trait plein vu de près n'est plus de la lumière, c'est une barre peinte (captures du PC, 31/12). */
-	constexpr float MatchGateDimCm = 650.f;
-	constexpr float MatchGateFullCm = 1300.f;
+	/** Porte des vagues : rouge du corps à corps, comme les monstres qui en sortent ; repli de vfx.json > gate_tear > color. */
+	const FLinearColor MatchGate = FLinearColor(FColor(216, 20, 28));
+	/** Portée de sa lumière (cm), et âge sous lequel un ennemi tout proche vient d'en sortir (s). */
+	constexpr float MatchGateLightCm = 760.f;
+	constexpr float MatchBornS = 0.5f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
@@ -166,7 +163,7 @@ bool ABSMatchMarker::PutModel()
 	const BSMatchBlocks::EModel Which = Kind == EBSMatchMark::Altar ? BSMatchBlocks::EModel::Altar
 		: Kind == EBSMatchMark::Merchant ? BSMatchBlocks::EModel::Merchant
 		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest
-		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None; // une porte ne bloque personne
+		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None;
 	for (const FBSMarkerBlock& Block : BSMatchBlocks::Of(Which))
 	{
 		// Héros seuls : pions bloqués, tout le reste ignoré (caméra, coups, projectiles) ; hors navigation
@@ -222,43 +219,6 @@ void ABSMatchMarker::PutBeam(float FromZ)
 	Put(static_cast<int32>(MatchForm::Cylinder), Middle, FVector(10, 10, HighCm), FRotator::ZeroRotator, FMath::Lerp(Color, FLinearColor::White, 0.35f), 7.f);
 }
 
-void ABSMatchMarker::PutCurtain()
-{
-	for (int32 i = 0; i < MatchCurtainBlades; ++i)
-	{
-		// Fuseaux effilés aux deux bouts : des filets d'énergie, pas des barres
-		Curtain.Add(Put(static_cast<int32>(MatchForm::Sphere), FVector::ZeroVector, FVector(3, 5, 200), FRotator::ZeroRotator, Color, MatchGateGlow));
-	}
-	SpreadCurtain();
-	Light->SetRelativeLocation(FVector(110, 0, 170));
-}
-
-float ABSMatchMarker::GateAway() const
-{
-	const APlayerController* Viewer = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	if (!Viewer || !Viewer->PlayerCameraManager) { return 1.f; }
-	const float Far = static_cast<float>(FVector::Dist2D(Viewer->PlayerCameraManager->GetCameraLocation(), GetActorLocation()));
-	return FMath::Clamp((Far - MatchGateDimCm) / (MatchGateFullCm - MatchGateDimCm), 0.f, 1.f);
-}
-
-void ABSMatchMarker::SpreadCurtain()
-{
-	const float Away = GateAway();
-	const float K = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Opening, 0.f, 1.f), 2.f);
-	for (int32 i = 0; i < Curtain.Num(); ++i)
-	{
-		// De −1 à 1 ; les lames du bord restent les plus hautes, comme un rideau tiré
-		const float Way = static_cast<float>(i) / static_cast<float>(MatchCurtainBlades - 1) * 2.f - 1.f;
-		const float Side = Way < 0.f ? -1.f : 1.f;
-		const float Y = Way * 7.f + Side * FMath::Pow(FMath::Abs(Way), 0.55f) * 132.f * K;
-		const float Sway = FMath::Sin(Age * (1.3f + 0.21f * i) + 1.9f * i);
-		const float High = FMath::Lerp(150.f + 14.f * Sway, 190.f + 90.f * FMath::Abs(Way) + 12.f * Sway, K);
-		Curtain[i]->SetRelativeLocation(FVector(0.f, Y + 3.f * Sway * K, High * 0.5f + 6.f));
-		// Au loin la lame garde son trait ; de près elle s'affine jusqu'à disparaître
-		BSMatchShapes::Resize(Curtain[i], FVector(3.f, FMath::Lerp(4.f, 9.f, K), High) * FVector(FMath::Max(Away, 0.02f), FMath::Max(Away, 0.02f), 1.f));
-	}
-}
-
 void ABSMatchMarker::Build()
 {
 	const auto Form = [](MatchForm F) { return static_cast<int32>(F); };
@@ -266,22 +226,9 @@ void ABSMatchMarker::Build()
 	{
 	case EBSMatchMark::Rift:
 		Color = MatchRift;
-		// Fente dressée, encadrée d'éclats de pierre arrachés. Les deux corps simples ne restent que sans le dessin des effets
+		// Déchirure électrique dessinée par les effets (TearOpen). Les deux corps simples ne restent que sans le dessin des effets
 		Put(Form(MatchForm::Sphere), FVector(0, 0, 190), FVector(26, 96, 330), FRotator(0, 0, 7), Color, 9.f);
 		Put(Form(MatchForm::Sphere), FVector(2, 0, 190), FVector(28, 40, 270), FRotator(0, 0, 7), MatchRiftCore, 18.f);
-		// Éclats de roche arrachés qui flottent tout autour : deux pointes inégales par éclat, jamais deux pareils
-		for (int32 i = 0; i < 7; ++i)
-		{
-			const float Uneven = static_cast<float>((i * 5) % 7) / 6.f;
-			const float Turn = 51.4f * static_cast<float>(i) + 17.f * Uneven;
-			const float Girth = FMath::Lerp(22.f, 46.f, Uneven);
-			const float Long = FMath::Lerp(58.f, 26.f, Uneven);
-			const FVector At = FRotator(0.f, Turn, 0.f).Vector() * (118.f + 26.f * Uneven) + FVector(0, 0, 36.f + 47.f * static_cast<float>((i * 3) % 7));
-			const FRotator Lean(24.f * Uneven - 10.f, Turn, 30.f - 58.f * Uneven);
-			const FVector Axis = Lean.RotateVector(FVector::UpVector);
-			Put(Form(MatchForm::Cone), At + Axis * (Long * 0.5f), FVector(Girth, Girth * 0.7f, Long), Lean, MatchStone, 0.f);
-			Put(Form(MatchForm::Cone), At - Axis * (Long * 0.3f), FVector(Girth, Girth * 0.7f, Long * 0.6f), FRotationMatrix::MakeFromZ(-Axis).Rotator(), MatchStone, 0.f);
-		}
 		PutBeam(470.f);
 		Light->SetRelativeLocation(FVector(60, 0, 190));
 		break;
@@ -316,38 +263,12 @@ void ABSMatchMarker::Build()
 		Light->SetRelativeLocation(FVector(0, 0, 70));
 		break;
 	case EBSMatchMark::Gate:
-		Color = MatchCold;
-		if (PutModel())
-		{
-			// Porte modélisée : la lumière court dans la rainure des rails, devant et derrière
-			for (const float Side : {-1.f, 1.f})
-			{
-				for (const float Face : {-1.f, 1.f})
-				{
-					Put(Form(MatchForm::Cube), FVector(35 * Face, 172 * Side, 136), FVector(4, 5, 182), FRotator::ZeroRotator, Color, MatchGateGlow);
-				}
-			}
-			PutCurtain();
-			break;
-		}
-		for (const float Side : {-1.f, 1.f})
-		{
-			// Montants à redans, trait de lumière sur les deux faces : la porte se lit de l'arène comme de l'extérieur
-			Put(Form(MatchForm::Cube), FVector(0, 176 * Side, 20), FVector(86, 78, 40), FRotator::ZeroRotator, MatchStone, 0.f);
-			Put(Form(MatchForm::Cube), FVector(0, 176 * Side, 160), FVector(50, 48, 320), FRotator::ZeroRotator, MatchStone, 0.f);
-			Put(Form(MatchForm::Cone), FVector(0, 192 * Side, 392), FVector(40, 40, 120), FRotator(0, 0, 9 * Side), MatchStone, 0.f);
-			for (const float Face : {-1.f, 1.f})
-			{
-				Put(Form(MatchForm::Cube), FVector(26 * Face, 172 * Side, 168), FVector(5, 6, 236), FRotator::ZeroRotator, Color, MatchGateGlow);
-			}
-		}
-		// Linteau brisé au milieu, sa clé descend dans l'ouverture
-		for (const float Side : {-1.f, 1.f})
-		{
-			Put(Form(MatchForm::Cube), FVector(0, 88 * Side, 338), FVector(58, 190, 34), FRotator(0, 0, 5 * Side), MatchStone, 0.f);
-		}
-		Put(Form(MatchForm::Cube), FVector(0, 0, 334), FVector(66, 46, 62), FRotator(0, 0, 45), MatchIron, 0.f);
-		PutCurtain();
+		Color = GateColor(false);
+		// Déchirure électrique dessinée par les effets (GateOpen). Ces deux fuseaux ne restent que sans eux
+		Put(Form(MatchForm::Sphere), FVector(0, 0, 240), FVector(16, 60, 440), FRotator(0, 0, 5), Color, 6.f);
+		Put(Form(MatchForm::Sphere), FVector(2, 0, 240), FVector(14, 14, 380), FRotator(0, 0, 5), Color, 12.f);
+		Light->SetAttenuationRadius(MatchGateLightCm);
+		Light->SetRelativeLocation(FVector(110, 0, 190));
 		break;
 	case EBSMatchMark::Altar:
 		Color = MatchCold;
@@ -525,7 +446,7 @@ void ABSMatchMarker::SetOpen(bool bInOpen, bool bRift)
 {
 	bOpen = bInOpen;
 	bOpenRift = bRift;
-	Color = bRift ? MatchRift : MatchCold;
+	Color = Kind == EBSMatchMark::Gate ? GateColor(bRift) : bRift ? MatchRift : MatchCold;
 	Light->SetLightColor(Color);
 	if (Kind == EBSMatchMark::Gate)
 	{
@@ -625,12 +546,10 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		break;
 	}
 	case EBSMatchMark::Gate:
+		// Fuseaux de repli, puis la vraie déchirure
 		Opening = FMath::FInterpTo(Opening, bOpen ? 1.f : 0.f, DeltaSeconds, 5.f);
-		SetActorScale3D(FVector(1.f, 1.f, FMath::Max(Rise * Fade, 0.01f)));
-		Shine((0.35f + 0.5f * Pulse + 2.3f * Opening) * Fade);
-		SpreadCurtain();
-		ClearView();
-		Candela = (4.f + 24.f * Opening) * Fade;
+		Shine((0.35f + 0.5f * Pulse + 1.2f * Opening) * Fade);
+		Candela = GateOpen(DeltaSeconds, Fade);
 		break;
 	case EBSMatchMark::Finale:
 	{
@@ -685,24 +604,6 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	Light->SetIntensity(Candela);
 }
 
-void ABSMatchMarker::ClearView()
-{
-	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
-	if (!Viewer || !Viewer->PlayerCameraManager) { return; }
-	const FVector Eye = Viewer->PlayerCameraManager->GetCameraLocation();
-	ForEachComponent<UStaticMeshComponent>(false, [&Eye](UStaticMeshComponent* Piece)
-	{
-		// Une lame de lumière contre l'objectif barrait toute l'image et cachait le héros
-		const float Gap = FMath::Sqrt(static_cast<float>(Piece->Bounds.GetBox().ComputeSquaredDistanceToPoint(Eye)));
-		if (Gap < MatchGateHideCm) { Piece->SetVisibility(false); }
-		else if (Gap > MatchGateShowCm) { Piece->SetVisibility(true); }
-	});
-	if (GateAway() <= 0.f)
-	{
-		for (int32 i = 0; i < Glowing.Num(); ++i) { if (Shades[i].Glow > 0.f) { Glowing[i]->SetVisibility(false); } }
-	}
-}
-
 void ABSMatchMarker::BreakGround()
 {
 	// Une seule fois, au premier pas : la couleur de l'annonce est alors connue
@@ -720,6 +621,106 @@ void ABSMatchMarker::BreakGround()
 	Vfx->Play(Feet, Left, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::GroundBreak(Sim, Cfg, Feet, Lit, Left, SizeK, Seed); });
 }
 
+FLinearColor ABSMatchMarker::GateColor(bool bRift) const
+{
+	const ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	if (bRift) { return Vfx ? Vfx->GetConfig().GateTear.Color(TEXT("rift_color")) : MatchRift; }
+	return BSVfxDanger::Seen(Vfx ? Vfx->GetConfig().GateTear.Color(TEXT("color")) : MatchGate);
+}
+
+void ABSMatchMarker::FaceViewer(const FBSVfxSheet& Look, float DeltaSeconds)
+{
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (Viewer && Viewer->PlayerCameraManager)
+	{
+		// Une déchirure vue par la tranche disparaît : elle se tourne lentement vers le joueur
+		const FVector ToEye = Viewer->PlayerCameraManager->GetCameraLocation() - GetActorLocation();
+		TearYaw = BSAaaRift::Turn(Look, TearYaw, ToEye.Rotation().Yaw, DeltaSeconds);
+	}
+}
+
+void ABSMatchMarker::WatchBirths(float RadiusCm, float RestS)
+{
+	TArray<FOverlapResult> Overlaps;
+	FCollisionObjectQueryParams Types;
+	Types.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BSMatchMarkerBirths), false, this);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, GetActorLocation(), FQuat::Identity, Types, FCollisionShape::MakeSphere(RadiusCm), Params);
+	for (const FOverlapResult& Hit : Overlaps)
+	{
+		const AActor* Body = Hit.GetActor();
+		// Né à l'instant, et pas un héros qui revient : il sort d'ici. Un ennemi qui repasse devant n'y change rien
+		if (Body && Body->GetGameTimeSinceCreation() < MatchBornS && !Cast<IBSHeroDamageable>(Body) && !Born.Contains(Body))
+		{
+			if (Born.Num() > 64) { Born.Reset(); } // seuls les nés à l'instant comptent
+			Born.Add(Body);
+			// Un groupe sort au compte-gouttes : le souffle retombe avant de repartir, il ne reste jamais allumé
+			if (SurgeS < 0.f || SurgeS > RestS) { SurgeS = 0.f; }
+		}
+	}
+}
+
+bool ABSMatchMarker::HangPane()
+{
+	if (!bPaneAsked)
+	{
+		bPaneAsked = true;
+		Pane = UBSPortalPane::Hang(*this, TEXT("M_PortailPlaie"));
+	}
+	return Pane != nullptr;
+}
+
+float ABSMatchMarker::GateOpen(float DeltaSeconds, float Fade)
+{
+	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
+	OpenS = bOpen ? FMath::Max(OpenS, 0.f) + DeltaSeconds : -1.f;
+	if (!Vfx) { return (6.f + 24.f * Opening) * Fade; }
+	const FBSVfxSheet& Look = Vfx->GetConfig().GateTear;
+	if (SurgeS >= 0.f) { SurgeS += DeltaSeconds; }
+	BlockScanLeft -= DeltaSeconds;
+	if (bOpen && BlockScanLeft <= 0.f)
+	{
+		BlockScanLeft = 0.1f;
+		WatchBirths(Look.N(TEXT("spawn_radius_m"), 4.f) * 100.f, Look.N(TEXT("surge_s"), 0.45f) * 1.6f);
+	}
+	FaceViewer(Look, DeltaSeconds);
+	for (UStaticMeshComponent* Piece : Glowing) { Piece->SetVisibility(false); }
+	BSAaaTear::FTear Tear;
+	Tear.Foot = GetActorLocation();
+	Tear.Toward = FRotator(0.f, TearYaw, 0.f).Vector();
+	Tear.Color = Color;
+	Tear.TimeS = Age;
+	Tear.Crack = BSAaaTear::CrackAt(Look, Age);
+	// Annoncée de nouveau alors qu'elle est ouverte : les lèvres se rejoignent, elles ne sautent pas
+	OpenK = bOpen ? BSAaaTear::OpenAt(Look, OpenS) : FMath::FInterpTo(OpenK, 0.f, DeltaSeconds, 8.f);
+	Tear.Open = OpenK;
+	Tear.OpenS = OpenS;
+	Tear.Swung = FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(static_cast<float>(GetActorRotation().Yaw), TearYaw));
+	Tear.Fade = Fade;
+	Tear.SurgeS = SurgeS;
+	Tear.SizeK = SizeK;
+	Tear.EnergyRef = Vfx->GetEnergyRef();
+	Tear.Seed = FMath::RoundToInt(static_cast<float>(FMath::Abs(Tear.Foot.X * 0.13 + Tear.Foot.Y * 0.07))) % 997;
+	Tear.bCalm = Vfx->GetFlashGate().bPhotosensitive;
+	Light->SetWorldLocation(Tear.Foot + Tear.Toward * (110.0 * static_cast<double>(SizeK)) + FVector(0, 0, 190.0 * static_cast<double>(SizeK)));
+	float Candela = (12.f * Tear.Crack + 39.f * FMath::Min(Tear.Open, 1.f) + (Tear.bCalm ? 0.f : 36.f) * BSAaaTear::Surge(Look, SurgeS)) * Fade;
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (const APawn* Hero = Viewer ? Viewer->GetPawn() : nullptr)
+	{
+		// Un héros qui la traverse n'est jamais brûlé en blanc
+		const float M = 0.01f * static_cast<float>(FVector::Dist(Hero->GetActorLocation(), Light->GetComponentLocation()));
+		Candela = FMath::Min(Candela, BSSoftLamp::HeroLux * FMath::Max(M * M, 0.25f));
+	}
+	if (HangPane())
+	{
+		Pane->ShowTear(Look, Tear);
+		return Candela;
+	}
+	// La feuille est lue sur place : l'acteur des effets possède à la fois elle et ce dessin
+	Vfx->SetOverlay(GetFName(), [&Look, Tear](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaTear::Draw(Glow, Dust, Look, Tear, Eye); });
+	return Candela;
+}
+
 void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)
 {
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
@@ -728,13 +729,7 @@ void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)
 		return;
 	}
 	const FBSVfxSheet& Look = Vfx->GetConfig().MatchRift;
-	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
-	if (Viewer && Viewer->PlayerCameraManager)
-	{
-		// Une déchirure vue par la tranche disparaît : elle se tourne lentement vers le joueur, ses pierres restent en place
-		const FVector ToEye = Viewer->PlayerCameraManager->GetCameraLocation() - GetActorLocation();
-		TearYaw = BSAaaRift::Turn(Look, TearYaw, ToEye.Rotation().Yaw, DeltaSeconds);
-	}
+	FaceViewer(Look, DeltaSeconds);
 	for (int32 i = 0; i < FMath::Min(MatchRiftBodies, Glowing.Num()); ++i) { Glowing[i]->SetVisibility(false); }
 	BSAaaRift::FTear Tear;
 	Tear.Foot = GetActorLocation();
@@ -744,12 +739,19 @@ void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)
 	Tear.Fade = Fade;
 	Tear.SizeK = SizeK;
 	Tear.EnergyRef = Vfx->GetEnergyRef();
+	Tear.bCalm = Vfx->GetFlashGate().bPhotosensitive;
+	if (HangPane())
+	{
+		const FBSVfxSheet& Rip = Vfx->GetConfig().RiftTear;
+		Pane->ShowTear(Rip, BSAaaRift::AsGate(Look, Rip, Tear));
+		Tear.bBeamOnly = true;
+	}
 	// La feuille est lue sur place : l'acteur des effets possède à la fois elle et ce dessin
-	Vfx->SetOverlay(GetFName(), [&Look, Tear](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaRift::Draw(Glow, Dust, Look, Tear, Eye); });
+	Vfx->SetOverlay(GetFName(), [&Look, &Rip = Vfx->GetConfig().RiftTear, Tear](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaRift::Draw(Glow, Dust, Look, Rip, Tear, Eye); });
 }
 
 void ABSMatchMarker::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (ABSVfxWorld* Vfx = Kind == EBSMatchMark::Rift ? ABSVfxWorld::Find(this) : nullptr) { Vfx->SetOverlay(GetFName(), nullptr); }
+	if (ABSVfxWorld* Vfx = Kind == EBSMatchMark::Rift || Kind == EBSMatchMark::Gate ? ABSVfxWorld::Find(this) : nullptr) { Vfx->SetOverlay(GetFName(), nullptr); }
 	Super::EndPlay(Reason);
 }

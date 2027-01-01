@@ -8,6 +8,7 @@ class UPointLightComponent;
 class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UBSPortalPane;
 
 /** Repère de la partie dans l'arène. */
 enum class EBSMatchMark : uint8
@@ -26,7 +27,7 @@ enum class EBSMatchMark : uint8
 	Chest,
 	/** Ennemi annoncé : éclats qui sortent du sol. */
 	Spawn,
-	/** Porte de la vague : deux montants, dont la lumière monte à l'ouverture. */
+	/** Porte de la vague : l'air se fend le long d'un éclair, puis s'ouvre en rouge. */
 	Gate,
 	/** Retour du héros : trait de lumière, puis éclats qui tournent autour de lui tant qu'il est protégé. */
 	Return,
@@ -85,13 +86,18 @@ private:
 	bool bGroundBroken = false;
 	/** Faille : déchirure violette dessinée par les effets, tournée vers le joueur (Vfx/BSAaaRift.h). */
 	void TearOpen(float DeltaSeconds, float Fade);
-	/** Porte : écarte les lames de lumière du rideau selon Opening. */
-	void PutCurtain();
-	void SpreadCurtain();
-	/** Recul de l'œil par rapport à la porte : 0 dedans, 1 à pleine distance. */
-	float GateAway() const;
-	/** Porte : ses pièces collées à la caméra s'effacent, le combat reste visible à travers. */
-	void ClearView();
+	/** Porte : déchirure électrique (Vfx/BSAaaTear.h), fêlure à l'annonce puis grande ouverte. Rend l'éclat de sa lampe (cd). */
+	float GateOpen(float DeltaSeconds, float Fade);
+	/** Vitre qui peint la déchirure, accrochée au premier appel ; faux : matière absente, dessin en maillage gardé. */
+	bool HangPane();
+	UPROPERTY(Transient) TObjectPtr<UBSPortalPane> Pane;
+	bool bPaneAsked = false;
+	/** Rouge des monstres (adapté au daltonisme), ou violet pour une vague de Faille. */
+	FLinearColor GateColor(bool bRift) const;
+	/** Tourne la déchirure vers le joueur, sans à-coup. */
+	void FaceViewer(const struct FBSVfxSheet& Look, float DeltaSeconds);
+	/** Porte ouverte : un ennemi qui vient de naître tout près la fait souffler. Vaut aussi chez l'invité, sans rien envoyer. */
+	void WatchBirths(float RadiusCm, float RestS);
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
 	/** Règle l'éclat de pièces lumineuses, chacune gardant sa couleur et sa force propres ; Count < 0 : jusqu'à la dernière. */
 	void Shine(float K, int32 First = 0, int32 Count = -1);
@@ -112,8 +118,6 @@ private:
 	float FloatZ = 0.f;
 	/** Le flottant est le sceau du pacte (disque dressé) : il oscille moins et tourne debout. */
 	bool FloatingSeal = false;
-	/** Lames de lumière de la porte : jointes, une fente ; écartées, un passage ouvert. */
-	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Curtain;
 	/** Pièces du signe d'équipe : hauteur (cm) et taille gardées, quelle que soit la montée des éclats. */
 	struct FCrestPart
 	{
@@ -147,6 +151,12 @@ private:
 	bool bBeam = true;
 	float FadeLeft = -1.f;
 	float FadeTime = 0.25f;
-	/** Faille : cap de la déchirure (degrés). */
+	/** Faille et porte : cap de la déchirure (degrés). */
 	float TearYaw = 0.f;
+	/** Porte : temps depuis l'ouverture, puis depuis la dernière sortie d'un monstre (s) ; négatif : pas encore. */
+	float OpenS = -1.f;
+	float OpenK = 0.f;
+	float SurgeS = -1.f;
+	/** Ennemis déjà sortis d'ici. */
+	TSet<TWeakObjectPtr<const AActor>> Born;
 };

@@ -201,7 +201,7 @@ Push-Proofs "tests $($Resume['tests'])"
 
 # --- 3. Matériaux (personnages, zones, orbe, effets de coup) ------------------------------------------------------------
 $ok = @()
-$Scripts = @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py", "setup_aaa_materials.py")
+$Scripts = @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py", "setup_aaa_materials.py", "setup_portal_materials.py")
 $ScriptLimit = 900   # setup_materials.py compile dix maîtres et importe une trentaine d'images au premier passage
 if ($Retour) {
     # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)
@@ -238,7 +238,7 @@ function Move-AnciensSons {
 }
 if ($Retour) { $Resume["anciens sons"] = Move-AnciensSons }
 # Rapports d'un passage précédent : effacés, sinon un script planté montrerait l'ancien comme neuf (R29)
-$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "aaa_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json", "cour-build.json")
+$Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "aaa_materials.json", "portal_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json", "cour-build.json")
 foreach ($rapport in $Rapports) { Remove-Item -Force (Join-Path $Saved $rapport) -ErrorAction SilentlyContinue }
 foreach ($script in $Scripts) {
     if ((Left) -lt 90) { break }
@@ -264,7 +264,7 @@ if (Test-Path $matReport) {
     if ($gris.Count) { $Resume["materiaux"] += " ; ROUGE, SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
 # Matieres des effets et planches de flammes : sans elles, le jeu revient a des formes simples sans le dire
-foreach ($d in @(@("aaa_materials.json", "matieres des effets", "setup_aaa_materials.py"), @("play_materials.json", "matieres de jeu", "setup_play_materials.py"), @("vfx_materials.json", "matieres des coups", "setup_vfx_materials.py"))) {
+foreach ($d in @(@("aaa_materials.json", "matieres des effets", "setup_aaa_materials.py"), @("play_materials.json", "matieres de jeu", "setup_play_materials.py"), @("vfx_materials.json", "matieres des coups", "setup_vfx_materials.py"), @("portal_materials.json", "portails", "setup_portal_materials.py"))) {
     $rapportMat = Join-Path $Saved $d[0]
     if (Test-Path $rapportMat) {
         $manques = @((Get-Content $rapportMat -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ -and $_ -notmatch "\(facultatif\)" })

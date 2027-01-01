@@ -1,6 +1,6 @@
 """Vérifie sans Unreal les matériaux des effets AAA et des zones : python3 unreal/tools/aaa-preview/check_materials.py
 
-Un faux module `unreal` enregistre ce que créent setup_aaa_materials.py et setup_play_materials.py. Échoue si une erreur est
+Un faux module `unreal` enregistre ce que créent setup_aaa_materials.py, setup_play_materials.py et setup_portal_materials.py. Échoue si une erreur est
 rapportée, si un matériau ou un paramètre posé par le C++ manque, ou (pip install slangpy) si un nœud HLSL ne compile pas.
 Les noms de l'API d'Unreal eux-mêmes ne sont pas vérifiés : seul l'éditeur peut le faire.
 """
@@ -114,6 +114,8 @@ def run(name):
 def kind_of(src, out):
     """Type HLSL d'une sortie de nœud, comme Unreal le passe à un nœud Custom."""
     cls = src.cls.replace("MaterialExpression", "")
+    if cls == "TextureObjectParameter":
+        return "texture"
     if cls == "Custom":
         return WIDTH[src.props["output_type"]]
     if cls == "ComponentMask":
@@ -125,7 +127,7 @@ def kind_of(src, out):
     return "float4" if cls == "SceneTexture" else "float3"
 
 
-for script in ("setup_play_materials.py", "setup_aaa_materials.py"):
+for script in ("setup_play_materials.py", "setup_aaa_materials.py", "setup_portal_materials.py"):
     run(script)
 
 try:
@@ -142,18 +144,23 @@ for index, e in enumerate(customs):
             errors.append("{} : entrée {} non branchée".format(title, name))
             continue
         kind = kind_of(*e.links[name])
+        if kind == "texture":  # Unreal passe la texture et son échantillonneur
+            params.append("Texture2D {0}, SamplerState {0}Sampler".format(name))
+            args.append("tex{0}, sam{0}".format(name))
+            continue
         params.append("{} {}".format(kind, name))
         args.append("v{}{}".format(len(args), {"float": ".x", "float2": ".xy", "float3": ".xyz", "float4": ""}[kind]))
     out = WIDTH[e.props["output_type"]]
     pad = {"float": "float4(o, 0, 0, 1)", "float2": "float4(o, 0, 1)", "float3": "float4(o, 1)", "float4": "o"}[out]
-    text = ("struct FPar {{ float4 SvPosition; }};\nstruct FView {{ uint StateFrameIndexMod8; }};\nstatic FView View;\n{} Custom(FPar Parameters{})\n{{\n{}\n}}\n"
+    held = "".join("Texture2D tex{0};\nSamplerState sam{0};\n".format(a.split(",")[0][3:]) for a in args if a.startswith("tex"))
+    text = held + ("struct FPar {{ float4 SvPosition; }};\nstruct FView {{ uint StateFrameIndexMod8; }};\nstatic FView View;\n{} Custom(FPar Parameters{})\n{{\n{}\n}}\n"
             "float4 main({}) : SV_Target {{ FPar p; p.SvPosition = 0; {} o = Custom(p{}); return {}; }}\n").format(
         out, "".join(", " + p for p in params), e.props["code"], ", ".join("float4 v{0} : TEXCOORD{0}".format(i) for i in range(len(args))), out,
         "".join(", " + a for a in args), pad)
     if compiler:
         try:
             compiler.load_module_from_source("n{}".format(index), text)
-        except RuntimeError as error:
+        except Exception as error:
             errors.append("{} : {}".format(title, str(error)[:700]))
 
 # Chaque paramètre posé par le C++ existe, et chaque matériau qu'il charge est créé
@@ -182,6 +189,21 @@ for file, masters in WHERE.items():
         checked += 1
         if not any(parameter in known.get(m, ()) for m in ([choice] if isinstance(choice, str) else choice)):
             errors.append("{} : paramètre {} absent de {}".format(file, parameter, choice))
+
+# Vitres des portails : chaque réglage posé existe dans au moins une des trois matières, et chaque matière demandée est créée
+with open(os.path.join(PRIVATE, "BSPortalPane.cpp"), encoding="utf-8") as f:
+    cpp = f.read()
+panes = [known.get(m, set()) for m in ("M_PortailPlaie", "M_PortailArene", "M_PortailSouffle")]
+tear, gate = cpp.split("::ShowTear(")[1].split("::ShowGate(")
+for body, masters in ((tear, panes[:1]), (gate, panes[1:])):
+    for parameter in re.findall(r"(?:Set|ParameterValue)\(TEXT\(\"(\w+)\"\)", body):
+        checked += 1
+        errors.extend("BSPortalPane.cpp : paramètre {} absent".format(parameter) for m in masters if parameter not in m)
+for file in ("../Match/BSMatchMarker.cpp", "../UI/Menus/BSMenuHubActor.cpp"):
+    with open(os.path.join(PRIVATE, file), encoding="utf-8") as f:
+        for name in re.findall(r"TEXT\(\"(M_Portail\w+)\"\)", f.read()):
+            if "/Game/BestSlayer/Materials/Vfx/" + name not in assets:
+                errors.append("{} : {} attendu, jamais créé".format(file, name))
 
 for line in errors:
     print("ÉCHEC ", line)

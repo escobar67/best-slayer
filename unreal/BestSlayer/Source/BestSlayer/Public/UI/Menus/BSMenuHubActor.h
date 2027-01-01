@@ -15,6 +15,7 @@ class UPointLightComponent;
 class UProceduralMeshComponent;
 class UStaticMeshComponent;
 class USceneComponent;
+class UBSPortalPane;
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSMenuDummyHit, int32 /*Damage*/, const FString& /*Tag*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSMenuDummyPractice, FBSHubPractice::EBeat);
@@ -126,10 +127,15 @@ private:
 	TArray<int32> GroupOf;
 	bool bTongues = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
-	/** Tourbillon de la Porte, dessiné par l'acteur des effets ; sans lui, le voile uni reste. */
+	/** Déchirure électrique de la Porte, dessiné par l'acteur des effets ; sans lui, le voile uni reste. */
 	BSHubPortal::FPortal Vortex;
 	bool bVortex = false;
-	/** Confie le tourbillon à l'acteur des effets, dès qu'il est prêt ; le voile uni s'efface alors. */
+	/** La Porte peinte par sa matière, et ce qu'elle souffle devant les pierres ; nuls : dessin en maillage. */
+	UPROPERTY(Transient) TObjectPtr<UBSPortalPane> Gate;
+	UPROPERTY(Transient) TObjectPtr<UBSPortalPane> Breath;
+	/** Devant les claveaux (ils dépassent de 0,8 m), derrière celui qui s'approche. */
+	static constexpr float GateBreathCm = 130.f;
+	/** Confie la déchirure à l'acteur des effets, dès qu'il est prêt ; le voile uni s'efface alors. */
 	void RaiseVortex();
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;

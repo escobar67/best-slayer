@@ -353,8 +353,6 @@ private:
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UStaticMesh>> EventModels;
 	/** Coffre de la Faille modélisé (Data/match_models.json > breach_chest) ; nul : formes simples. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> ChestModel;
-	/** Porte des vagues modélisée (Data/match_models.json > gate). */
-	UPROPERTY(Transient) TObjectPtr<UStaticMesh> GateModel;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	FBSFlatJson BossJson;
 	/** Emblèmes des objets (assets/ui/cards/card_art.json), pour les menus. */

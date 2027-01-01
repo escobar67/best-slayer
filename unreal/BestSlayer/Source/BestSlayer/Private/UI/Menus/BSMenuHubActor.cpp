@@ -39,6 +39,7 @@
 #include "Hub/BSHubWaveFx.h"
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSPortalPane.h"
 
 namespace BSMenuHubActorDetail
 {
@@ -773,10 +774,15 @@ void ABSMenuHubActor::RaiseVortex()
 	bVortex = true;
 	Veil->SetVisibility(false);
 	Vortex.EnergyRef = Fx->GetEnergyRef();
+	Gate = UBSPortalPane::Hang(*this, TEXT("M_PortailArene"));
+	Breath = Gate ? UBSPortalPane::Hang(*this, TEXT("M_PortailSouffle")) : nullptr;
+	if (Breath) { Breath->SetTranslucentSortPriority(1); }
+	if (Gate) { return; }
 	// Retiré dans EndPlay : le dessin ne survit jamais au parvis
-	Fx->SetOverlay(GetFName(), [this](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	Fx->SetOverlay(GetFName(), [this, Fx](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 	{
 		Vortex.TimeS = Clock;
+		Vortex.bCalm = Fx->GetFlashGate().bPhotosensitive;
 		BSHubPortal::Draw(Glow, Dust, Vortex, Eye);
 	});
 }
@@ -825,6 +831,14 @@ void ABSMenuHubActor::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
 	RaiseVortex();
+	if (Gate)
+	{
+		ABSVfxWorld* Fx = ABSVfxWorld::Find(this);
+		Vortex.TimeS = Clock;
+		Vortex.bCalm = Fx && Fx->GetFlashGate().bPhotosensitive;
+		Gate->ShowGate(Vortex);
+		if (Breath) { Breath->ShowGate(Vortex, GateBreathCm); }
+	}
 	for (int32 I = 0; I < Flaring.Num(); ++I) { Hearths[Flaring[I]].H = FlareRest[I] * BSMenuHubLayout::FlareScale(Clock - FlareAt); }
 	if (Flaring.Num() > 0 && Clock - FlareAt > BSMenuHubLayout::FlareS) { Flaring.Reset(); }
 	if (bTongues)

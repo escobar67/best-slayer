@@ -241,7 +241,6 @@ bool ABSMatchDirector::TryStart()
 	// (convoi : events.json ; autel, marchand et coffre : Data/match_models.json, propre à Unreal)
 	EventModels.Reset();
 	ChestModel = nullptr;
-	GateModel = nullptr;
 	FBSFlatJson ModelJson;
 	TArray<FString> ModelErrors;
 	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/match_models.json")), ModelJson, ModelErrors); // sans lui : formes simples
@@ -251,7 +250,6 @@ bool ABSMatchDirector::TryStart()
 		if (UStaticMesh* Mesh = LoadMarkModel(Models.ForEvent(Def))) { EventModels.Add(Def.Id, Mesh); }
 	}
 	ChestModel = LoadMarkModel(Models.BreachChest);
-	GateModel = LoadMarkModel(Models.Gate);
 	TArray<FString> ArtErrors;
 	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
@@ -1025,7 +1023,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			if (!Gate)
 			{
 				const FVector Feet = FloorAt(E.Points[i]);
-				Gate = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Gate, Feet, (Center - Feet).Rotation().Yaw, 0.f, false, 1.f, GateModel);
+				Gate = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Gate, Feet, (Center - Feet).Rotation().Yaw, 0.f);
 				FMarkEntry Entry;
 				Entry.Group = MatchGateGroup;
 				Entry.Id = E.GateIds[i];
@@ -1033,21 +1031,29 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 				Marks.Add(Entry);
 			}
 			if (Gate) { Gate->SetOpen(bOpen, E.bRift); }
-			// La herse qui s'ouvre n'a pas le son de l'annonce ; deux au plus, elles s'ouvrent ensemble
-			if (bOpen && i < 2) { TeamSound(TEXT("gate_open"), true, FloorAt(E.Points[i]), true); }
+			// L'air qui se fend n'a pas le son de l'annonce ; deux au plus, elles s'ouvrent ensemble
+			if (bOpen && i < 2) { TeamSound(TEXT("match.gate_open"), false, FloorAt(E.Points[i]), true); }
 			else if (E.bWithSound && !bOpen && i < 2) { TeamSound(TEXT("match.gate_announce"), false, FloorAt(E.Points[i]), true); }
 		}
 		break;
 	}
 	case EBSWaveEventType::GatesClosed:
+	{
+		int32 Heard = 0;
+		for (const FMarkEntry& M : Marks)
+		{
+			const ABSMatchMarker* Gate = M.Group == MatchGateGroup ? M.Mark.Get() : nullptr;
+			if (Gate && Heard++ < 2) { TeamSound(TEXT("match.gate_close"), false, Gate->GetActorLocation(), true); }
+		}
 		DropMarks(MatchGateGroup, 0.8f);
 		break;
+	}
 	case EBSWaveEventType::PortalsClosed:
 		for (int32 i = Marks.Num() - 1; i >= 0; --i)
 		{
 			if (Marks[i].Group == MatchGateGroup && (E.GateIds.Num() == 0 || E.GateIds.Contains(Marks[i].Id)))
 			{
-				if (ABSMatchMarker* Gate = Marks[i].Mark.Get()) { Gate->Leave(0.8f); }
+				if (ABSMatchMarker* Gate = Marks[i].Mark.Get()) { TeamSound(TEXT("match.gate_close"), false, Gate->GetActorLocation(), true); Gate->Leave(0.8f); }
 				Marks.RemoveAt(i);
 			}
 		}
@@ -1638,7 +1644,7 @@ TArray<FBSMatchGuide> ABSMatchDirector::GetGuides() const
 		if (!Gate) { continue; }
 		bool bRift = false;
 		FBSMatchGuide Guide;
-		Guide.At = Gate->GetActorLocation() + FVector(0.0, 0.0, 200.0); // milieu de l'arche
+		Guide.At = Gate->GetActorLocation() + FVector(0.0, 0.0, 200.0); // milieu de la déchirure
 		Guide.bGate = true;
 		Guide.bAnnounced = !Gate->IsOpen(bRift);
 		Guide.Color = bRift ? MatchSayRift : MatchSaySteel;

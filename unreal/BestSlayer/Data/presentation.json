@@ -497,7 +497,10 @@
 			"/Game/BestSlayer/Materials/Vfx/M_AaaFlipMix.M_AaaFlipMix",
 			"/Game/BestSlayer/Materials/Vfx/M_AaaFlipFire.M_AaaFlipFire",
 			"/Game/BestSlayer/Materials/Vfx/M_AaaAir.M_AaaAir",
-			"/Game/BestSlayer/Materials/Vfx/M_AaaBeam.M_AaaBeam"
+			"/Game/BestSlayer/Materials/Vfx/M_AaaBeam.M_AaaBeam",
+			"/Game/BestSlayer/Materials/Vfx/M_PortailPlaie.M_PortailPlaie",
+			"/Game/BestSlayer/Materials/Vfx/M_PortailArene.M_PortailArene",
+			"/Game/BestSlayer/Materials/Vfx/M_PortailSouffle.M_PortailSouffle"
 		],
 		"overlays": [
 			"/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",

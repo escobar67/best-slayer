@@ -1332,7 +1332,6 @@ void FBSNetGuestWorld::LoadMarkModels()
 		const EBSMatchMark Kind = Def.Type == EBSMatchEventType::Altar ? EBSMatchMark::Altar : EBSMatchMark::Merchant;
 		if (UStaticMesh* Mesh = ABSMatchDirector::LoadMarkModel(Models.ForEvent(Def))) { MarkModels.Add(static_cast<int32>(Kind), TStrongObjectPtr<UStaticMesh>(Mesh)); }
 	}
-	if (UStaticMesh* Gate = ABSMatchDirector::LoadMarkModel(Models.Gate)) { MarkModels.Add(static_cast<int32>(EBSMatchMark::Gate), TStrongObjectPtr<UStaticMesh>(Gate)); }
 }
 
 AActor* FBSNetGuestWorld::MakeProp(UWorld& InWorld, const FBSNetEvent& E)

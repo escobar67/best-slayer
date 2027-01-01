@@ -1,35 +1,14 @@
 #include "Vfx/BSAaaRift.h"
 
-#include "Presentation/BSArrivalFx.h"
-
 namespace BSAaaRift
 {
-	namespace
-	{
-		/** Ajoute From à To en le ramenant à K autour du pied. */
-		void Shrink(const FBSVfxMesh& From, FBSVfxMesh& To, const FVector& Foot, double K)
-		{
-			const int32 Base = To.Vertices.Num();
-			for (const FVector& V : From.Vertices) { To.Vertices.Add(Foot + (V - Foot) * K); }
-			for (const int32 I : From.Triangles) { To.Triangles.Add(Base + I); }
-			for (const FLinearColor& C : From.Colors) { To.Colors.Add(C); }
-			for (const FVector2D& U : From.UVs) { To.UVs.Add(U); }
-		}
-
-		float ScaleOf(const FBSVfxSheet& Cfg, float SizeK) { return FMath::Max(Cfg.N(TEXT("draw_scale"), 0.42f) * SizeK, 0.01f); }
-	}
-
+	// Naît avec AgeS : l'éclair tombe (crack_s), puis les lèvres claquent
 	float Opening(const FBSVfxSheet& Cfg, float AgeS, float Fade)
 	{
-		const float Wake = FMath::Clamp(AgeS / FMath::Max(Cfg.N(TEXT("open_s"), 0.7f), 0.05f), 0.f, 1.f);
-		const float Breath = 1.f - Cfg.N(TEXT("breath"), 0.06f) * (0.5f + 0.5f * FMath::Sin(AgeS * 2.6f));
-		return Wake * Wake * (3.f - 2.f * Wake) * Breath * FMath::Clamp(Fade, 0.f, 1.f);
+		return BSAaaTear::OpenAt(Cfg, AgeS - Cfg.N(TEXT("crack_s"), 0.25f)) * FMath::Clamp(Fade, 0.f, 1.f);
 	}
 
-	float HeightCm(const FBSVfxSheet& Cfg, float SizeK)
-	{
-		return (Cfg.N(TEXT("portal.length"), 9.f) + Cfg.N(TEXT("portal.lift"), 0.5f)) * 100.f * ScaleOf(Cfg, SizeK);
-	}
+	float HeightCm(const FBSVfxSheet& Cfg, float SizeK) { return BSAaaTear::HeightCm(Cfg, SizeK); }
 
 	float Turn(const FBSVfxSheet& Cfg, float YawDeg, float WantedDeg, float Dt)
 	{
@@ -39,30 +18,37 @@ namespace BSAaaRift
 		return YawDeg + Off * (1.f - FMath::Exp(-Cfg.N(TEXT("turn_speed"), 2.2f) * FMath::Max(Dt, 0.f)));
 	}
 
-	void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FTear& Tear, const FVector& Camera)
+	BSAaaTear::FTear AsGate(const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear)
 	{
-		const float Open = Opening(Cfg, Tear.AgeS, Tear.Fade);
+		BSAaaTear::FTear Big;
+		Big.Foot = Tear.Foot;
+		Big.Toward = Tear.Toward;
+		Big.Color = Cfg.Color(TEXT("color"));
+		Big.TimeS = Tear.AgeS;
+		Big.Crack = BSAaaTear::CrackAt(Rip, Tear.AgeS);
+		Big.Open = Opening(Rip, Tear.AgeS, 1.f);
+		Big.OpenS = Tear.AgeS - Rip.N(TEXT("crack_s"), 0.25f);
+		Big.Fade = Tear.Fade;
+		Big.SizeK = Tear.SizeK;
+		Big.EnergyRef = Tear.EnergyRef;
+		Big.Seed = 2;
+		Big.bCalm = Tear.bCalm;
+		return Big;
+	}
+
+	void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear, const FVector& Camera)
+	{
+		const FLinearColor Violet = Cfg.Color(TEXT("color"));
+		if (!Tear.bBeamOnly) { BSAaaTear::Draw(Glow, Dust, Rip, AsGate(Cfg, Rip, Tear), Camera); }
+		const float Open = FMath::Clamp(Opening(Rip, Tear.AgeS, Tear.Fade), 0.f, 1.f);
 		if (Open <= 0.002f)
 		{
 			return;
 		}
-		const double K = static_cast<double>(ScaleOf(Cfg, Tear.SizeK));
-		BSArrivalFx::FRift Big;
-		Big.Foot = Tear.Foot;
-		Big.Toward = Tear.Toward;
-		Big.Open = Open;
-		Big.TimeS = Tear.AgeS;
-		Big.EnergyRef = Tear.EnergyRef;
-		FBSVfxMesh BigGlow, BigDust;
-		// Même réduction pour l'œil : les traits tournés vers la caméra le restent
-		BSArrivalFx::DrawRift(BigGlow, BigDust, Cfg, Big, Tear.Foot + (Camera - Tear.Foot) * (1.0 / K));
-		Shrink(BigGlow, Glow, Tear.Foot, K);
-		Shrink(BigDust, Dust, Tear.Foot, K);
 		// Trait vers le ciel, né de la pointe : la Faille se repère de l'autre bout de l'arène
-		const FVector Top = Tear.Foot + FVector(0, 0, static_cast<double>(HeightCm(Cfg, Tear.SizeK) * 0.97f));
+		const FVector Top = Tear.Foot + FVector(0, 0, static_cast<double>(HeightCm(Rip, Tear.SizeK) * 0.97f));
 		const float High = Cfg.N(TEXT("beam_height"), 15.f) * 100.f;
 		const FVector Side = FVector::CrossProduct(FVector(0, 0, 1), Top - Camera).GetSafeNormal();
-		const FLinearColor Violet = Cfg.Color(TEXT("color"));
 		constexpr int32 Steps = 10;
 		for (int32 Layer = 0; Layer < 2; ++Layer)
 		{
