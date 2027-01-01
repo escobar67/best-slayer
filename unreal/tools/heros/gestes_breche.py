@@ -103,8 +103,9 @@ def bake(folder, out_json, notes):
     one = part(take("Attack_Melee_A"), [(0, 0.03), (0.083, 0.115), (0.20, 0.195), (0.28, 0.25), (0.45, 0.46), (0.80, 0.87)])
     n = count(one)
     one = bend(one, "Hips", SPIN, -ramp(n, (0.10, 0), (0.28, 12), (0.60, 0)))
-    one = bend(one, "Spine1", SPIN, ramp(n, (0, 0), (0.09, 14), (0.20, 0), (0.32, -14), (0.60, 0)))
-    one = hands(one, right=np.stack([ramp(n, (0.09, 60), (0.18, 34), (0.26, -60)), ramp(n, (0.09, -6), (0.18, 58), (0.28, 36), (0.42, 18)), ramp(n, (0.09, 12), (0.20, 2), (0.32, -24))], 1),
+    one = bend(one, "Spine1", SPIN, ramp(n, (0, 0), (0.09, 16), (0.19, -16), (0.32, -22), (0.60, 0)))
+    one = bend(one, "Hips", SIDE, -ramp(n, (0.10, 0), (0.19, 12), (0.40, 12), (0.60, 0)))
+    one = hands(one, right=np.stack([ramp(n, (0.09, 60), (0.145, 30), (0.195, -52), (0.28, -66)), ramp(n, (0.09, -6), (0.145, 58), (0.20, 44), (0.32, 20)), ramp(n, (0.09, 12), (0.20, 4), (0.34, -20))], 1),
                 w=ramp(n, (0.02, 0), (0.09, 1), (0.34, 1), (0.60, 0)))
     k.keep("kit__combo_1", "Steel Attack_Melee_A, crochet du droit qui traverse", settle(one, 0.42), impact=0.20, how="fixe")
 
@@ -120,11 +121,13 @@ def bake(folder, out_json, notes):
     slam = part(take("Ability_GroundSmash_End"), [(0, 0.06), (0.08, 0.225), (0.24, 0.36), (0.66, 0.80)])
     three = join([(rise, 0), (slam, 0.07)])
     n = count(three)
-    three = bend(three, "Hips", SIDE, ramp(n, (0, 0), (0.15, -12), (0.25, 0)))
-    three = bend(three, "Spine", SIDE, -ramp(n, (0.18, 0), (0.25, 16), (0.45, 16), (0.70, 0)))
+    three = bend(three, "Hips", SIDE, ramp(n, (0, 0), (0.15, -12), (0.25, -14), (0.36, -14), (0.62, 0)))
+    three = bend(three, "Spine", SIDE, -ramp(n, (0.18, 0), (0.25, 34), (0.31, 30), (0.38, 36), (0.62, 0)))
+    three = bend(three, "Head", SIDE, -ramp(n, (0.18, 0), (0.25, 30), (0.42, 34), (0.70, 0)))
+    three = shift(three, z=-ramp(n, (0.25, 0), (0.30, 8), (0.38, -4), (0.62, 0)))
     three = hands(three, left=(56, 6, 58), right=(56, 6, 58), w=ramp(n, (0.03, 0), (0.12, 1), (0.17, 1), (0.23, 0)))
-    three = hands(three, left=(64, 30, -34), right=(64, 30, -34), w=ramp(n, (0.18, 0), (0.25, 1), (0.46, 1), (0.70, 0)))
-    k.keep("kit__combo_3", "Steel GuardBreak_A puis GroundSmash_End, deux poings levés puis abattus de chaque côté", settle(three, 0.48), impact=0.25, how="fixe")
+    three = hands(three, left=(64, 30, -34), right=(64, 30, -34), w=ramp(n, (0.18, 0), (0.25, 1), (0.34, 1), (0.54, 0)))
+    k.keep("kit__combo_3", "Steel GuardBreak_A puis GroundSmash_End, deux poings levés puis abattus de chaque côté", settle(three, 0.31), impact=0.25, how="fixe")
 
     # --- charge relâchée : part de la charge du modèle, tout le corps pousse les deux remparts ---
     hold = pack.model_clip("kit__charge_hold", FPS)
@@ -137,10 +140,11 @@ def bake(folder, out_json, notes):
     push = bend(push, "Hips", SIDE, ramp(n, (0, 0), (0.10, 20), (0.24, 26), (0.38, 20), (0.62, 0)))
     push = bend(push, "Head", SIDE, -ramp(n, (0, 0), (0.10, 12), (0.38, 12), (0.62, 0)))
     push = bend(push, "Hips", SPIN, ramp(n, (0.03, 0), (0.10, 10), (0.34, 10), (0.62, 0)))
-    push = hands(push, left=np.stack([ramp(n, (0.05, 30), (0.11, 60), (0.24, 68)), ramp(n, (0.05, 20), (0.11, 48), (0.24, 40)), ramp(n, (0.05, -10), (0.11, 16), (0.24, 20))], 1),
-                 right=np.stack([ramp(n, (0.05, 30), (0.11, 60), (0.24, 68)), ramp(n, (0.05, 20), (0.11, 48), (0.24, 40)), ramp(n, (0.05, -10), (0.11, 6), (0.24, 10))], 1),
-                 w=ramp(n, (0.03, 0), (0.10, 1), (0.34, 1), (0.60, 0)))
-    k.keep("kit__charge_release", "charge du modèle puis Steel Ability_Bash, les deux bras poussent et s'écartent", settle(push, 0.38), impact=0.10, how="fixe")
+    def drive(late, out, front, up):
+        return np.stack([ramp(n, (0.04 + late, 30), (0.10 + late, out), (0.26 + late, out + 5)), ramp(n, (0.04 + late, 16), (0.10 + late, front), (0.26 + late, front - 6)), ramp(n, (0.04 + late, -10), (0.10 + late, up), (0.26 + late, up + 5))], 1)
+    push = hands(push, left=drive(0, 44, 54, 30), w=ramp(n, (0.03, 0), (0.09, 1), (0.32, 1), (0.60, 0)))
+    push = hands(push, right=drive(0.035, 46, 50, 16), w=ramp(n, (0.03, 0), (0.11, 1), (0.36, 1), (0.62, 0)))
+    k.keep("kit__charge_release", "charge du modèle puis Steel Ability_Bash, les deux bras poussent et s'écartent", settle(push, 0.28), impact=0.10, how="fixe")
     joins["charge vers relâché"] = gaps(k.at("kit__charge_release", 0)[1], 0, pack.world(first, first), 0)
 
     ram = part(take("Ability_CowCatcher_Charge"), [(0, 0.12), (0.2167, 0.30), (0.2667, 0.36), (0.70, 0.86)])
