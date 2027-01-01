@@ -48,7 +48,7 @@ namespace
 	/** Plan du héros à terre (s). */
 	constexpr float MatchDownShotS = 2.6f;
 	/** Ultime de Sévère : bras levés et flammes tiennent dans l'image, on voit qui brûle (cm de recul, tenue après le lâcher en s). */
-	constexpr float MatchCrownArmCm = 210.f;
+	constexpr float MatchCrownArmCm = 150.f;
 	constexpr float MatchCrownHoldS = 0.9f;
 }
 
