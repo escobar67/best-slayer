@@ -13,6 +13,7 @@ import unreal
 
 FPS = 30
 OUT = os.environ["BS_FILM_SORTIE"]
+OS = ["Hips", "Spine2", "Head"] + [s + b for s in ("Left", "Right") for b in ("Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase")]      # suivis par mesurer_gestes.py
 HEROS = os.environ.get("BS_FILM_HEROS") or "fantassin"
 PACK = "/Game/BestSlayer/AnimationsParagon/%s/" % HEROS
 LIB, SYS = unreal.GameplayStatics, unreal.SystemLibrary
@@ -153,6 +154,11 @@ class Film:
             foe.set_actor_enable_collision(True)
             foe.set_actor_tick_enabled(False)
 
+    def bone(self, mesh, name):
+        """Position (cm) et quaternion de l'os, dans le monde."""
+        here, turn = mesh.get_socket_location("mixamorig_" + name), mesh.get_socket_quaternion("mixamorig_" + name)
+        return [round(v, 2) for v in (here.x, here.y, here.z)] + [round(v, 4) for v in (turn.x, turn.y, turn.z, turn.w)]
+
     def hurt(self, amount):
         if amount < 99999 and self.index < len(SCENE) and not SCENE[self.index][0].startswith("_"):
             self.notes.append("%s : PV avant le coup %.0f" % (SCENE[self.index][0], self.rig.get_health()))
@@ -263,7 +269,9 @@ class Film:
             self.log.append({"moment": name, "t": round(now, 3), "geste": self.show.get_playing_clip(), "héros_z": round(self.hero.get_actor_location().z, 1),
                              "corps_z": round(mesh.get_editor_property("relative_location").z, 1),       # hauteurs (cm) comptées depuis le centre du héros
                              "os_z": [height(mesh.get_socket_location("mixamorig_" + b)) for b in ("Hips", "Head", "LeftFoot", "RightFoot", "LeftHand", "RightHand")],
-                             "pieds_xy": [[round(p.x, 1), round(p.y, 1)] for p in (mesh.get_socket_location("mixamorig_" + b) for b in ("LeftToeBase", "RightToeBase"))]})
+                             "pieds_xy": [[round(p.x, 1), round(p.y, 1)] for p in (mesh.get_socket_location("mixamorig_" + b) for b in ("LeftToeBase", "RightToeBase"))],
+                             "héros_xy": [round(self.hero.get_actor_location().x, 1), round(self.hero.get_actor_location().y, 1)],
+                             "os": [self.bone(mesh, b) for b in OS]})
             SYS.execute_console_command(self.world, "shot")
         self.clock += 1
         if self.clock >= span * FPS:

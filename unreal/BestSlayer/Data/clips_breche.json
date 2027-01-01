@@ -89,6 +89,12 @@
    },
    "loop": false
   },
+  "kit__plunge_land": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
   "kit__hit_front": {
    "meta": {},
    "loop": false

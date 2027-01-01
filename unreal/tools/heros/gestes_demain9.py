@@ -2,8 +2,8 @@
 
   BS_HEROS_GLB=<chr_demain_9_tripo_jeu.glb> python gestes_demain9.py <BS_Packs/Saved/reciblage/demain_9> <clips_demain_9.json> <chiffres.json>
 Écrit cuit/<geste>.json (repris par recibler_packs.py > cuire). Mêmes noms et durées que les gestes du modèle.
-Seuls les gestes faibles du relevé sont refaits : coups reçus, piqué et sa réception, élan d'ultime, saut et pose en l'air.
-Restent ceux du modèle : attente, course, tous les coups de pied, esquive, compétence, rebond, pas d'ultime, mort.
+Seuls les gestes faibles du relevé sont refaits : attente, coups 2 et 3, coups reçus, piqué et sa réception, élan d'ultime, saut et chute.
+Restent ceux du modèle : course, coup 1 et autres coups de pied, esquive, compétence, rebond, pas d'ultime, mort.
 Repère : composant d'Unreal, cm, face à +Y, gauche +X. Aucun geste de pack n'entre dans le dépôt (licence Unreal).
 """
 import json
@@ -46,7 +46,23 @@ def bake(folder, out_json, notes):
     def closed(tracks):
         return {b: np.concatenate([v[:-1], v[:1]]) for b, v in tracks.items()}
 
-    rest = pack.model_clip("Idle_Loop", FPS)
+    # --- attente : poids sur la hanche droite, avant-bras levés, rebond sur l'avant du pied ---
+    plain = pack.model_clip("Idle_Loop", FPS)[1]
+    n = count(plain)
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    planted = {s: np.repeat(v[:1], n, 0) for s, v in feet(plain).items()}
+    planted = {"Left": planted["Left"] + [5, 10, 0], "Right": planted["Right"] + [-5, -8, 0]}
+    bounce = np.abs(np.sin(2 * a)) ** 1.5
+    pose = shift(plain, x=-4 + 2.0 * np.sin(a), y=1.5 * np.sin(a + 0.6), z=-8 + 2.4 * bounce)
+    pose = bend(pose, "Hips", ROLL, -4 - 1.5 * np.sin(a))
+    pose = bend(pose, "Hips", SPIN, 14.0)
+    pose = bend(pose, "Spine1", ROLL, 6 + 2.0 * np.sin(a - 0.5))
+    pose = bend(pose, "Spine1", SIDE, 6 - 2.0 * bounce)
+    pose = bend(pose, "Head", SPIN, -14 + 2.0 * np.sin(a + 1.0))
+    pose = hand(pose, "Left", np.stack([36 + 1.5 * np.sin(a), 24 + 2 * np.sin(2 * a - 0.6), -16 + 3 * np.sin(2 * a - 0.9)], 1))
+    pose = hand(pose, "Right", np.stack([38 + 1.5 * np.sin(a + 1), 4 + 2 * np.sin(2 * a - 0.3), -30 + 3 * np.sin(2 * a - 0.6)], 1))
+    k.keep("Idle_Loop", "attente du modèle, poids sur une hanche, garde basse, rebond souple", closed(pack.reach(pose, planted)), loop=True)
+    rest = ((n - 1) / FPS, closed(pack.reach(pose, planted)))
     still = lambda n: {b: np.repeat(v, n, 0) for b, v in sample(rest, [0.0]).items()}
 
     def settle(tracks, begin):
@@ -78,16 +94,28 @@ def bake(folder, out_json, notes):
     air = bend(air, "Hips", SIDE, 9.0)
     air = hand(air, "Left", np.stack([44 + 2 * np.sin(a), -16 + 3 * np.sin(a), -16 + 4 * np.sin(2 * a)], 1))
     air = hand(air, "Right", np.stack([46 + 2 * np.sin(a), 12 + 3 * np.sin(a + 1), 20 + 4 * np.sin(2 * a + 1)], 1))
-    k.keep("Jump_Loop", "Greystone Jump_Fall, genou gauche monté, un bras haut devant, un bras bas derrière", air, loop=True, feet=False)
-    top = {b: v[:1] for b, v in air.items()}
+    top = {b: v[:1] for b, v in air.items()}                     # sommet : ramassé, bras écartés
+    top = bend(bend(top, "LeftUpLeg", SIDE, -46.0), "LeftLeg", SIDE, 46.0)
+    top = bend(bend(top, "RightUpLeg", SIDE, -56.0), "RightLeg", SIDE, 66.0)
+    top = hand(hand(top, "Left", (56, -4, 10)), "Right", (56, 4, 2))
+    # chute : les jambes cherchent le sol, les bras montent, le regard descend
+    air = bend(bend(air, "LeftUpLeg", SIDE, 20.0), "LeftLeg", SIDE, -24.0)
+    air = bend(air, "RightUpLeg", SIDE, 4.0)
+    air = bend(bend(air, "Spine1", SIDE, 10.0), "Head", SIDE, 8.0)
+    air = hand(air, "Left", np.stack([50 + 2 * np.sin(a), -10 + 3 * np.sin(a), 30 + 5 * np.sin(2 * a)], 1))
+    air = hand(air, "Right", np.stack([54 + 2 * np.sin(a), 6 + 3 * np.sin(a + 1), 42 + 5 * np.sin(2 * a + 1)], 1))
+    k.keep("Jump_Loop", "Greystone Jump_Fall : jambes vers le sol, bras hauts", closed(air), loop=True, feet=False)
+    down = {b: v[:1] for b, v in closed(air).items()}
 
     leap = join([(part(k.take("Jump_Start", "greystone"), [(0, 0.10), (0.05, 0.15), (0.17, 0.28)]), 0), (part(k.take("Jump_Apex", "greystone"), [(0, 0.0), (0.33, 0.23)]), 0.08)])
     n = count(leap)
     leap = afloat(leap, 0.2)
-    leap = bend(leap, "LeftUpLeg", SIDE, -ramp(n, (0, 0), (0.12, 34), (0.5, 20)))
-    leap = bend(leap, "LeftLeg", SIDE, ramp(n, (0, 0), (0.12, 50), (0.5, 30)))
-    leap = {b: between(v, np.repeat(top[b], n, 0), ramp(n, (0.22, 0), (0.48, 1))) for b, v in leap.items()}
-    k.keep("kit__jump_start", "Greystone Jump_Start puis Jump_Apex, bras lancés, genou qui monte", leap, feet=False)
+    leap = bend(leap, "LeftUpLeg", SIDE, -ramp(n, (0, 0), (0.10, 44), (0.5, 20)))
+    leap = bend(leap, "LeftLeg", SIDE, ramp(n, (0, 0), (0.10, 60), (0.5, 30)))
+    leap = hand(leap, "Right", (34, 10, 56), ramp(n, (0.01, 0), (0.08, 1), (0.20, 1), (0.30, 0)))      # montée : étiré, un bras au ciel
+    leap = hand(leap, "Left", (46, -22, -34), ramp(n, (0.01, 0), (0.08, 1), (0.20, 1), (0.30, 0)))
+    leap = {b: between(between(v, np.repeat(top[b], n, 0), ramp(n, (0.15, 0), (0.29, 1))), np.repeat(down[b], n, 0), ramp(n, (0.34, 0), (0.5, 1))) for b, v in leap.items()}
+    k.keep("kit__jump_start", "Greystone Jump_Start puis Jump_Apex : étiré, ramassé au sommet, jambes qui descendent", leap, feet=False)
     joins["saut (fin) vers en l'air"] = gaps(k.at("kit__jump_start", 0.5)[1], 0, k.at("Jump_Loop", 0)[1], 0)
 
     # --- piqué : coup de pied sauté en diagonale ; la ligne va de la main gauche (haut) au pied droit (bas, devant) ---
@@ -144,6 +172,24 @@ def bake(folder, out_json, notes):
     info = k.report["temps__incantation"]
     info["tour_source_deg"] = round(float(yaw[-1] - yaw[0]))
 
+    # --- coup 2 du modèle, buste redressé de moitié : la jambe reste où elle était et se détache du torse ---
+    two = pack.model_clip("kit__combo_2", FPS)[1]
+    n = count(two)
+    dst, ground = pack.world(two, two), feet(two)
+    bones = [(s + up, s + low) for s in ("Left", "Right") for up, low in (("UpLeg", "Leg"), ("Leg", "Foot"), ("Foot", "ToeBase"))]
+    way = {up: dst[M + low][:, :3] - dst[M + up][:, :3] for up, low in bones}
+    stay = min(("Left", "Right"), key=lambda s: dst[M + s + "Foot"][int(0.16 * FPS), 2])
+    two = point(two, "Hips", "Spine2", (0, 0.15, 1), 0.5 * ramp(n, (0, 0.6), (0.08, 1), (0.34, 1), (0.46, 0.4)))
+    for up, low in bones:
+        two = point(two, up, low, way[up])
+    two = bend(two, "Head", SIDE, ramp(n, (0, 0), (0.1, -8), (0.46, 0)))
+    arm = "Right" if stay == "Left" else "Left"
+    sign, w = (1 if arm == "Left" else -1), 0.95 * ramp(n, (0.02, 0), (0.09, 1), (0.24, 1), (0.36, 0))
+    way = np.stack([sign * ramp(n, (0.07, 0.95), (0.17, 0.66), (0.28, 0.30)), ramp(n, (0.07, 0.0), (0.17, 0.72), (0.28, 0.90)), ramp(n, (0.07, 0.15), (0.17, 0.36), (0.28, 0.0))], 1)
+    two = point(point(two, arm + "UpLeg", arm + "Leg", way, w), arm + "Leg", arm + "Foot", way, w)      # le pied passe par le côté libre, hors de la silhouette
+    two = hand(two, arm, (34, -24, 46), ramp(n, (0.02, 0), (0.10, 1), (0.30, 1), (0.44, 0)))      # bras levé : il ne cache plus le pied
+    k.keep("kit__combo_2", "coup 2 du modèle, buste redressé de moitié, pied qui fauche par le côté", pack.reach(two, {stay: ground[stay]}), impact=0.1794, how="fixe")
+
     # --- coup 3 du modèle, bassin ouvert : de dos, la jambe qui frappe passait derrière le torse ---
     three = pack.model_clip("kit__combo_3", FPS)[1]
     n = count(three)
@@ -155,8 +201,14 @@ def bake(folder, out_json, notes):
     three = bend(three, "Spine", SPIN, -26 * out)
     three = bend(three, kick + "UpLeg", SPIN, 30 * out)      # la cuisse part encore de côté : le pied sort de la silhouette
     stay = "Right" if kick == "Left" else "Left"
+    sign, w = (1 if kick == "Left" else -1), ramp(n, (0.05, 0), (0.15, 1), (0.30, 1), (0.44, 0))
+    three = bend(three, "Hips", ROLL, -sign * 10 * w)
+    way = np.stack([sign * ramp(n, (0.12, 0.62), (0.34, 0.40)), ramp(n, (0.12, 0.76), (0.34, 0.86)), ramp(n, (0.12, 0.10), (0.20, 0.30), (0.34, 0.14))], 1)
+    three = point(point(three, kick + "UpLeg", kick + "Leg", way, 0.9 * w), kick + "Leg", kick + "Foot", way, 0.9 * w)      # la jambe vise l'ennemi, décalée du torse
+    three = hand(three, stay, np.stack([ramp(n, (0.1, 60), (0.2, 72), (0.4, 62)), ramp(n, (0.1, 8), (0.2, -12), (0.4, 0)), ramp(n, (0.1, 4), (0.2, 14), (0.4, 0))], 1), w)
+    three = hand(three, kick, (40, -34, -28), w)
     three = pack.reach(three, {stay: ground[stay]})
-    k.keep("kit__combo_3", "coup 3 du modèle, bassin ouvert de 38° du côté de la jambe qui frappe", three, impact=0.1794, how="fixe")
+    k.keep("kit__combo_3", "coup 3 du modèle, jambe vers la cible, bras opposé écarté", three, impact=0.1794, how="fixe")
 
     # --- coups reçus : pieds de l'attente plantés ; le jeu entre à 0,05 s (léger) et 0,08 s (lourd) ---
     n = int(round(0.3333 * FPS)) + 1

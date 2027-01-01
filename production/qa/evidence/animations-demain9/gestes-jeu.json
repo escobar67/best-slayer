@@ -1,21 +1,30 @@
 {
  "gestes": {
-  "Jump_Loop": {
-   "source": "Greystone Jump_Fall, genou gauche monté, un bras haut devant, un bras bas derrière",
+  "Idle_Loop": {
+   "source": "attente du modèle, poids sur une hanche, garde basse, rebond souple",
    "images_par_s": 60,
    "duree_s": 2.5,
    "boucle": true,
-   "pied_le_plus_bas_cm": 2.96,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 0.1,
+   "raccord_boucle_cm": 0.0
+  },
+  "Jump_Loop": {
+   "source": "Greystone Jump_Fall : jambes vers le sol, bras hauts",
+   "images_par_s": 60,
+   "duree_s": 2.5,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 4.19,
    "secousse_main_cm": 0.0,
    "raccord_boucle_cm": 0.0
   },
   "kit__jump_start": {
-   "source": "Greystone Jump_Start puis Jump_Apex, bras lancés, genou qui monte",
+   "source": "Greystone Jump_Start puis Jump_Apex : étiré, ramassé au sommet, jambes qui descendent",
    "images_par_s": 60,
    "duree_s": 0.5,
    "boucle": false,
-   "pied_le_plus_bas_cm": -5.46,
-   "secousse_main_cm": 6.3
+   "pied_le_plus_bas_cm": -4.58,
+   "secousse_main_cm": 14.6
   },
   "kit__dive": {
    "source": "Kwang Knockback_Bwd retourné en coup de pied sauté, jambe droite tendue en diagonale",
@@ -32,7 +41,7 @@
    "duree_s": 0.6333,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 3.9
+   "secousse_main_cm": 4.1
   },
   "temps__incantation": {
    "source": "Gideon Blackhole_Start : ramassé, vrille d'un tour, bras qui s'ouvrent",
@@ -43,13 +52,22 @@
    "secousse_main_cm": 77.4,
    "tour_source_deg": 306
   },
-  "kit__combo_3": {
-   "source": "coup 3 du modèle, bassin ouvert de 38° du côté de la jambe qui frappe",
+  "kit__combo_2": {
+   "source": "coup 2 du modèle, buste redressé de moitié, pied qui fauche par le côté",
    "images_par_s": 60,
    "duree_s": 0.4667,
    "boucle": false,
-   "pied_le_plus_bas_cm": 0.0,
-   "secousse_main_cm": 3.9,
+   "pied_le_plus_bas_cm": 1.2,
+   "secousse_main_cm": 14.9,
+   "impact_s": 0.179
+  },
+  "kit__combo_3": {
+   "source": "coup 3 du modèle, jambe vers la cible, bras opposé écarté",
+   "images_par_s": 60,
+   "duree_s": 0.4667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 5.3,
    "impact_s": 0.179
   },
   "kit__hit_front": {
@@ -57,8 +75,8 @@
    "images_par_s": 60,
    "duree_s": 0.3333,
    "boucle": false,
-   "pied_le_plus_bas_cm": 0.0,
-   "secousse_main_cm": 16.3
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 18.6
   },
   "kit__hit_heavy": {
    "source": "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant",
@@ -66,7 +84,7 @@
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 9.0
+   "secousse_main_cm": 11.1
   }
  },
  "raccords_cm": {
@@ -77,20 +95,20 @@
    "RightHand": 0.0
   },
   "kit__hit_front (fin) vers attente": {
-   "LeftFoot": 1.1,
-   "RightFoot": 1.0,
+   "LeftFoot": 1.3,
+   "RightFoot": 1.6,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
   "kit__hit_heavy (fin) vers attente": {
-   "LeftFoot": 0.1,
-   "RightFoot": 0.2,
+   "LeftFoot": 0.4,
+   "RightFoot": 1.1,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
   "kit__dive_land (fin) vers attente": {
-   "LeftFoot": 0.0,
-   "RightFoot": 0.4,
+   "LeftFoot": 0.3,
+   "RightFoot": 1.3,
    "LeftHand": 0.0,
    "RightHand": 0.0
   }
