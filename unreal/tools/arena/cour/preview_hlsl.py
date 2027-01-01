@@ -113,7 +113,7 @@ struct Tx
 #define Texture2DSampleGrad(T, S, U, X, Y) T.get(U, log2(max(max(length(X), length(Y)) * T.size, 1.0)))
 #define RAYHITGROUPSHADER 1
 """
-PIN = {"Pos": "I[0].xyz", "VN": "I[1].xyz", "VC": "I[2].xyz", "VA": "I[2].w", "Uv": "I[3].xy", "TimeS": "gTime", "CamVec": "I[0].xyz",
+PIN = {"Pos": "I[0].xyz", "PosX": "(70.0 * gPix).xxx", "PosY": "(70.0 * gPix).xxx", "VN": "I[1].xyz", "VC": "I[2].xyz", "VA": "I[2].w", "Uv": "I[3].xy", "TimeS": "gTime", "CamVec": "I[0].xyz",
        "SunDir": None, "Right": "I[4].xyz", "Up": "I[5].xyz", "Bary": "I[3].xy", "Depth": "I[3].z", "Obj": "I[5].xyz"}
 ROWS = 6
 kernels = {}

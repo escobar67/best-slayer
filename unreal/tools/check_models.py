@@ -359,6 +359,9 @@ def main():
     far = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "foule_lointaine.json"))["niveaux_m"]
     if len(far) != 2 or far[0] < 10 or far[1] <= far[0]:
         errors.append("foule_lointaine.json : deux distances croissantes attendues, la première à 10 m au moins (R23)")
+    floors = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "foule_lointaine.json")).get("planchers_m", [])
+    if len(floors) != 2 or floors[0] < 10 or floors[1] <= floors[0]:
+        errors.append("foule_lointaine.json : planchers_m, deux distances croissantes, la première à 10 m au moins (R23)")
     for mid, model in models.items():
         file = (model.get("look") or {}).get("file", "")
         want = 3 if file == "enemies.json" else (1 if file.startswith("heroes/") else 0)

@@ -7,8 +7,10 @@
 #include "CollisionShape.h"
 #include "Components/BoxComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/HitResult.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 
@@ -63,6 +65,25 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 		}
 		TestEqual(Label + TEXT(" : rien de construit dans la carte"), Saved, 0);
 		TestTrue(Label + TEXT(" : un seul ciel, celui que la Nuit Néon assombrit"), Skies <= 1);
+		// décor Nanite : aucun morceau fabriqué n'est resté en arrière du code, et chacun a vraiment ses données Nanite
+		if (Arena->GetNanitePieces() == 0)
+		{
+			AddInfo(Label + TEXT(" : aucun maillage Nanite, lancer build_cour.py"));
+		}
+		else
+		{
+			TestEqual(Label + TEXT(" : tout le décor fixe est en Nanite"), Arena->GetClassicPieces(), 0);
+		}
+		int32 NoNanite = 0;
+		for (const UPrimitiveComponent* Piece : Pieces)
+		{
+			const UStaticMeshComponent* Fixed = Cast<UStaticMeshComponent>(Piece);
+			if (Fixed && Fixed->GetName().StartsWith(TEXT("Nanite")))
+			{
+				NoNanite += Fixed->GetStaticMesh() && Fixed->GetStaticMesh()->HasValidNaniteData() ? 0 : 1;
+			}
+		}
+		TestEqual(Label + TEXT(" : maillages sans données Nanite"), NoNanite, 0);
 		const FBSCourLayout& L = Arena->GetLayout();
 		TestEqual(Label + TEXT(" : sortie du boss transmise à la partie"), static_cast<double>(Stage.BossExitM), Arena->GetBossExitM(), 0.01);
 		TestTrue(Label + TEXT(" : le boss a une porte dans la Cour seulement"), (Arena->GetBossExitM() > 5.0) == !L.IsObservatory());

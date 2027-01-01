@@ -174,8 +174,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-13. Soleil de la Cour de jour à 48° au lieu de 32°** : ombres plus courtes, combat plus lisible. Le point noir du profil de jour est foncé pour cette carte seulement.
 - **A-14. Bord des bassins ondulé et margelle disjointe : à l'œil seulement.** La collision reste celle de Godot, à 5 cm près. L'eau est peinte, elle ne ralentit personne.
 - **A-15. Étoffes sans ombre portée** : elles bougent, et forceraient le recalcul des ombres de toute la galerie à chaque image.
-- **A-16. Décor en maillage procédural (environ 600 000 triangles, sans Nanite).** À convertir en Static Mesh Nanite dans l'éditeur, bloc par bloc, sauf « Relief » qui suit la graine. Attend le PC, avec la mesure du temps d'image.
-  À faire AVANT tout réglage de lumière : sans carte de surface Lumen, ce décor ne rebondit pas la lumière comme dans l'aperçu.
+- ~~**A-16. Décor en maillage procédural (environ 600 000 triangles, sans Nanite).**~~ Remplacée par A-37. Reste vrai : fabriquer les maillages AVANT tout réglage de lumière, car sans eux ce décor ne fait pas rebondir la lumière.
 - **A-17. Le boss suit le sol en sortant de la forge.** Sur la Cour, sa sortie fait 15,7 m au lieu de 7,5 : 7 pas au lieu de 4, même foulée, cadence plus vive (7,2 m/s en moyenne au lieu de 5,3, 9,1 au plus vif), 0,6 s de plus.
   La Fonderie ne change pas.
   Il combat au pied de la terrasse (x = 23,6 m), plus sur ses marches.
@@ -197,6 +196,19 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-32. Braseros sans ombre portée**, comme Godot (`brazier_shadows` dans `arena_render_cour.json`).
 - ~~**A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire (2 en commun, 12 à la Fonderie, dont le sol est plus noir) ; de jour, valeur commune. À juger en jeu.~~ Remplacée par Q-53.
 - **A-34. Sol de jour : grandes plages usées et coulées de pluie**, dont le bord suit les dalles. Jamais de tache ronde, qui passerait pour une zone de danger.
+- **A-35. Décor de la Cour découpé en cellules** (`Arena/BSDecorCells`, 12 000 triangles au plus) : Unreal écarte un composant entier d'après sa boîte, et un côté de cour en un seul morceau partait en entier dès qu'un coin se voyait.
+  Mêmes triangles et mêmes matières. Étoffes, flammes, brume et ciel restent entiers. Plus petites, les cellules coûteraient surtout des appels de dessin au processeur.
+  Le Radôme reste entier : 35 000 triangles, trop peu à gagner. Mesure : `bash unreal/tools/perf/mesure_image.sh`. Ces cellules sont aussi les maillages Nanite de A-37.
+- **A-36. Qualité basse à haute : ennemis allégés plus tôt, moins de particules** (`Data/niveaux_qualite.json`, lu selon `sg.ViewDistanceQuality` et `sg.EffectsQuality`). Jamais sous 10 m ressentis (`foule_lointaine.json > planchers_m`, R23).
+  Le niveau 3 (« très haute ») ne change pas ; dangers et ultimes ne sont jamais réduits.
+  Aucun `DefaultScalability.ini` : les paliers du moteur restent ceux d'Epic tant que rien n'est mesuré sur le PC.
+- **A-37. Décor fixe de la Cour et de l'observatoire en maillages Nanite** (`Arena/BSDecorNanite`, fabriqués par `build_cour.py`, rangés dans `/Game/BestSlayer/Arena/Cour/Nanite`).
+  Nom du maillage = empreinte de sa forme : un décor modifié dans le code ne retrouve pas l'ancien maillage et se construit au lancement, comme avant ; relancer `build_cour.py` refait les seuls morceaux changés. La nuit et le jour partagent leurs maillages.
+  Restent construits au lancement : le relief (tiré de la graine), les étoffes, les flammes, la brume, le ciel.
+  Même grille de 1/32 cm pour tous les morceaux : laissée au moteur, elle varierait et ouvrirait des fentes. Nanite simplifie pourtant chaque morceau à part : coutures à regarder sur le PC (P152). Maillage de repli entier pour les rayons matériels et les cartes sans Nanite.
+  Les matières de la Cour lisent leurs textures avec leur pente (`build_cour.py > graded`) : Nanite les calcule hors du pixel shader, où une lecture simple prend la pleine taille et scintille au loin.
+  La lumière rebondit enfin sur cette pierre : l'image peut changer en mieux ou s'éclaircir. Comparaison : `bs.Arena.Nanite 0`, puis recharger la carte.
+- **A-38. Textures : rien à réduire.** Une partie dans la Cour en demande 160 Mo au plus (`python3 unreal/tools/perf/mesure_textures.py`), aucune ne dépasse 2048 pixels : les baisser abîmerait l'image sans gain utile.
 
 ### Hub et forge
 

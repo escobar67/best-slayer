@@ -24,6 +24,11 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P66 | Options, Image : « Belle image », 30 s de vague, « 60 images/s », 30 s, trois fois | une saccade au plus, ni plantage ni ombre perdue (repli : retirer `r.RayTracing.Enable` d'`ApplyRendering`) |
 | P67 | « Mesurer à nouveau » trois fois, puis `play_report.json` | palier stable, sinon recaler `profils_machine.json` ; `chargements_en_jeu` à 0 |
 | P68 | `livraison/rapport.txt` (jeu empaqueté, fait par `matin.ps1 -Retour`) | « livrable » ; Foyer, course de Brèche et sons présents dans le jeu empaqueté |
+| P150 | Après compilation, lancer `build_cour.py` (commande en tête du fichier), lire `Saved/cour-build.json` | `errors` vide, `nanite > maillages` supérieur à 60 ; un second lancement donne `neufs` = 0 ; `Automation RunTests BestSlayer.Arena.Cour` vert |
+| P151 | Cour, `stat unit`, `stat gpu` et `stat scenerendering` au centre puis dos au mur, avec 60 ennemis ; puis `bs.Arena.Nanite 0`, recharger la carte, mêmes places | temps d'image et temps « Draw » plus bas avec Nanite (A-37) ; noter les deux |
+| P152 | Cour de nuit, de jour et observatoire, mêmes places, `bs.Arena.Nanite` 1 puis 0 | même pierre, aucune fente entre les morceaux ; la lumière rebondit maintenant sur les murs : si une galerie devient trop claire, baisser les lueurs d'appoint (A-21), pas Nanite |
+| P153 | Une vague en qualité basse, moyenne et haute | le passage au modèle réduit ne se voit pas ; dangers aussi lisibles qu'en très haute ; aucune ombre de décor qui disparaît |
+| P154 | Cour, essayer `r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0` (nom à confirmer sur la 5.9) avec `stat gpu` | si les ombres coûtent nettement moins sans changer l'image, le poser dans `DefaultEngine.ini` |
 
 ## Rang 2 : est-ce qu'on y joue bien ?
 

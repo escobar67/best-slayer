@@ -150,6 +150,23 @@ const TCHAR* FBSCourDecor::PlaceName(EBSCourPlace Place)
 	}
 }
 
+bool FBSCourDecor::CanCut(EBSCourMat Mat)
+{
+	switch (Mat)
+	{
+	case EBSCourMat::Drap:         // déplacée par sa matière : une boîte serrée la ferait disparaître au bord de l'écran
+	case EBSCourMat::Bougie:
+	case EBSCourMat::Flamme:
+	case EBSCourMat::Poussiere:
+	case EBSCourMat::Escarbille:
+	case EBSCourMat::Brume:        // transparente : l'ordre de tri changerait
+	case EBSCourMat::Ciel:
+		return false;
+	default:
+		return true;
+	}
+}
+
 bool FBSCourDecor::CastsShadow(EBSCourMat Mat)
 {
 	switch (Mat)

@@ -25,7 +25,7 @@ class UObjectBase { public: uint32 GetUniqueID() const; UClass* GetClass() const
 struct FOutputDevice; struct FFrame { class UObject* Object; unsigned char* Locals; };
 class UObject : public UObjectBase
 {
-public:
+public: bool MarkPackageDirty() const;
 	UObject(); explicit UObject(const FObjectInitializer&); virtual ~UObject(); static UClass* StaticClass();
 	FString GetName() const; FString GetPathName(const UObject* = nullptr) const; FString GetFullName() const; virtual UWorld* GetWorld() const; bool IsA(const UClass*) const; template <typename T> bool IsA() const { static_assert(sizeof(T) > 0); return false; } template <typename T> T* GetTypedOuter() const; UPackage* GetPackage() const; UPackage* GetOutermost() const;
 	void AddToRoot(); void RemoveFromRoot(); bool IsRooted() const; void MarkAsGarbage(); bool HasAnyFlags(EObjectFlags) const; void SetFlags(EObjectFlags); bool IsTemplate(EObjectFlags = RF_NoFlags) const; virtual void PostInitProperties(); virtual void PostLoad(); virtual void BeginDestroy(); virtual void Serialize(class FArchive&); virtual bool IsSupportedForNetworking() const; virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>&) const; void Rename(const TCHAR* = nullptr, UObject* = nullptr, uint32 = 0); void SaveConfig(uint64 = 0x4000, const TCHAR* = nullptr); void LoadConfig(UClass* = nullptr, const TCHAR* = nullptr, uint32 = 0, class FProperty* = nullptr);

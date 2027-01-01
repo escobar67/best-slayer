@@ -53,7 +53,7 @@ class Names:
 
 class StaticMesh(Obj):
     def get_editor_property(self, key):
-        return Obj(cls="MeshNaniteSettings") if key == "nanite_settings" else super().get_editor_property(key)
+        return self.props.setdefault(key, Obj(cls="MeshNaniteSettings")) if key == "nanite_settings" else super().get_editor_property(key)
 
 
 class Tools(Obj):
@@ -140,11 +140,36 @@ class Unreal(types.ModuleType):
         return key
 
 
+NANITE = "/Game/BestSlayer/Arena/Cour/Nanite/SM_"
+
+
+class Arena(Obj):
+    """Décor fixe du C++ : la nuit et le jour partagent une pièce, l'observatoire a la sienne."""
+    def bake_decor(self):
+        place = self.props["map_id"].args[0]
+        made = [NANITE + k for k in (["commun", "relue"] if place != "astres_morts" else ["obs"])]
+        for path in made:
+            assets.setdefault(path, StaticMesh(path))
+        return made
+
+
+class Editor(Obj):
+    def spawn_actor_from_class(self, *args):
+        return Arena()
+
+
 u = Unreal("unreal")
 u.AssetToolsHelpers = types.SimpleNamespace(get_asset_tools=lambda: Tools())
 u.MaterialEditingLibrary, u.EditorAssetLibrary, u.StaticMesh = Mel(), Eal(), StaticMesh
 u.load_asset = lambda path: assets.get(path)
 u.log = lambda text: None
+u.load_object = lambda outer, path: assets.get(path.split(".")[0])
+u.get_editor_subsystem = lambda cls: Editor()
+u.NaniteFallbackTarget = Names()
+assets[NANITE + "relue"] = StaticMesh(NANITE + "relue")     # déjà fabriquée : rien à refaire
+for setting in (("enabled", True), ("position_precision", 5)):
+    assets[NANITE + "relue"].get_editor_property("nanite_settings").set_editor_property(*setting)
+assets[NANITE + "perimee"] = StaticMesh(NANITE + "perimee")  # forme d'un ancien décor : doit partir
 sys.modules["unreal"] = u
 
 with open(os.path.join(HERE, "build_cour.py"), encoding="utf-8") as f:
@@ -175,6 +200,22 @@ for mi, parent, key, _ in overrides:
     if key not in known.get(parent, set()):
         errors.append("{} règle « {} », absent de {}".format(mi, key, parent))
 
+# décor en Nanite : pièces neuves réglées, pièce à jour laissée, ancienne retirée, matières prêtes pour Nanite
+if {"maillages": 3, "neufs": 2, "retires": 1} != report["nanite"] or NANITE + "perimee" in assets:
+    errors.append("maillages Nanite : bilan inattendu {}".format(report["nanite"]))
+for name in ("commun", "obs"):
+    made = assets[NANITE + name].props.get("nanite_settings")
+    if made is None or made.props.get("enabled") is not True or made.props.get("position_precision") != 5 or made.props.get("fallback_percent_triangles") != 1.0:
+        errors.append("maillage {} : Nanite mal réglé".format(name))
+for name in ("Pierre", "Sol", "Metal", "Lointain", "Braise", "Fenetre", "Lune"):
+    if assets["/Game/BestSlayer/Arena/Cour/M_Cour_" + name].props.get("used_with_nanite") is not True:
+        errors.append("M_Cour_{} : drapeau Nanite absent, la pierre serait grise en jeu".format(name))
+
+# hors du pixel shader, Texture2DSample lit la pleine taille : aucune matière posée en Nanite ne doit s'en servir
+for e in customs:
+    if e.owner.split("M_Cour_")[-1] in ("Pierre", "Sol", "Metal", "Lointain", "Braise", "Fenetre", "Lune") and "Texture2DSample(" in e.props["code"]:
+        errors.append("{} : lecture de texture sans pente".format(e.props["description"]))
+
 # le décor perd ses couleurs au fil de la partie : au moins une matière passe par ce nœud, relié à la collection
 faded = [c for c in colors if c.props.get("description") == "Saturation du décor"]
 if not faded or any(c.links["Sat"].cls != "MaterialExpressionCollectionParameter" for c in faded):
@@ -189,7 +230,7 @@ except ImportError:
     compiler = None
 out_dir = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(out_dir, exist_ok=True)
-PRE = "#define Texture2DSample(T, S, U) T.Sample(S, U)\n#define Texture2DSampleBias(T, S, U, B) T.SampleBias(S, U, B)\n#define Texture2DSampleLevel(T, S, U, L) T.SampleLevel(S, U, L)\n"
+PRE = "#define Texture2DSample(T, S, U) T.Sample(S, U)\n#define Texture2DSampleBias(T, S, U, B) T.SampleBias(S, U, B)\n#define Texture2DSampleLevel(T, S, U, L) T.SampleLevel(S, U, L)\n#define Texture2DSampleGrad(T, S, U, X, Y) T.SampleGrad(S, U, X, Y)\n"
 for e in customs:
     params, decl, args = [], [], []
     for pin in e.props["inputs"]:

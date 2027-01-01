@@ -14,6 +14,7 @@
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/Elites/BSEliteZone.h"
+#include "Core/BSQualityLevel.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
@@ -165,7 +166,7 @@ void ABSVfxWorld::Play(const FVector& At, float DurationS, TFunctionRef<void(FBS
 void ABSVfxWorld::PlayHit(const FVector& At, bool bHeavy, bool bArea, TFunctionRef<void(FBSVfxSim&, const FBSVfxConfig&)> Emit)
 {
 	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
-	if (Open(At, static_cast<float>(FloorUnder(At).Z), Shared.RegisterHit(GetWorld()->GetTimeSeconds(), bHeavy, bArea)))
+	if (Open(At, static_cast<float>(FloorUnder(At).Z), Shared.RegisterHit(GetWorld()->GetTimeSeconds(), bHeavy, bArea) * BSQualityLevel::FxDensity()))
 	{
 		Emit(Sim, Config);
 	}
@@ -581,7 +582,8 @@ bool ABSVfxWorld::Begin(const FVector& At, float GroundZ, int32 Priority, float 
 {
 	FBSVfxReadability& Shared = Leader.IsValid() ? Leader->Readability : Readability;
 	const float Scale = Shared.Register(bCompanion ? FMath::Max(Priority, CompanionPriority) : Priority, GetWorld()->GetTimeSeconds(), DurationS);
-	return Open(At, GroundZ, Scale);
+	// 1 : vital (dangers, ultimes, coups reçus), jamais réduit, quelle que soit la qualité choisie
+	return Open(At, GroundZ, Priority > 1 ? Scale * BSQualityLevel::FxDensity() : Scale);
 }
 
 bool ABSVfxWorld::Open(const FVector& At, float GroundZ, float Scale)

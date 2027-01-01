@@ -35,6 +35,9 @@ public class BestSlayer : ModuleRules
 		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
 		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
 
+		// Décor des arènes en maillages Nanite, fabriqués dans l'éditeur (Arena/BSDecorNanite)
+		PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "StaticMeshDescription" });
+
 		// Son : compresseur et limiteur de sortie (Audio/BSAudioSubsystem, submix maître)
 		PrivateDependencyModuleNames.AddRange(new string[] { "AudioMixer", "SignalProcessing" });
 	}
