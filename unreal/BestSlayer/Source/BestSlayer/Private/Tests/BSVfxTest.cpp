@@ -1922,25 +1922,30 @@ BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.UneExecutionParHeros")
 	// Une forme par héros, jamais partagée
 	BS_TRUE("Fantassin : une seule grande lame et sa plaie", Sword.GetBlades().Num() == 1 && Sword.GetSpears().Num() == 1 && Sword.GetTongues().Num() == 0);
 	BS_TRUE("Sévère : une colonne de flammes", Fire.GetTongues().Num() >= 7 && Fire.GetBlades().Num() == 0);
-	BS_TRUE("Brèche : un pan de rempart, sans lame ni flamme", Wall.GetSpikes().Num() == 15 && Wall.GetBlades().Num() == 0 && Wall.GetTongues().Num() == 0);
-	BS_TRUE("Demain-9 : le talon, son écho, deux aiguilles", Heel.GetBlades().Num() == 2 && Heel.GetSpears().Num() == 2 && Heel.GetBlades()[1].DelayS > Heel.GetBlades()[0].DelayS + 0.1f);
-	BS_TRUE("Les aiguilles viennent après l'écho", Heel.GetSpears()[0].DelayS > Heel.GetBlades()[1].DelayS);
+	BS_TRUE("Brèche : un bras de pierres, sans lame ni flamme", Wall.GetSpikes().Num() >= 18 && Wall.GetBlades().Num() == 0 && Wall.GetTongues().Num() == 0);
+	BS_TRUE("Demain-9 : une aiguille pleine et ses échos, sans croissant ordinaire", Heel.GetSpikes().Num() == 12 && Heel.GetBlades().Num() == 0 && Heel.GetSpears().Num() == 4);
+	BS_TRUE("L'écho vient après l'aiguille", Heel.GetSpears()[0].DelayS <= 0.f && Heel.GetSpears()[2].DelayS > 0.1f && Heel.GetSpears()[3].DelayS > Heel.GetSpears()[2].DelayS);
 	// À la taille du boss, même en qualité basse
 	const auto Arc = [](const FBSVfxBlade& B) { return 2.f * B.R1 * FMath::Sin(FMath::DegreesToRadians(B.HalfDeg)); };
 	BS_TRUE("La lame le traverse de part en part", Arc(Sword.GetBlades()[0]) > Height);
-	BS_TRUE("Le talon va du crâne aux pieds", Arc(Heel.GetBlades()[0]) > Height);
+	const FBSVfxSpear& Hand = Heel.GetSpears()[0];
+	const double Until = FVector::DotProduct(Impact - Hand.From, Hand.Dir);
+	BS_TRUE("L'aiguille passe par le point touché", (Hand.From + Hand.Dir * Until - Impact).Size() < 40.0);
+	BS_TRUE("Et ressort de l'autre côté du corps", Until > 0.0 && Hand.LengthCm - Until > 2.0 * Radius && Hand.LengthCm > Height);
 	float Tall = 0.f;
 	for (const FBSVfxTongue& T : Fire.GetTongues()) { Tall = FMath::Max(Tall, T.HeightCm); }
 	BS_TRUE("La colonne sort par le crâne", Tall > Height * 1.2f);
-	double Low = 1.0e9, High = -1.0e9;
+	double Right = -1.0e9, Near = 1.0e9;
 	for (const FBSVfxSpike& K : Wall.GetSpikes())
 	{
 		if (K.Base.X > Feet.X) { continue; }
-		Low = FMath::Min(Low, K.Base.Y - K.WidthCm * 0.5);
-		High = FMath::Max(High, K.Base.Y + K.WidthCm * 0.5);
-		BS_TRUE("Le pan vole en éclats aussitôt", K.Rise + K.Hold + K.Fall < 0.25f);
+		Right = FMath::Max(Right, K.Base.Y);
+		Near = FMath::Min(Near, (K.Base - Impact).Size());
+		BS_TRUE("Des blocs, pas des planches", K.HeightCm < 2.2f * K.WidthCm && K.WidthCm < Radius);
+		BS_TRUE("Le bras vole en éclats aussitôt", K.DelayS + K.Rise + K.Hold + K.Fall < 0.25f);
 	}
-	BS_TRUE("Le pan est aussi large que lui", High - Low > 2.0 * Radius);
+	BS_TRUE("Il vient d'un côté et laisse voir le boss", Right < Impact.Y + Radius * 0.5);
+	BS_TRUE("Il s'écrase au point touché", Near < Radius);
 	for (const FBSVfxSim* S : {&Sword, &Fire, &Wall, &Heel})
 	{
 		for (const FBSVfxSpear& L : S->GetSpears()) { BS_TRUE("Bornée dans le temps", L.Life <= C.Budget.DriftMaxS); }
