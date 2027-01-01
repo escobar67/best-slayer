@@ -41,6 +41,26 @@ namespace BSBuildFormsDetail
 		return K <= 0.f || K >= 1.f ? 0.f : FMath::Min(K / 0.15f, 1.f) * (1.f - K * K);
 	}
 
+	/** De combien écarter une pièce, sur le côté de l'écran, pour qu'elle laisse voir le corps debout en Body. Rien à faire si elle est derrière lui. */
+	FVector Aside(const FVector& Eye, const FVector& Body, const FVector& Base, const FVector& X, float Length)
+	{
+		constexpr double Girth = 62.0;
+		const FVector Gaze = BSVfxMath::Flat(Body - Eye);
+		const FVector Right(-Gaze.Y, Gaze.X, 0.0);
+		const double Depth = FVector::DotProduct(Body - Eye, Gaze);
+		const FVector Mid = Base + X * static_cast<double>(Length * 0.5f) - Body;
+		const double Way = FVector::DotProduct(Mid, Right) < 0.0 ? -1.0 : 1.0;
+		double Push = 0.0;
+		for (int32 I = 0; I <= 6; ++I)
+		{
+			const FVector P = Base + X * static_cast<double>(Length * static_cast<float>(I) / 6.f) - Eye;
+			const double Near = FVector::DotProduct(P, Gaze);
+			if (Near <= 1.0 || Near > Depth + 20.0) { continue; }
+			Push = FMath::Max(Push, Girth * FMath::Min(Near / FMath::Max(Depth, 1.0), 1.0) - FVector::DotProduct(P, Right) * Way);
+		}
+		return Right * (Way * Push);
+	}
+
 	/** Pièce plate face à l'œil, d'axe X depuis Base. */
 	FShard Facing(const FPen& Pen, const FVector& Base, const FVector& X)
 	{
@@ -80,7 +100,7 @@ namespace BSBuildFormsDetail
 		BSFormMatter::Slash(Pen, Path, Pen.C.Core, Pen.C.Body, 2.2f, Energy, Seed);
 	}
 
-	/** Lame de l'Aube : deux fils séparés par un vide, et trois rais inégaux. Entre eux, on voit les ennemis. */
+	/** Lame de l'Aube : un seul grand arc plein, son écho réduit à un fil, et trois rais inégaux. Sous l'arc, on voit les ennemis. */
 	void StrokeDawn(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		FVector F, Lat;
@@ -89,10 +109,10 @@ namespace BSBuildFormsDetail
 		const float Head = FMath::Min(L / Sweep, 1.f) * 1.08f;
 		const auto Show = [&](float T) { return (1.f - BSVfxMath::SmoothStep(Head - 0.06f, Head + 0.01f, T)) * BSVfxMath::SmoothStep(L * 1.3f - 0.5f, L * 1.3f - 0.12f, T) * (1.f - L * L); };
 		const float Half = S.HalfDeg > 120.f ? 110.f : S.HalfDeg;
-		const float Wide = (S.bFinisher ? 40.f : 30.f) * S.Weight;
+		const float Wide = (S.bFinisher ? 31.f : 28.f) * S.Weight;
 		const float Energy = (S.bFinisher ? 2.7f : 2.4f) * Loud;
 		Crescent(Pen, S, F, Lat, S.ReachCm, Half, Wide, 26.f, Energy, Seed, Show);
-		Crescent(Pen, S, F, Lat, S.ReachCm * 0.86f, Half * 0.88f, Wide * 0.7f, -30.f, Energy * 0.7f, Seed + 3, Show);
+		Crescent(Pen, S, F, Lat, S.ReachCm * 0.86f, Half * 0.8f, 3.f, -24.f, Energy * 0.34f, Seed + 3, Show);
 		constexpr int32 Rays = 3; // avec les deux du demi-soleil, cinq au plus sur le troisième coup
 		for (int32 I = 0; I < Rays; ++I)
 		{
@@ -199,11 +219,15 @@ namespace BSBuildFormsDetail
 			const float Reach = S.ReachCm * (Which == 0 ? 1.06f : 0.74f);
 			FVector D;
 			OnArc(S, F, Lat, 1.f, Half, T, D);
-			FShard P = Facing(Pen, S.Center + D * 42.0, D);
-			P.Length = (Reach - 42.f) * (1.f - 0.25f * Gone);
-			P.Width = (Which == 0 ? 36.f : 38.f) * (1.f - Gone);
+			// Le moyeu naît hors du corps, et l'aiguille s'écarte s'il le faut : elle ne passe jamais entre l'héroïne et l'œil
+			constexpr float Hub = 78.f;
+			const float Long = (Reach - Hub) * (1.f - 0.25f * Gone);
+			const FVector Root = S.Center + D * static_cast<double>(Hub);
+			FShard P = Facing(Pen, Root + Aside(Pen.Eye, S.Center, Root - D * static_cast<double>(Long * 0.25f), D, Long * 1.25f), D);
+			P.Length = Long;
+			P.Width = (Which == 0 ? 32.f : 34.f) * (1.f - Gone);
 			P.Thick = 9.f;
-			P.Light = 1.5f * Loud;
+			P.Light = 1.05f * Loud;
 			P.Seed = Seed + Which;
 			if (P.Width > 1.5f) { BSFormMatter::Hand(Pen, P); }
 			// Sa pointe file un trait fin, son corps n'en laisse aucun
@@ -641,36 +665,36 @@ void FBSFormShow::Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& So
 		const FVector Now = Between(Q.From, Q.To, FMath::Pow(FMath::Clamp(L * 1.05f, 0.f, 1.f), 0.8f));
 		if (W.Def.Flight == TEXT("soleil"))
 		{
-			// Un demi-soleil debout file droit devant : un front net, presque rien derrière lui
+			// Un demi-soleil bas se lève derrière la cible : un fil fin, ouvert en haut, et rien devant les ennemis
 			const float K = FMath::Min(L / 0.12f, 1.f) * (1.f - BSVfxMath::SmoothStep(0.75f, 1.f, L)) * Loud;
 			const float R = Q.Radius * (0.9f + 0.6f * Ease(L / 0.4f));
-			const FVector Heart(Now.X, Now.Y, Now.Z - 80.0);
+			constexpr float Low = 0.62f;
+			const FVector Far = Between(Now, Q.To, 0.6f);
+			const FVector Heart(Far.X, Far.Y, Now.Z - 80.0);
 			const FPen Pen = PenOf(W, Heart);
-			for (int32 Echo = 0; Echo < 2; ++Echo)
+			for (const float Way : {-1.f, 1.f})
 			{
-				constexpr int32 N = 26;
-				const FVector At = Echo == 0 ? Heart : Between(Heart, FVector(Q.From.X, Q.From.Y, Heart.Z), 0.14f);
-				const float Rr = R * (Echo == 0 ? 1.f : 0.9f);
+				constexpr int32 N = 14;
 				TArray<FSlashPoint> Path;
 				for (int32 I = 0; I <= N; ++I)
 				{
 					const float T = static_cast<float>(I) / N;
-					const float A = FMath::DegreesToRadians(FMath::Lerp(-90.f, 90.f, T));
-					const FVector Way = Sky * static_cast<double>(FMath::Cos(A)) + Side * static_cast<double>(FMath::Sin(A));
+					const float A = FMath::DegreesToRadians(Way * FMath::Lerp(90.f, 20.f, T));
+					const FVector Dir = Sky * static_cast<double>(FMath::Cos(A) * Low) + Side * static_cast<double>(FMath::Sin(A));
 					FSlashPoint P;
-					P.P = At + Way * static_cast<double>(Rr);
-					P.Back = Way * static_cast<double>(-Rr * (0.06f + 0.12f * Roll(Q.Seed, 60 + I)));
-					P.Show = K * FMath::Min(FMath::Min(T, 1.f - T) / 0.22f, 1.f) * (Echo == 0 ? 1.f : 0.14f);
+					P.P = Heart + Dir * static_cast<double>(R);
+					P.Back = Dir * static_cast<double>(-R * 0.05f);
+					P.Show = K * FMath::Min(FMath::Min(T / 0.2f, (1.f - T) / 0.45f), 1.f);
 					Path.Add(P);
 				}
-				BSFormMatter::Slash(Pen, Path, Pen.C.Core, Pen.C.Body, 2.6f, 3.f, Q.Seed + Echo);
+				BSFormMatter::Slash(Pen, Path, Pen.C.Core, Pen.C.Body, 2.4f, 2.2f, Q.Seed + (Way > 0.f ? 1 : 0));
 			}
 			for (int32 I = 0; I < 2; ++I)
 			{
-				const float A = FMath::DegreesToRadians(-34.f + 62.f * static_cast<float>(I) + 26.f * (Roll(Q.Seed, I) - 0.5f));
-				const FVector Way = Sky * static_cast<double>(FMath::Cos(A)) + Side * static_cast<double>(FMath::Sin(A));
+				const float A = FMath::DegreesToRadians(-52.f + 104.f * static_cast<float>(I) + 18.f * (Roll(Q.Seed, I) - 0.5f));
+				const FVector Way = Sky * static_cast<double>(FMath::Cos(A) * Low) + Side * static_cast<double>(FMath::Sin(A));
 				const float Big = 0.25f + 0.75f * Roll(Q.Seed, 10 + I);
-				BSFormMatter::Ray(Pen, Heart + Way * static_cast<double>(R * 1.03f), Way, R * 0.62f * Big, R * 0.05f * (0.6f + Big), 1.7f * K);
+				BSFormMatter::Ray(Pen, Heart + Way * static_cast<double>(R * 1.05f), Way, R * 0.5f * Big, R * 0.04f * (0.6f + Big), 1.3f * K);
 			}
 		}
 		else if (W.Def.Flight == TEXT("retour"))
@@ -734,7 +758,7 @@ void FBSFormShow::Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& So
 				P.Length = Q.Radius * (Which == 0 ? 1.45f : 0.95f);
 				P.Width = (Which == 0 ? 38.f : 42.f) * Shut;
 				P.Thick = 6.f;
-				P.Light = 1.6f * Loud;
+				P.Light = 1.1f * Loud;
 				P.Seed = Q.Seed + Which;
 				if (P.Width > 1.5f) { BSFormMatter::Hand(Pen, P); }
 			}

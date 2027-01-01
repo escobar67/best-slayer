@@ -360,7 +360,7 @@ void BSFormMatter::Hand(const FPen& Pen, const FShard& In)
 	{
 		for (const float Way : {-1.f, 1.f})
 		{
-			const float Tone = Way > 0.f ? 1.7f : 0.6f;
+			const float Tone = Way > 0.f ? 1.5f : 0.55f;
 			const FSpot Ea{At(T0, Way * Half0, 0.f), Tone * 0.8f, Hot * 0.4f}, Eb{At(T1, Way * Half1, 0.f), Tone * 0.8f, Hot * 0.3f};
 			const FSpot Ca{At(T0, Way * Slot0, H), Tone * 1.15f, Hot * 0.7f}, Cb{At(T1, Way * Slot1, H), Tone * 1.15f, Hot * 0.5f};
 			Pane(Pen, G, S.Z + S.Y * static_cast<double>(0.3f * Way), Gloss, Ea, Eb, Cb, Ca);
@@ -368,10 +368,15 @@ void BSFormMatter::Hand(const FPen& Pen, const FShard& In)
 		// Le fond de la rainure est noir ; le trait de lumière y court, plein au milieu, éteint avant les bords
 		const FSpot A{At(T0, -Slot0, H * 0.4f), 0.15f, 0.f}, B{At(T1, -Slot1, H * 0.4f), 0.15f, 0.f}, C{At(T1, Slot1, H * 0.4f), 0.15f, 0.f}, D{At(T0, Slot0, H * 0.4f), 0.15f, 0.f};
 		Pane(Pen, G, S.Z, 0.f, A, B, C, D);
-		const FLinearColor Tint = BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.22f), Zero = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
-		const FLinearColor La = Pen.Light(Tint, 2.5f * S.Light * Lit0), Lb = Pen.Light(Tint, 2.5f * S.Light * Lit1);
+		const FLinearColor Tint = Pen.C.Body, Zero = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
+		const FLinearColor La = Pen.Light(Tint, 1.7f * S.Light * Lit0), Lb = Pen.Light(Tint, 1.7f * S.Light * Lit1);
 		for (const float Way : {-1.f, 1.f})
 		{
+			// L'arête du dehors : un fil net de la couleur du héros, franc côté ciel, à peine dit côté ombre ; le flanc entre elle et la rainure reste du métal
+			const float Lit = (Way > 0.f ? 1.25f : 0.3f) * S.Light;
+			const FLinearColor Ra = Pen.Light(Tint, Lit), Rb = Pen.Light(Tint, Lit * (Half1 < 0.01f ? 0.4f : 1.f));
+			const float Thin = FMath::Min(0.6f / FMath::Max(W, 1.f), 0.05f) * Way;
+			Pen.Glow.Quad(At(T0, Way * Half0 + Thin, 0.3f), At(T1, Way * Half1 + Thin, 0.3f), At(T1, Way * Half1 - Thin, 0.5f), At(T0, Way * Half0 - Thin, 0.5f), Ra, Rb, Rb, Ra, Crisp, Crisp, Crisp, Crisp);
 			Pen.Glow.Quad(At(T0, 0.f, H + 0.4f), At(T1, 0.f, H + 0.4f), At(T1, Way * Slot1 * 1.15f, H + 0.4f), At(T0, Way * Slot0 * 1.15f, H + 0.4f), La, Lb, Zero, Zero, Crisp, Crisp, Crisp, Crisp);
 		}
 	};

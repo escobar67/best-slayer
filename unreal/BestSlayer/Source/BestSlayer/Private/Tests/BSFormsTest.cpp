@@ -163,6 +163,50 @@ BS_TEST(FBSFormsDrawTest, "BestSlayer.Formes.CoupEtGeste")
 	BS_PASS;
 }
 
+BS_TEST(FBSFormsClearTest, "BestSlayer.Formes.CorpsDegage")
+{
+	using namespace BSFormsTestUtil;
+	const FAll& All = FAll::Once();
+	// Les aiguilles sont opaques : au troisième coup, d'où que l'on regarde, aucune ne passe entre l'héroïne et la caméra
+	const FBSFormDef* const Hands = All.Book.Find(TEXT("spectre_de_demain"));
+	BS_TRUE("la forme existe", Hands != nullptr);
+	if (!Hands) { BS_PASS; }
+	const FBSFormPalette P = BSBuildForms::PaletteOf(*Hands, All.Vfx, TEXT("demain_9"), FLinearColor(1.f, 1.f, 1.f));
+	int32 Drawn = 0, Barring = 0;
+	for (int32 Look = 0; Look < 24; ++Look)
+	{
+		const float A = 2.f * PI * static_cast<float>(Look) / 24.f;
+		const FVector Gaze(FMath::Cos(A), FMath::Sin(A), 0.0), Right(-Gaze.Y, Gaze.X, 0.0);
+		const FVector Eye = Gaze * -420.0 + FVector(0, 0, 230);
+		FBSFormShow Show;
+		Show.Wear(*Hands, P);
+		FBSFormSwing S;
+		S.Center = FVector(0, 0, 120);
+		S.HalfDeg = 80.f;
+		S.Side = Look % 2 == 0 ? 1.f : -1.f;
+		S.bFinisher = true;
+		Show.Swing(S);
+		for (int32 Step = 0; Step < 10; ++Step)
+		{
+			Show.Tick(Hands->StrokeS * 0.09f);
+			FBSVfxMesh Glow, Solid, Stone;
+			Glow.Stone = &Stone;
+			FBSFormView View;
+			View.Eye = Eye;
+			Show.Draw(View, Glow, Solid);
+			for (const FVector& V : Stone.Vertices)
+			{
+				++Drawn;
+				const double Near = FVector::DotProduct(V - Eye, Gaze);
+				if (Near < 400.0 && FMath::Abs(FVector::DotProduct(V - Eye, Right)) * 420.0 / FMath::Max(Near, 1.0) < 25.0) { ++Barring; }
+			}
+		}
+	}
+	BS_TRUE("les aiguilles sont dessinées", Drawn > 0);
+	BS_EQ("aucune ne barre le corps", Barring, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSFormsBudgetTest, "BestSlayer.Formes.Sommets")
 {
 	using namespace BSFormsTestUtil;
