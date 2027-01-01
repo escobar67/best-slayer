@@ -1208,7 +1208,8 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 			BSVfxRecipes::FantassinEmpriseSeep(Sim, Config, Middle - FVector(0, 0, Extent.Z), BSVfxActor::BodyRadius(Marked[I]),
 				static_cast<float>(2.0 * Extent.Z), Marks[I]);
 		}
-		if (Cracked < MaxCracked && (Middle - Camera).SizeSquared() < 1800.0 * 1800.0)
+		// Une capsule de boss est bien plus large que lui : tracées sur elle, les fissures flottaient dans le vide
+		if (!Chief && Cracked < MaxCracked && (Middle - Camera).SizeSquared() < 1800.0 * 1800.0)
 		{
 			++Cracked;
 			BSVfxRecipes::FantassinCracks(Sim, Config, Middle, BSVfxActor::BodyRadius(Marked[I]), static_cast<float>(2.0 * Extent.Z), Camera, Marks[I],

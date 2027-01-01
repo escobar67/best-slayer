@@ -273,6 +273,22 @@ BS_TEST(FBSBossExecutionCameraTest, "BestSlayer.BossExecution.HerosDansLImage")
 			}
 		}
 	}
+	// Avant le bond, le torse est très haut et le héros encore au sol : le boss cède le haut de l'image, jamais le héros ses pieds
+	for (const float Pitch : {-20.f, -10.f, 0.f, 8.f})
+	{
+		FBSBossFraming::FScene Scene;
+		Scene.PitchDeg = Pitch;
+		Scene.VerticalFovDeg = 76.f - C.CloseFovDeg;
+		Scene.ArmM = C.CloseArmM;
+		FBSBossFraming::FShot Shot;
+		FBSBossFraming::FPoint Point;
+		Point.HeightM = 5.2f;
+		Point.AheadM = 1.5f;
+		Shot.TiltDeg = FBSBossFraming::BetweenDeg(Scene, Shot, 0.f, Point);
+		FVector2D F;
+		BS_TRUE("devant la caméra", FBSBossFraming::Project(Scene, Shot, FBSBossFraming::FPoint(), F));
+		BS_TRUE("ses pieds restent dans l'image", F.Y > -0.92);
+	}
 	// Le bond : plein au coup, au sol au départ et avant la fin
 	for (const char* Hero : BSBossExecutionTest::Heroes)
 	{

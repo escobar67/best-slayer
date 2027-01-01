@@ -1774,7 +1774,9 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		const FVector Up = (Up0 * C - Right0 * S) * Size;
 		// Une bouffée collée à la caméra s'efface : jamais un écran bouché
 		const float Near = EyeFade(P.Pos, Camera, P.Size * P.Grow1, P.bLoud);
-		const FLinearColor Col = BSVfxMath::WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near * (P.bLoud ? 1.f : Calm * Quiet(P.Tier, P.Pos)));
+		// Ni un héros noyé dans la poussière d'un coup de boss : jugée par sa face avant, elle s'éclaircit devant lui et reste pleine autour
+		const float Veil = BeforeHero(P.Pos - View * static_cast<double>(Size), 2.f * Size, Camera);
+		const FLinearColor Col = BSVfxMath::WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near * Veil * Veil * (P.bLoud ? 1.f : Calm * Quiet(P.Tier, P.Pos)));
 		const float V = 10.f * static_cast<float>(1 + P.Seed % 8);
 		Dust.Quad(P.Pos - Right - Up, P.Pos + Right - Up, P.Pos + Right + Up, P.Pos - Right + Up, Col, Col, Col, Col,
 			FVector2D(0.0, V), FVector2D(1.0, V), FVector2D(1.0, V + 1.f), FVector2D(0.0, V + 1.f));
