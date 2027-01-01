@@ -515,7 +515,15 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Mood.Telegraph = Foe->GetTelegraphAmount();
 		Anim()->Body().SetMood(Mood, Foe->GetWalkVelocity());
 	}
-	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner())) { Anim()->Body().SetLookTarget(Chief->GetLookTarget()); }
+	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner()))
+	{
+		Anim()->Body().SetLookTarget(Chief->GetLookTarget());
+		// État, pas et auteur de l'exécution viennent de l'hôte (FollowState, FollowExecution) : l'invité voit la même chute
+		const AActor* Striker = Chief->GetExecutioner();
+		const FBSFoeMood Mood = FBSFoeMood::OfBoss(Chief->GetBossState() == EBSBossState::Stunned, Chief->GetExecutionStep() == EBSExecutionStep::Struck,
+			Striker ? (Chief->GetActorLocation() - Striker->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector);
+		Anim()->Body().SetMood(Mood, Chief->GetVelocity());
+	}
 	LightLimb();
 	if (Roster)
 	{

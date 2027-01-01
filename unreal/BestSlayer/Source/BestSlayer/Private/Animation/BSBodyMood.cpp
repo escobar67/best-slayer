@@ -20,6 +20,17 @@ const TCHAR* FBSFoeMood::Key(EBSBodyPosture Posture)
 	}
 }
 
+FBSFoeMood FBSFoeMood::OfBoss(bool bStunned, bool bStruck, const FVector& BlowWay)
+{
+	FBSFoeMood Out;
+	Out.bBroken = bStunned;
+	Out.bFlinch = bStunned && bStruck;
+	Out.bWalks = !bStunned;
+	Out.bLooks = !bStunned;
+	Out.Push = Out.bFlinch ? BlowWay : FVector::ZeroVector;
+	return Out;
+}
+
 void FBSFoeMood::Shares(float Out[static_cast<int32>(EBSBodyPosture::Count)]) const
 {
 	const auto Put = [Out](EBSBodyPosture Posture, float Share) { Out[static_cast<int32>(Posture)] = Share; };
