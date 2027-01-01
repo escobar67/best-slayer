@@ -3492,7 +3492,8 @@ namespace BSVfxRecipes
 			Hand.From = Feet + Out * static_cast<double>(FMath::Lerp(190.f, 260.f, Hash(Seed + I, 194))) + UpZ * static_cast<double>(FMath::Lerp(330.f, 440.f, Hash(Seed + I, 195)));
 			Hand.Dir = Down;
 			Hand.LengthCm = Long;
-			Hand.WidthCm = 26.f;
+			Hand.WidthCm = 20.f;
+			Hand.NearCm = 620.f; // celle qui passe devant l'objectif s'efface : elle barrait le bord de l'écran
 			Hand.Life = (Span - Born) * 1.3f + 0.1f; // encore franche quand la frappe part
 			Hand.Sweep = 0.12f;
 			Hand.Energy = 1.7f;
