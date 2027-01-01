@@ -1945,7 +1945,7 @@ BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.UneExecutionParHeros")
 	{
 		for (const FBSVfxSpear& L : S->GetSpears()) { BS_TRUE("Bornée dans le temps", L.Life <= C.Budget.DriftMaxS); }
 		for (const FBSVfxLight& L : S->GetLights()) { BS_TRUE("La lumière reste sur le boss, le sol ne se teinte pas", L.RangeCm < Height && L.At.Z > 200.0); }
-		BS_TRUE("Le coup part du point touché", S->GetLights().ContainsByPredicate([&](const FBSVfxLight& L) { return FVector::Dist(L.At, Impact) < 60.0; }));
+		BS_TRUE("Le coup part du point touché", S->GetLights().ContainsByPredicate([&](const FBSVfxLight& L) { return (L.At - Impact).Size() < 60.0; }));
 		int32 Furrow = 0;
 		for (const FBSVfxSpike& K : S->GetSpikes()) { Furrow += K.Base.X > Feet.X ? 1 : 0; BS_TRUE("Rien ne se dresse sur le héros", K.Base.X > Feet.X - Radius * 1.5); }
 		BS_EQ("Ses pieds creusent deux sillons derrière lui", Furrow, 10);
