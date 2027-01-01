@@ -182,6 +182,8 @@ struct BESTSLAYER_API FBSBodyInput
 	/** Change à chaque nouveau clip ; durée du fondu demandée. */
 	int32 ClipSerial = 0;
 	double BlendS = 0.12;
+	/** Coupe franche : le coup reçu d'un héros montre sa pose dans l'image même du choc, sans l'élan du geste d'avant. */
+	bool bCut = false;
 	/** Geste écrit de ce clip (rang dans FBSBodyConfig::Tracks, négatif : aucun) et temps du clip, qui continue après sa dernière image. */
 	int32 Track = -1;
 	double TrackS = 0.0;

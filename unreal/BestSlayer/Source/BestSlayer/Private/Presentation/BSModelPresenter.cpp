@@ -1094,8 +1094,10 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 	// Un coup reçu fige le corps dans la même image, souvent juste après cet ordre : sans cette mise à jour, l'arrêt montrerait
 	// la pose d'avant le coup. La foule, elle, n'est calculée d'avance que si elle est déjà figée.
 	USkeletalMeshComponent* Body = Instance->GetSkelMeshComponent();
-	if (Body && (Body->bPauseAnims || !Foe) && Command.Blend <= 0.f)
+	const bool bHero = !Foe && !Cast<ABSBossBase>(GetOwner());
+	if (Body && (Body->bPauseAnims || bHero) && Command.Blend <= 0.f)
 	{
+		if (bHero) { Instance->Body().Cut(); }
 		Body->TickAnimation(0.f, false);
 		Body->RefreshBoneTransforms(nullptr);
 	}

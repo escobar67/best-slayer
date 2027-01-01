@@ -116,6 +116,7 @@ void FBSBodyDriver::ClipChanged(const FString& Name, float BlendS)
 {
 	++Input.ClipSerial;
 	Input.BlendS = static_cast<double>(BlendS);
+	Input.bCut = false;
 	Named(Name);
 }
 

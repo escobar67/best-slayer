@@ -542,7 +542,7 @@ void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>&
 		if (Prev.Num() == Locals.Num())
 		{
 			for (int32 I = 0; I < Ends.Num(); ++I) { FootGaps.Add(End(Prev, Legs[I]) - Ends[I]); }
-			GapS = FMath::Max(In.BlendS * Config.InertiaMult, static_cast<double>(Config.InertiaMinS));
+			GapS = In.bCut ? 0.0 : FMath::Max(In.BlendS * Config.InertiaMult, static_cast<double>(Config.InertiaMinS));
 			GapT = Dt;
 			const bool bSpeed = PrevPrev.Num() == Locals.Num() && PrevDt > 1e-4;
 			for (int32 I = 0; I < Locals.Num(); ++I)
@@ -749,7 +749,7 @@ void FBSBodyPose::EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone
 {
 	constexpr double LateS = 0.25; // le fondu d'une esquive (0,1 s) et l'élan de l'inertie y tiennent
 	const bool bWritten = Config.Tracks.IsValidIndex(In.Track) && !In.bStance;
-	ArmsLateS = bWritten ? LateS : FMath::Max(ArmsLateS - Dt, 0.0);
+	ArmsLateS = In.bCut ? 0.0 : bWritten ? LateS : FMath::Max(ArmsLateS - Dt, 0.0);
 	const bool bHeld = bArmsSeen && Config.ArmMaxDegS > 0.f && ArmsLateS > 0.0;
 	bool bBehind = false;
 	const double Most = Config.ArmMaxDegS * BodyRad * Dt;

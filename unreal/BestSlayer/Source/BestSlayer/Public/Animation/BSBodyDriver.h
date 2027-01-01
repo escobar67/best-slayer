@@ -45,6 +45,8 @@ public:
 	bool IsConfigured() const { return Setup.IsValid(); }
 
 	void ClipChanged(const FString& Name, float BlendS);
+	/** Le clip qui vient de partir remplace l'ancien sans transition (jusqu'au prochain changement). */
+	void Cut() { Input.bCut = true; }
 	/** Nom demandé par l'animateur, quand une préparation emprunte le clip d'un autre geste : c'est lui qui dit le rôle. bBorrowed : ce n'est pas son clip à l'écran (emprunt, ou geste d'un pack), son geste écrit ne se joue pas. */
 	void Named(const FString& Name, bool bBorrowed = false);
 	/** Coup reçu : sens (monde) et force, 1 = léger. */

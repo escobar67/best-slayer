@@ -349,6 +349,18 @@ BS_TEST(FBSBodyInertiaTest, "BestSlayer.Body.Inertie")
 	std::printf("  main : %.0f° de saut sans fondu, %.1f° à la première image, %.1f° du clip 0,2 s après\n", Jump, First, Late);
 	BS_TRUE("pas de saut", First < FMath::Max(Jump * 0.3, 6.0));
 	BS_TRUE("le geste est rendu", Late < 6.0);
+
+	// Coup reçu : l'arrêt sur image (pas nul) montre déjà la pose du clip
+	FBodyRig Frozen = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0);
+	FBodyRig Clip = BodyRig("enm_faucheur_tripo_rig", "faucheur", 1.0, false);
+	Frozen.Play("idle", true);
+	for (int K = 0; K < 60; ++K) { Frozen.Step(1.0 / 60.0, FVector::ZeroVector); }
+	Frozen.Play("attack", false, 1.0, 0.0);
+	Frozen.In.bCut = true;
+	Frozen.Step(0.0, FVector::ZeroVector);
+	Clip.Play("attack", false, 1.0, 0.0);
+	Clip.Step(0.0, FVector::ZeroVector);
+	BS_TRUE("coupe franche : la pose du coup dès la première image", FBSPoseQuat::Angle(BodyRot(Clip, "RightHand"), BodyRot(Frozen, "RightHand")) * BodyDeg < 6.0);
 	BS_PASS;
 }
 

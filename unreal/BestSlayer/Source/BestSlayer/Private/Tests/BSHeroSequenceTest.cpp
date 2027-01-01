@@ -190,7 +190,7 @@ BS_TEST(FBSHeroEntrancePackTest, "BestSlayer.HeroSequence.MortDuPackSansRetouche
 	C.UsePack(Json);
 	const FBSHeroPhaseData* Death = C.Get(EBSHeroPhase::Death);
 	BS_TRUE("mort du modèle remplacée", Before > 2 && Death->Keys.Num() == 2);
-	BS_TRUE("le clip du pack se joue jusqu'au bout", Death->Keys[1].Clip == TEXT("Death01") && Death->Keys[1].To >= 1.f);
+	BS_TRUE("le clip du pack se joue jusqu'au bout", Death->Keys[1].Clip == TEXT("banque__Death01") && Death->Keys[1].To >= 1.f);
 	for (const FBSHeroPoseKey& K : Death->Keys) { BS_TRUE("aucune retouche", !C.Poses.IsValidIndex(K.Pose) || C.Poses[K.Pose].Ops.Num() == 0); }
 	const FBSHeroPhaseData* Back = C.Get(EBSHeroPhase::Revive);
 	BS_TRUE("relève finit au repos", C.Poses.IsValidIndex(Back->Keys.Last().Pose) && C.Poses[Back->Keys.Last().Pose].Name == TEXT("idle"));
