@@ -1,0 +1,32 @@
+{
+ "_doc": "Prise du 2027-01-01 dans le jeu (mesurer_gestes.py) : sauts de plus de 60 degrés entre deux images à 30 par seconde, pieds posés qui glissent de plus de 10 cm.",
+ "prise": "scène complète [] ['touché léger : PV avant le coup 86', 'touché lourd : PV avant le coup 80', \"jauge d'ultime au moment de l'appui : 1.00\", \"mort 3.10 s : partie en pause, ['BSSaveNoticeWidget', 'BSOfferScreenWidget', 'BSMatchHudWidget', 'BSRunHudWidget', 'BSMenuWidget', 'BSForgeNoticeWidget', 'BSDamageNumbersWidget']\"]",
+ "mesures": [
+  "== g1-severe",
+  "  attente            glisse  gauche 1.40 à 2.17 Spell_Simple_Idle_Loop 10 cm",
+  "  arrêt              glisse  droit 0.13 à 0.40 run_stop 53 cm",
+  "  combo              sauts   0.17 combo_1>combo_1 RightArm 125° ; 0.17 combo_1>combo_1 RightForeArm 135° ; 0.20 combo_1>combo_1 RightArm 142° ; 0.20 combo_1>combo_1 RightForeArm 139° ; 0.50 combo_2>combo_2 RightForeArm 69° ; 1.33 combo_1>combo_1 RightArm 125° ; 1.33 combo_1>combo_1 RightForeArm 132° ; 1.37 combo_1>combo_1 RightArm 142° ; 1.37 combo_1>combo_1 RightForeArm 137°",
+  "  combo              glisse  gauche 0.47 à 0.67 combo_3 20 cm ; gauche 1.70 à 1.80 combo_1 14 cm ; droit 1.00 à 1.17 combo_3 26 cm ; droit 1.27 à 1.47 combo_1 29 cm",
+  "  charge             sauts   0.17 combo_1>combo_1 RightArm 125° ; 0.17 combo_1>combo_1 RightForeArm 134° ; 0.20 combo_1>combo_1 RightArm 142° ; 0.20 combo_1>combo_1 RightForeArm 139°",
+  "  charge             glisse  gauche 1.07 à 1.93 charge_release 52 cm ; droit 1.07 à 1.60 Incantation 21 cm",
+  "  compétence         sauts   0.17 skill>skill LeftForeArm 61°",
+  "  compétence         glisse  gauche 0.43 à 1.30 Spell_Simple_Idle_Loop 58 cm",
+  "  dash               glisse  droit 0.83 à 0.97 Spell_Simple_Idle_Loop 16 cm",
+  "  attaque après dash sauts   0.17 dash_attack>dash_attack LeftForeArm 72°",
+  "  saut               glisse  gauche 1.37 à 1.73 land 18 cm ; droit 1.30 à 1.47 land 31 cm",
+  "  plongée            sauts   0.50 plunge>plunge RightForeArm 62° ; 0.67 plunge>plunge RightForeArm 68°",
+  "  plongée            vrille  0.67 plunge RightForeArm 97°",
+  "  plongée            glisse  gauche 1.40 à 1.80 land 21 cm ; droit 1.63 à 2.07 Spell_Simple_Idle_Loop 15 cm",
+  "  touché léger       sauts   0.10 Spell_Simple_Idle_Loop>hit_front LeftForeArm 61°",
+  "  touché léger       glisse  droit 0.00 à 0.10 hit_front 27 cm",
+  "  touché lourd       sauts   0.10 land>hit_heavy LeftArm 60° ; 0.10 land>hit_heavy LeftForeArm 68°",
+  "  touché lourd       glisse  gauche 0.83 à 1.23 land 20 cm ; droit 0.73 à 0.90 land 15 cm ; droit 1.07 à 1.37 Spell_Simple_Idle_Loop 16 cm",
+  "  ultime dégagé      sauts   0.30 ult_windup>ult_windup RightForeArm 84° ; 0.53 ult_windup>ult_windup LeftForeArm 64° ; 0.57 ult_windup>ult_windup LeftForeArm 61° ; 2.30 Spell_Simple_Idle_Loop>hit_front LeftForeArm 65°",
+  "  ultime dégagé      vrille  0.90 ultimate RightHand 92°",
+  "  ultime dégagé      glisse  gauche 1.80 à 1.87 land 10 cm",
+  "  mort               sauts   1.03 Death01>Death01 LeftLeg 90° ; 1.03 Death01>Death01 LeftUpLeg 81° ; 3.10 Death01>Spell_Simple_Idle_Loop Hips 77° ; 3.10 Death01>Spell_Simple_Idle_Loop LeftFoot 83° ; 3.10 Death01>Spell_Simple_Idle_Loop LeftLeg 89° ; 3.10 Death01>Spell_Simple_Idle_Loop RightFoot 103° ; 3.10 Death01>Spell_Simple_Idle_Loop RightLeg 103° ; 3.10 Death01>Spell_Simple_Idle_Loop RightUpLeg 65° ; 3.10 Death01>Spell_Simple_Idle_Loop Spine2 72°",
+  "  mort               vrille  1.03 Death01 LeftLeg 168° ; 1.03 Death01 LeftFoot 101°",
+  "  mort               figé    2.47 à 3.07 Death01 (arrêt) ; 3.10 à 3.57 Spell_Simple_Idle_Loop (arrêt)",
+  "  mort               glisse  gauche 0.37 à 0.83 Death01 31 cm ; droit 0.37 à 0.53 Death01 17 cm"
+ ]
+}

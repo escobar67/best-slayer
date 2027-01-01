@@ -728,7 +728,14 @@ def build_sky(arena, render):
     m.out(m.custom("lumiere", """
 struct FFonderieCiel
 {{
-    float hash(float2 p) {{ return frac(sin(p.x * 41.37 + p.y * 289.13) * 16743.17); }}
+    // Sur des entiers : avec frac(sin()), deux cases voisines arrondissaient autrement leur coin commun, et le ciel montrait des cassures droites
+    float hash(float2 p)
+    {{
+        uint n = (uint)(int)p.x * 1597334673u ^ (uint)(int)p.y * 3812015801u;
+        n = (n ^ (n >> 15)) * 2654435769u;
+        n ^= n >> 13;
+        return (float)(n >> 8) / 16777216.0;
+    }}
     float nz(float2 p)
     {{
         float2 i = floor(p);

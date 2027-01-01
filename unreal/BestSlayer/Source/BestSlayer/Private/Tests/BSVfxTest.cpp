@@ -1817,3 +1817,203 @@ BS_TEST(FBSVfxFlameTest, "BestSlayer.Vfx.Severe.FlammesLisibles")
 	BS_TRUE("Une flamme seule garde un cœur clair, dix serrées non", Glare(1) > 0.f && Glare(10) < 0.45f * Glare(1));
 	BS_PASS;
 }
+
+BS_TEST(FBSVfxClearViewTest, "BestSlayer.Vfx.VueDegagee.RienDevantLaCamera")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const FBSVfxBudget& B = C.Budget;
+	BS_TRUE("Réglages lus", B.EyeCm > B.FoeEyeCm && B.FoeEyeCm > 0.f && B.DriftMaxS >= B.SwingMaxS && B.SwingMaxS > 0.f);
+	FBSVfxSim S = BSVfxTestKit::Sim(C);
+	const FVector Eye(0, 0, 0);
+	BS_NEAR("Loin : entier", S.EyeFade(FVector(B.EyeCm + 1.f, 0, 0), Eye, 0.f, false), 1.f, 0.001f);
+	BS_NEAR("Contre l'objectif : rien", S.EyeFade(FVector(B.EyeCm * 0.4f, 0, 0), Eye, 0.f, false), 0.f, 0.001f);
+	BS_TRUE("Entre les deux : un fondu", S.EyeFade(FVector(B.EyeCm * 0.7f, 0, 0), Eye, 0.f, false) > 0.2f && S.EyeFade(FVector(B.EyeCm * 0.7f, 0, 0), Eye, 0.f, false) < 0.8f);
+	BS_NEAR("Un coup ennemi reste vu de plus près", S.EyeFade(FVector(B.FoeEyeCm + 1.f, 0, 0), Eye, 0.f, true), 1.f, 0.001f);
+	// Durée : aucune lame du héros ne traîne, quoi que demande la recette
+	FBSVfxBlade Long;
+	Long.Life = 5.f;
+	S.Add(Long);
+	Long.bStays = true;
+	S.Add(Long);
+	FBSVfxSpear Lance;
+	Lance.Life = 5.f;
+	S.Add(Lance);
+	BS_NEAR("Lame plafonnée", S.GetBlades()[0].Life, B.SwingMaxS, 0.001f);
+	BS_NEAR("Forme tenue d'un ultime plafonnée", S.GetBlades()[1].Life, B.DriftMaxS, 0.001f);
+	BS_NEAR("Lance plafonnée", S.GetSpears()[0].Life, B.SwingMaxS, 0.001f);
+	// Toutes les recettes, l'œil planté au milieu de l'effet : aucune lumière vive contre l'objectif
+	for (int32 N = 0; N < BSVfxTestKit::RecipeCount; ++N)
+	{
+		FBSVfxSim One = BSVfxTestKit::Sim(C);
+		BSVfxTestKit::Play(N, One, C);
+		for (int32 Beat = 0; Beat < 4; ++Beat)
+		{
+			One.Step(0.06f);
+			const FVector In(-60, 40, 120);
+			FBSVfxMesh Glow, Dust, Solid;
+			One.Build(In, Glow, Dust, Solid);
+			for (int32 I = 0; I < Glow.Vertices.Num(); ++I)
+			{
+				if ((Glow.Vertices[I] - In).Size() < B.FoeEyeCm * 0.2f && Glow.Colors[I].A > 0.05f)
+				{
+					std::printf("  recette %d : %.0f cm, %.2f\n", N, (Glow.Vertices[I] - In).Size(), Glow.Colors[I].A);
+					BS_TRUE("Rien de vif contre l'objectif", false);
+					break;
+				}
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxOwnHueTest, "BestSlayer.Vfx.Teintes.VioletReserveALaFaille")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSFlatJson Feedback;
+	BS_TRUE("Réglages du jeu", BSVfxTestData::LoadTuned(TEXT("feedback"), Feedback));
+	const auto Hex = [&Feedback](const TCHAR* Key) { return BSVfxMath::HexToLinear(Feedback.TextOr(Key, TEXT("")), FLinearColor(0.f, 0.f, 0.f)); };
+	const FLinearColor Astral = Hex(TEXT("boss_impacts.signatures.astral.ember"));
+	const FLinearColor Own[3] = {C.Gem, C.DemainRamp.Body, Astral};
+	const FLinearColor Rift = Hex(TEXT("numbers.colors.faille"));
+	const auto Gap = [](const FLinearColor& A, const FLinearColor& B) { return FMath::Abs(A.R - B.R) + FMath::Abs(A.G - B.G) + FMath::Abs(A.B - B.B); };
+	for (int32 I = 0; I < 3; ++I)
+	{
+		BS_TRUE("Pas de violet : le bleu ne domine jamais le vert", Own[I].B < Own[I].G && Own[I].G > 0.1f);
+		BS_TRUE("Loin de la Faille", Gap(Own[I], Rift) > 0.8f);
+		for (int32 K = I + 1; K < 3; ++K) { BS_TRUE("Une teinte à chacun", Gap(Own[I], Own[K]) > 0.15f); }
+	}
+	// Loin de toutes les couleurs de danger, avec chaque palette daltonienne
+	FBSDangerPalette Palette;
+	TArray<FString> Errors;
+	BS_TRUE("Palette", BSVfxDanger::ReadPalette(Feedback, Palette, Errors));
+	for (int32 M = 0; M < 4; ++M)
+	{
+		BSVfxDanger::Set(Palette, static_cast<EBSColorblindMode>(M));
+		for (const TCHAR* Danger : {TEXT("#E0331F"), TEXT("#6CFF4F"), TEXT("#FF7A20")})
+		{
+			const FLinearColor Seen = BSVfxDanger::Seen(BSVfxMath::HexToLinear(Danger, FLinearColor(0.f, 0.f, 0.f)));
+			for (const FLinearColor& Mine : Own)
+			{
+				BS_TRUE("Jamais la couleur d'un danger", Gap(Mine, Seen) > 0.4f);
+				BS_TRUE("Et l'option daltonien n'y touche pas", BSVfxMath::Same(BSVfxDanger::Seen(Mine), Mine));
+			}
+		}
+	}
+	BSVfxDanger::Set(FBSDangerPalette(), EBSColorblindMode::None);
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.UneExecutionParHeros")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	constexpr float Height = 560.f, Radius = 150.f;
+	const FVector Feet(300, 0, 0), Impact(150, 20, 250);
+	const auto Played = [&](const TCHAR* Hero)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		S.Density = 0.45f;
+		BSVfxRecipes::BossExecution(S, C, Hero, Feet, Impact, FVector(1, 0, 0), Height, Radius);
+		return S;
+	};
+	const FBSVfxSim Sword = Played(TEXT("fantassin")), Fire = Played(TEXT("severe")), Wall = Played(TEXT("breche")), Heel = Played(TEXT("demain_9"));
+	// Une forme par héros, jamais partagée
+	BS_TRUE("Fantassin : une seule grande lame et sa plaie", Sword.GetBlades().Num() == 1 && Sword.GetSpears().Num() == 1 && Sword.GetTongues().Num() == 0);
+	BS_TRUE("Sévère : une colonne de flammes", Fire.GetTongues().Num() >= 7 && Fire.GetBlades().Num() == 0);
+	BS_TRUE("Brèche : un bras de pierres, sans lame ni flamme", Wall.GetSpikes().Num() >= 18 && Wall.GetBlades().Num() == 0 && Wall.GetTongues().Num() == 0);
+	BS_TRUE("Demain-9 : une aiguille pleine et ses échos, sans croissant ordinaire", Heel.GetSpikes().Num() == 12 && Heel.GetBlades().Num() == 0 && Heel.GetSpears().Num() == 4);
+	BS_TRUE("L'écho vient après l'aiguille", Heel.GetSpears()[0].DelayS <= 0.f && Heel.GetSpears()[2].DelayS > 0.1f && Heel.GetSpears()[3].DelayS > Heel.GetSpears()[2].DelayS);
+	// À la taille du boss, même en qualité basse
+	const auto Arc = [](const FBSVfxBlade& B) { return 2.f * B.R1 * FMath::Sin(FMath::DegreesToRadians(B.HalfDeg)); };
+	BS_TRUE("La lame le traverse de part en part", Arc(Sword.GetBlades()[0]) > Height);
+	const FBSVfxSpear& Hand = Heel.GetSpears()[0];
+	const double Until = FVector::DotProduct(Impact - Hand.From, Hand.Dir);
+	BS_TRUE("L'aiguille passe par le point touché", (Hand.From + Hand.Dir * Until - Impact).Size() < 40.0);
+	BS_TRUE("Et ressort de l'autre côté du corps", Until > 0.0 && Hand.LengthCm - Until > 2.0 * Radius && Hand.LengthCm > Height);
+	float Tall = 0.f;
+	for (const FBSVfxTongue& T : Fire.GetTongues()) { Tall = FMath::Max(Tall, T.HeightCm); }
+	BS_TRUE("La colonne sort par le crâne", Tall > Height * 1.2f);
+	double Right = -1.0e9, Near = 1.0e9;
+	for (const FBSVfxSpike& K : Wall.GetSpikes())
+	{
+		if (K.Base.X > Feet.X) { continue; }
+		Right = FMath::Max(Right, K.Base.Y);
+		Near = FMath::Min(Near, (K.Base - Impact).Size());
+		BS_TRUE("Des blocs, pas des planches", K.HeightCm < 2.2f * K.WidthCm && K.WidthCm < Radius);
+		BS_TRUE("Le bras vole en éclats aussitôt", K.DelayS + K.Rise + K.Hold + K.Fall < 0.25f);
+	}
+	BS_TRUE("Il vient d'un côté et laisse voir le boss", Right < Impact.Y + Radius * 0.5);
+	BS_TRUE("Il s'écrase au point touché", Near < Radius);
+	for (const FBSVfxSim* S : {&Sword, &Fire, &Wall, &Heel})
+	{
+		for (const FBSVfxSpear& L : S->GetSpears()) { BS_TRUE("Bornée dans le temps", L.Life <= C.Budget.DriftMaxS); }
+		for (const FBSVfxLight& L : S->GetLights()) { BS_TRUE("La lumière reste sur le boss, le sol ne se teinte pas", L.RangeCm < Height && L.At.Z > 200.0); }
+		BS_TRUE("Le coup part du point touché", S->GetLights().ContainsByPredicate([&](const FBSVfxLight& L) { return (L.At - Impact).Size() < 60.0; }));
+		int32 Furrow = 0;
+		for (const FBSVfxSpike& K : S->GetSpikes()) { Furrow += K.Base.X > Feet.X ? 1 : 0; BS_TRUE("Rien ne se dresse sur le héros", K.Base.X > Feet.X - Radius * 1.5); }
+		BS_EQ("Ses pieds creusent deux sillons derrière lui", Furrow, 10);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxUltimateLightTest, "BestSlayer.Vfx.Ultimes.SolJamaisRepeint")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Hour = BSVfxTestKit::Sim(C), Storm = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::DemainUltimate(Hour, C, FVector(0, 0, 0), 400.f);
+	BSVfxRecipes::FantassinStormRelease(Storm, C, FVector(0, 0, 50), FVector(0, 0, 0), FVector(1, 0, 0), 8);
+	BS_TRUE("Elles éclairent", Hour.GetLights().Num() > 0 && Storm.GetLights().Num() > 0);
+	for (const FBSVfxLight& L : Hour.GetLights()) { BS_TRUE("Demain-9 : jamais plus large que le coup", L.RangeCm <= 400.f); }
+	for (const FBSVfxLight& L : Storm.GetLights()) { BS_TRUE("Fantassin : six mètres au plus", L.RangeCm <= 600.f); }
+	for (const FBSVfxSpike& K : Hour.GetSpikes()) { BS_TRUE("La pierre levée reste de la pierre, pas du kaki", FMath::Max(K.Color.R, K.Color.G) - K.Color.B < 0.03f); }
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxUltimateShapeTest, "BestSlayer.Vfx.Ultimes.FormeSansDensite")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const FVector Ground(0, 0, 0), Ahead(1, 0, 0);
+	const auto Shape = [&](int32 Hero, float Density)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		S.Density = Density;
+		if (Hero == 0) { BSVfxRecipes::FantassinStormRelease(S, C, FVector(0, 0, 50), Ground, Ahead, 8); }
+		else if (Hero == 1) { BSVfxRecipes::BrecheCitadelWalls(S, C, Ground, Ahead, 600.f, 0.6f); }
+		else { BSVfxRecipes::DemainUltimate(S, C, Ground, 400.f); }
+		return S;
+	};
+	for (int32 Hero = 0; Hero < 3; ++Hero)
+	{
+		const FBSVfxSim Full = Shape(Hero, 1.f), Low = Shape(Hero, 0.45f);
+		BS_TRUE("Une forme propre, dessinée hors particules", Full.GetBlades().Num() + Full.GetSpears().Num() + Full.GetSpikes().Num() >= 6);
+		BS_EQ("Densité basse : mêmes lames", Low.GetBlades().Num(), Full.GetBlades().Num());
+		BS_EQ("Mêmes lances", Low.GetSpears().Num(), Full.GetSpears().Num());
+		BS_EQ("Mêmes pierres", Low.GetSpikes().Num(), Full.GetSpikes().Num());
+	}
+	// Demain-9 : un cadran complet, douze heures dressées juste en dedans du bord
+	const FBSVfxSim Dial = Shape(2, 0.45f);
+	int32 Hours = 0;
+	for (const FBSVfxSpear& L : Dial.GetSpears()) { Hours += L.bStays && FMath::Abs(FVector(L.From.X, L.From.Y, 0).Size() - 376.0) < 1.0 ? 1 : 0; }
+	BS_EQ("Douze heures", Hours, 12);
+	// Celle qui se dresse entre la caméra et elle s'efface, les autres restent
+	const auto Drawn = [&](double Turn)
+	{
+		FBSVfxSim One = BSVfxTestKit::Sim(C);
+		for (const FBSVfxSpear& L : Dial.GetSpears())
+		{
+			const FVector Out = FVector(L.From.X, L.From.Y, 0).GetSafeNormal();
+			if (L.bRing && FVector::DotProduct(Out, FVector(Turn, 0, 0)) > 0.99) { One.Add(L); }
+		}
+		for (int32 I = 0; I < 18; ++I) { One.Step(1.f / 60.f); };
+		FBSVfxMesh Glow, Dust, Solid;
+		One.Build(FVector(-1400, 0, 300), Glow, Dust, Solid);
+		return Glow.Vertices.Num();
+	};
+	BS_EQ("Rien entre la caméra et elle", Drawn(-1.0), 0);
+	BS_TRUE("Au fond, l'heure reste", Drawn(1.0) > 0);
+	BS_PASS;
+}

@@ -375,7 +375,11 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 		++HitSerial;
 		const int32 Serial = HitSerial;
 		const FVector Push = HeroPawn.IsValid() ? (At - HeroPawn->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
-		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide, Of); }, 3);
+		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+		{
+			const FBSVfxTierScope Low(Sim, EBSVfxTier::Ambient); // une mort récompense, elle ne cache jamais le danger d'à côté
+			BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide, Of);
+		}, 3);
 	}
 	const bool bMerged = !bElite && Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
 	if (!bMerged)
@@ -570,6 +574,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		LevelHandle = Run->OnLeveledUp.AddUObject(this, &ABSAaaWorld::OnLevel);
 	}
 	HeroColor = BSAaaRecipes::HeroColor(Feedback, HeroId.ToString(), FLinearColor(0.9f, 0.9f, 0.95f));
+	HeroOwnType = FName(*BSAaaRecipes::OwnType(Feedback, HeroId.ToString()));
 	if (Feedback.TextOr(BSAaaRecipes::HeroColorKey(HeroId.ToString()), FString()).IsEmpty())
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : couleur absente pour le héros %s (feedback.json > impact.hero_colors)"), *HeroId.ToString());
@@ -673,12 +678,19 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	// Un objet frappe à la couleur du métal : la teinte du héros reste celle de ses propres gestes
 	const FLinearColor Tint = bItem ? BSAaaRecipes::ItemSteel() : HeroColor;
 	Strike(Target, At, Tint, bCrit, bBig);
-	// Un balayage qui touche une foule : un éclat plein, les suivants plus petits (même règle que l'entaille de Struck)
-	const bool bCrowd = LastStruckS == Clock;
+	const EWeight Weight = bFinisher ? EWeight::Finisher : bCrit ? EWeight::Crit : bHeavy ? EWeight::Heavy : EWeight::Light;
+	// Un seul coup entier à l'écran : la cible du joueur. Les voisins du même geste et les objets n'en sont que le rappel
+	const bool bAimed = !bItem && FBSVfxHitRoles::Aimed(HeroPawn->GetActorLocation(), HeroPawn->GetActorForwardVector(), Target->GetActorLocation());
+	const EBSVfxHitRole Part = bItem ? EBSVfxHitRole::Echo : HitRoles.Take(Clock, bAimed, static_cast<int32>(Weight));
+	if (Part != EBSVfxHitRole::Mute && !(bItem && LastStruckS == Clock))
+	{
+		PlayFlip(FBSAaaFlipConfig::HitEffect(bArea, bCrit, bFinisher, bHeavy), At, Along, Tint, 1.f, Part == EBSVfxHitRole::Full ? 1.f : 0.45f);
+	}
 	LastStruckS = Clock;
-	PlayFlip(FBSAaaFlipConfig::HitEffect(bArea, bCrit, bFinisher, bHeavy), At, Along, Tint, 1.f, bCrowd ? 0.55f : 1.f);
-	const FString Element = Flip.Config.Elements.Json.TextOr(DamageType.ToString(), FString());
-	if (!Element.IsEmpty() && Clock - LastElementS > ElementEveryS)
+	// Le type propre du héros (Brèche, Demain-9) est déjà dans son coup : ni tourbillon ni cristaux de Faille par-dessus
+	const bool bOwnType = !bItem && !HeroOwnType.IsNone() && DamageType == HeroOwnType;
+	const FString Element = bOwnType ? FString() : Flip.Config.Elements.Json.TextOr(DamageType.ToString(), FString());
+	if (!Element.IsEmpty() && (bItem || Part == EBSVfxHitRole::Full) && Clock - LastElementS > ElementEveryS)
 	{
 		LastElementS = Clock;
 		// Couleur de l'élément, jamais celle du héros : feu orange, foudre bleue, Faille violette
@@ -695,12 +707,11 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	{
 		return;
 	}
-	const EWeight Weight = bFinisher ? EWeight::Finisher : bCrit ? EWeight::Crit : bHeavy ? EWeight::Heavy : EWeight::Light;
 	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
 	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : BSAaaRecipes::MatterOf(IdOf(Target).ToString());
 	const FString Id = IdOf(Target).ToString();
 	++HitSerial;
-	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit, Cfg.RemainsOf(Id)); });
+	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit, Cfg.RemainsOf(Id), Part); });
 }
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)

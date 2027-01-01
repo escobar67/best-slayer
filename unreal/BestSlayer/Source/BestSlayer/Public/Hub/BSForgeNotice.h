@@ -7,6 +7,20 @@
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuTexts.h"
 
+/**
+ * Appel du Forgeron pendant une vague : la pause est courte, le joueur la réserve d'avance et l'écran s'ouvre dès qu'elle
+ * commence. Un deuxième appui annule. Sans moteur ; tenu par le poste du joueur, hôte ou invité.
+ */
+struct BESTSLAYER_API FBSForgeCall
+{
+	bool bAsked = false;
+
+	/** Appui sur Interagir pendant la vague : ce que le jeu répond. */
+	FString Press();
+	/** Vrai une fois, quand l'écran doit s'ouvrir : la forge accepte et rien ne couvre l'écran. */
+	bool Take(bool bForgeOpen, bool bScreenBusy);
+};
+
 class BESTSLAYER_API FBSForgeNotice
 {
 public:

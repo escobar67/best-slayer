@@ -33,6 +33,11 @@ namespace
 	constexpr float AstraShellGain = 1.f;
 	/** Coque : part de l'éclat (ouverture, coup encaissé) dans la lumière. */
 	constexpr float AstraShellFlash = 1.5f;
+	/** Coup encaissé fermé : part de cet éclat. À plein, des coups enchaînés gardaient la coque blanche et cachaient les gestes. */
+	constexpr float AstraShellHitShare = 0.35f;
+	/** Éclat de la coque au repos, puis pendant une préparation ou une attaque : pleine, elle cachait le corps et tous ses gestes. */
+	constexpr float AstraShellRest = 0.6f;
+	constexpr float AstraShellActing = 0.35f;
 
 	/** Coque : gonflement à l'ouverture (part de sa taille, s), maille d'hexagones (colonnes, rangées, °/s). */
 	constexpr float AstraShellSwell = 0.35f;
@@ -50,6 +55,8 @@ namespace
 	constexpr float AstraMoonHalo = 1.14f;
 	constexpr float AstraMoonTailLength = 1.5f;
 	constexpr int32 AstraMoonTailSteps = 6;
+	/** La traînée cède l'objectif plus tôt que la lune : rayons de lune ajoutés à la distance d'effacement. */
+	constexpr float AstraMoonTailLens = 3.f;
 	/** Lueur des lunes et du poids en course : le cœur reste de la pierre sombre. */
 	constexpr float AstraMoonGlow = 1.5f;
 	constexpr float AstraWeightGlowLow = 0.4f;
@@ -447,11 +454,15 @@ void UBSAstrariqueVisuals::TickShell(float Dt)
 	const float Swell = 1.f + AstraShellSwell * AstraEase(ShellOpenAge / AstraShellSwellS) + AstraPhaseSwell * FMath::Sin(UE_PI * PhaseSwell);
 	const float Shown = Shell.ShownAlpha();
 	const FVector Size = Shell.IsVisible() ? ShellSizeCm * Swell : FVector::ZeroVector;
-	AstraLit(ShellMaterial, ShellEnergy * Shown * (1.f + AstraShellFlash * Shell.Flash));
+	const float Burst = Boss->IsGuardClosed() ? Shell.Flash * AstraShellHitShare : Shell.Flash;
+	const bool bActing = Boss->GetBossState() == EBSBossState::Windup || Boss->GetBossState() == EBSBossState::Active;
+	ShellCalm = FMath::FInterpTo(ShellCalm, bActing ? AstraShellActing : AstraShellRest, Dt, 8.f);
+	const float Veil = Boss->IsGuardClosed() ? ShellCalm : 1.f; // l'ouverture garde tout son éclat
+	AstraLit(ShellMaterial, ShellEnergy * Shown * (Veil + AstraShellFlash * Burst));
 	PlaceShape(ShellShape, At, FRotator::ZeroRotator, Size);
 	// Maille d'hexagones : discrète fermée, elle flambe à chaque coup encaissé.
 	ShellYaw += AstraLatticeTurnDeg * Dt;
-	AstraLit(LatticeMaterial, ShellEnergy * Shown * (0.35f + 3.f * Shell.Flash));
+	AstraLit(LatticeMaterial, ShellEnergy * Shown * (0.35f + 3.f * Burst));
 	ShellLattice->SetVisibility(Shell.IsVisible() && LatticeMaterial != nullptr);
 	ShellLattice->SetWorldTransform(FTransform(FRotator(0.f, ShellYaw, 0.f), At, Size * 0.5f));
 }
@@ -496,45 +507,71 @@ void UBSAstrariqueVisuals::BuildShellLattice()
 void UBSAstrariqueVisuals::BuildMoonTails()
 {
 	const FBSAstrariqueOrbits& Orbits = Boss->GetOrbits();
-	const float OrbCm = BSUnits::Meters(Boss->GetAttackValue(TEXT("orbits"), TEXT("orb_radius"), 0.7f));
 	const float OrbZ = BSUnits::Meters(Boss->GetAttackValue(TEXT("orbits"), TEXT("orb_height"), 1.f));
+	TailOrbCm = BSUnits::Meters(Boss->GetAttackValue(TEXT("orbits"), TEXT("orb_radius"), 0.7f));
 	while (MoonTails.Num() < Orbits.Rings.Num())
 	{
 		MoonTails.Add(MakeSculpt());
 	}
-	TailSpeeds.Reset();
-	for (int32 r = 0; r < Orbits.Rings.Num(); ++r)
+	TailRings = Orbits.Rings;
+	TailClear.Init(true, TailRings.Num());
+	for (int32 r = 0; r < TailRings.Num(); ++r)
 	{
-		const FBSAstrariqueRing& Ring = Orbits.Rings[r];
-		TailSpeeds.Add(Ring.SpeedDeg);
-		// Traînées courbées sur l'anneau, derrière chaque lune ; la sculpture tourne avec lui.
-		FAstraMesh Tail;
-		const float Back = Ring.SpeedDeg >= 0.f ? -1.f : 1.f;
-		const float Arc = AstraMoonTailLength * OrbCm * 2.f / FMath::Max(Ring.Radius, 1.f);
-		for (int32 o = FMath::Max(Ring.Gaps, 0); o < Ring.Count; ++o)
-		{
-			const float Slot = FBSAstrariqueOrbits::StartAngle + UE_TWO_PI * static_cast<float>(o) / static_cast<float>(Ring.Count);
-			for (int32 i = 0; i < AstraMoonTailSteps; ++i)
-			{
-				const float K0 = static_cast<float>(i) / static_cast<float>(AstraMoonTailSteps);
-				const float K1 = static_cast<float>(i + 1) / static_cast<float>(AstraMoonTailSteps);
-				const FVector D0 = BSAstrariqueMath::DirFromAngle(Slot + Back * Arc * K0);
-				const FVector D1 = BSAstrariqueMath::DirFromAngle(Slot + Back * Arc * K1);
-				const float W0 = OrbCm * 0.8f * (1.f - K0);
-				const float W1 = OrbCm * 0.8f * (1.f - K1);
-				Tail.Quad(D0 * (Ring.Radius - W0), D0 * (Ring.Radius + W0), D1 * (Ring.Radius + W1), D1 * (Ring.Radius - W1));
-				const FVector H0(0.f, 0.f, W0);
-				const FVector H1(0.f, 0.f, W1);
-				Tail.Triangle(D0 * Ring.Radius - H0, D0 * Ring.Radius + H0, D1 * Ring.Radius + H1, D0, false);
-				Tail.Triangle(D0 * Ring.Radius - H0, D1 * Ring.Radius + H1, D1 * Ring.Radius - H1, D0, false);
-			}
-		}
-		if (MoonTailMaterial)
-		{
-			Tail.Send(MoonTails[r], 0, MoonTailMaterial);
-		}
 		MoonTails[r]->SetWorldLocation(Orbits.Center + FVector(0.f, 0.f, OrbZ));
+		ShapeMoonTails(r, true);
 	}
+}
+
+void UBSAstrariqueVisuals::ShapeMoonTails(int32 r, bool bCreate)
+{
+	if (!MoonTailMaterial)
+	{
+		return;
+	}
+	// Traînées courbées sur l'anneau, derrière chaque lune ; la sculpture tourne avec lui.
+	const FBSAstrariqueRing& Ring = TailRings[r];
+	const FTransform& Place = MoonTails[r]->GetComponentTransform();
+	FAstraMesh Tail;
+	bool bClear = true;
+	const float Back = Ring.SpeedDeg >= 0.f ? -1.f : 1.f;
+	const float Arc = AstraMoonTailLength * TailOrbCm * 2.f / FMath::Max(Ring.Radius, 1.f);
+	for (int32 o = FMath::Max(Ring.Gaps, 0); o < Ring.Count; ++o)
+	{
+		const float Slot = FBSAstrariqueOrbits::StartAngle + UE_TWO_PI * static_cast<float>(o) / static_cast<float>(Ring.Count);
+		// Devant l'objectif, la traînée s'affine comme sa lune se retire : en ruban plein, elle couvrait la moitié de l'écran
+		float Room = 1.f;
+		if (!bCreate)
+		{
+			const FVector Head = Place.TransformPosition(BSAstrariqueMath::DirFromAngle(Slot) * Ring.Radius);
+			const FVector End = Place.TransformPosition(BSAstrariqueMath::DirFromAngle(Slot + Back * Arc) * Ring.Radius);
+			Room = LensRoom(Head, End, TailOrbCm * AstraMoonTailLens);
+			bClear = bClear && Room >= 1.f;
+			Room = FMath::Max(Room, 0.001f); // jamais nulle : l'ordre des sommets reste celui de la création
+		}
+		for (int32 i = 0; i < AstraMoonTailSteps; ++i)
+		{
+			const float K0 = static_cast<float>(i) / static_cast<float>(AstraMoonTailSteps);
+			const float K1 = static_cast<float>(i + 1) / static_cast<float>(AstraMoonTailSteps);
+			const FVector D0 = BSAstrariqueMath::DirFromAngle(Slot + Back * Arc * K0);
+			const FVector D1 = BSAstrariqueMath::DirFromAngle(Slot + Back * Arc * K1);
+			const float W0 = TailOrbCm * 0.8f * (1.f - K0) * Room;
+			const float W1 = TailOrbCm * 0.8f * (1.f - K1) * Room;
+			Tail.Quad(D0 * (Ring.Radius - W0), D0 * (Ring.Radius + W0), D1 * (Ring.Radius + W1), D1 * (Ring.Radius - W1));
+			const FVector H0(0.f, 0.f, W0);
+			const FVector H1(0.f, 0.f, W1);
+			Tail.Triangle(D0 * Ring.Radius - H0, D0 * Ring.Radius + H0, D1 * Ring.Radius + H1, D0, false);
+			Tail.Triangle(D0 * Ring.Radius - H0, D1 * Ring.Radius + H1, D1 * Ring.Radius - H1, D0, false);
+		}
+	}
+	if (bCreate)
+	{
+		Tail.Send(MoonTails[r], 0, MoonTailMaterial);
+	}
+	else if (!bClear || !TailClear[r])
+	{
+		Tail.Refresh(MoonTails[r], 0);
+	}
+	TailClear[r] = bClear;
 }
 
 void UBSAstrariqueVisuals::TickMoons(float Dt)
@@ -586,11 +623,12 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 	AstraLit(MoonTailMaterial, AstraMoonTailGlow * TailGrow);
 	for (int32 r = 0; r < MoonTails.Num(); ++r)
 	{
-		const bool bTail = TailGrow > 0.f && r < TailSpeeds.Num();
+		const bool bTail = TailGrow > 0.f && r < TailRings.Num();
 		MoonTails[r]->SetVisibility(bTail && MoonTailMaterial != nullptr);
 		if (bTail)
 		{
-			MoonTails[r]->SetWorldRotation(FRotator(0.f, TailSpeeds[r] * TailClock, 0.f));
+			MoonTails[r]->SetWorldRotation(FRotator(0.f, TailRings[r].SpeedDeg * TailClock, 0.f));
+			ShapeMoonTails(r, false);
 		}
 	}
 	for (int32 i = 0; i < MoonBodies.Num(); ++i)

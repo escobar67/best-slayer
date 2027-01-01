@@ -24,9 +24,9 @@ namespace BSMenuCatalogDetail
 	{
 		static const FArt Arts[] = {
 			{TEXT("fantassin"), TEXT("roster/fantassin_splash.png"), 1024.f, 1536.f, {0.f, 0.f, 1024.f, 1536.f}, {415.f, 5.f, 250.f, 250.f}, 0x26262Cu, 0x40F2D9u, {}},
-			{TEXT("breche"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {0.f, 65.f, 506.f, 903.f}, {212.f, 150.f, 140.f, 140.f}, 0x413B3Au, 0xB363FFu, {}},
+			{TEXT("breche"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {0.f, 65.f, 506.f, 903.f}, {212.f, 150.f, 140.f, 140.f}, 0x413B3Au, 0xEDCF9Eu, {}},
 			{TEXT("severe"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {506.f, 10.f, 594.f, 965.f}, {660.f, 50.f, 140.f, 140.f}, 0x423D3Cu, 0xFF5C26u, {{945.f, 480.f, 177.f, 310.f}, {1012.f, 262.f, 110.f, 713.f}}},
-			{TEXT("demain_9"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {1034.f, 103.f, 502.f, 872.f}, {1270.f, 115.f, 140.f, 140.f}, 0x403A39u, 0xDBE6F7u, {{1012.f, 90.f, 70.f, 100.f}}},
+			{TEXT("demain_9"), TEXT("roster/roster_eres_faille.png"), 1536.f, 1024.f, {1034.f, 103.f, 502.f, 872.f}, {1270.f, 115.f, 140.f, 140.f}, 0x403A39u, 0xEDF58Au, {{1012.f, 90.f, 70.f, 100.f}}},
 		};
 		for (const FArt& A : Arts)
 		{
@@ -649,6 +649,20 @@ bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& 
 	BuildHeroes(Files, Available, Out, Errors);
 	BuildChoices(Files, Available, Out, Errors);
 	BuildEnd(Files.Hud, Out);
+	// Chaque geste compte à son nom, au lieu de se perdre dans « Autres »
+	for (const FString& Id : Children(Files.Items, TEXT("gestes")))
+	{
+		if (!Id.StartsWith(TEXT("_"))) { Out.TagRules.Add(FBSMenuTagRule{Id, FString(TEXT("item:")) + Id}); }
+	}
+	for (const TCHAR* Kind : {TEXT("transformations.families"), TEXT("transformations.awakenings")})
+	{
+		for (const FString& Id : Children(Files.Items, Kind))
+		{
+			const FString Special = Files.Items.TextOr(Path(Path(Kind, Id), TEXT("special")), FString());
+			const FString Name = Files.Items.TextOr(Path(Path(Kind, Id), TEXT("name")), FString());
+			if (!Special.IsEmpty() && !Name.IsEmpty()) { Out.FormNames.Add(FBSMenuTagRule{Special, Name}); }
+		}
+	}
 	BuildMeta(Files.Meta, Available, Out);
 	BuildHearth(Files, Out);
 	BuildCredits(Files.Credits, Files.Year, Out);

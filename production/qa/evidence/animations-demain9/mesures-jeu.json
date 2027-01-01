@@ -1,0 +1,31 @@
+{
+ "_doc": "Prise du 2027-01-01 dans le jeu (mesurer_gestes.py) : sauts de plus de 60 degrés entre deux images à 30 par seconde, pieds posés qui glissent de plus de 10 cm.",
+ "prise": "scène complète ['Sprint_Loop', 'kit__charge_release', 'kit__combo_1', 'kit__dash', 'kit__dash_attack', 'kit__land', 'kit__run_start', 'kit__run_stop', 'kit__ult_step'] ['touché léger : PV avant le coup 79', 'touché lourd : PV avant le coup 73', \"jauge d'ultime au moment de l'appui : 1.00\", \"mort 3.10 s : partie en pause, ['BSSaveNoticeWidget', 'BSOfferScreenWidget', 'BSMatchHudWidget', 'BSRunHudWidget', 'BSMenuWidget', 'BSForgeNoticeWidget', 'BSDamageNumbersWidget']\"]",
+ "mesures": [
+  "== g1-demain9",
+  "  course             sauts   1.10 Sprint_Loop>Sprint_Loop RightFoot 63°",
+  "  combo              sauts   0.17 combo_1>combo_1 RightUpLeg 103° ; 0.57 combo_3>combo_3 RightArm 63° ; 0.57 combo_3>combo_3 RightFoot 81° ; 0.57 combo_3>combo_3 RightForeArm 73° ; 0.57 combo_3>combo_3 RightLeg 65° ; 0.60 combo_3>combo_3 LeftForeArm 63° ; 0.60 combo_3>combo_3 RightFoot 64° ; 0.60 combo_3>combo_3 RightForeArm 60° ; 0.67 combo_3>combo_3 LeftLeg 87° ; 1.00 combo_1>combo_1 RightFoot 66° ; 1.00 combo_1>combo_1 RightUpLeg 68° ; 1.47 combo_2>combo_2 RightForeArm 62°",
+  "  combo              glisse  droit 0.80 à 0.93 combo_3 12 cm",
+  "  charge             sauts   0.17 combo_1>combo_1 RightUpLeg 99° ; 1.93 Crouch_Idle_Loop>charge_release RightUpLeg 131° ; 2.07 charge_release>charge_release LeftArm 140° ; 2.07 charge_release>charge_release LeftForeArm 117° ; 2.07 charge_release>charge_release LeftLeg 81° ; 2.07 charge_release>charge_release LeftUpLeg 73° ; 2.07 charge_release>charge_release RightArm 94° ; 2.07 charge_release>charge_release RightForeArm 111° ; 2.07 charge_release>charge_release Spine2 72°",
+  "  charge             vrille  2.07 charge_release LeftFoot 94° ; 1.93 charge_release RightLeg 123° ; 2.13 charge_release RightFoot 94°",
+  "  charge             glisse  gauche 2.20 à 2.33 charge_release 37 cm ; droit 2.20 à 2.70 Idle_Loop 20 cm",
+  "  compétence         sauts   0.17 skill_out>skill_out LeftForeArm 77° ; 0.23 skill_out>skill_out LeftForeArm 111° ; 0.23 skill_out>skill_out RightForeArm 117° ; 0.27 skill_out>skill_out LeftArm 93° ; 0.27 skill_out>skill_out RightArm 98° ; 0.30 skill_out>skill_out RightArm 70° ; 0.33 skill_out>skill_out LeftForeArm 79° ; 0.33 skill_out>skill_out RightForeArm 87° ; 0.43 skill_out>skill_out RightLeg 60° ; 0.50 skill_out>skill_out LeftUpLeg 66° ; 0.53 skill_out>skill_out LeftUpLeg 109° ; 0.53 skill_out>skill_out RightUpLeg 69°",
+  "  compétence         vrille  0.23 skill_out LeftForeArm 174° ; 0.23 skill_out RightForeArm 128°",
+  "  dash               sauts   0.37 Sprint_Loop>Sprint_Loop RightLeg 70° ; 0.40 Sprint_Loop>Sprint_Loop RightLeg 74° ; 0.40 Sprint_Loop>Sprint_Loop RightUpLeg 70°",
+  "  dash               glisse  gauche 0.40 à 0.53 run_stop 15 cm",
+  "  attaque après dash sauts   0.17 dash_attack>dash_attack LeftForeArm 89° ; 0.17 dash_attack>dash_attack RightArm 81° ; 0.17 dash_attack>dash_attack RightForeArm 70° ; 0.20 dash_attack>dash_attack LeftForeArm 74° ; 0.20 dash_attack>dash_attack RightArm 73° ; 0.20 dash_attack>dash_attack RightForeArm 69°",
+  "  attaque après dash glisse  gauche 0.00 à 0.13 dash_attack 19 cm ; droit 0.00 à 0.13 dash_attack 24 cm",
+  "  saut               sauts   0.17 jump_start>jump_start RightForeArm 86° ; 0.20 jump_start>jump_start LeftForeArm 82° ; 0.93 land>land LeftForeArm 72°",
+  "  plongée            sauts   0.17 jump_start>jump_start RightForeArm 83° ; 0.20 jump_start>jump_start LeftForeArm 82° ; 0.50 dive>dive RightFoot 85° ; 0.63 dive_land>dive_land RightArm 79° ; 0.63 dive_land>dive_land RightFoot 84° ; 0.63 dive_land>dive_land RightLeg 87°",
+  "  plongée            vrille  0.50 dive LeftForeArm 92°",
+  "  plongée            glisse  gauche 0.67 à 0.90 dive_land 29 cm ; droit 0.73 à 1.17 dive_land 14 cm",
+  "  touché léger       sauts   0.10 Idle_Loop>hit_front Spine2 65°",
+  "  touché lourd       sauts   0.10 Idle_Loop>hit_heavy LeftForeArm 103° ; 0.10 Idle_Loop>hit_heavy RightForeArm 88° ; 0.10 Idle_Loop>hit_heavy Spine2 81°",
+  "  ultime dégagé      sauts   0.20 incantation>incantation RightForeArm 77° ; 0.23 incantation>incantation LeftArm 67° ; 0.23 incantation>incantation LeftForeArm 73° ; 0.23 incantation>incantation LeftLeg 111° ; 0.23 incantation>incantation RightForeArm 143° ; 0.23 incantation>incantation RightUpLeg 62° ; 0.77 incantation>ult_step LeftArm 87° ; 0.77 incantation>ult_step LeftUpLeg 77° ; 0.77 incantation>ult_step RightArm 83° ; 0.77 incantation>ult_step RightForeArm 89° ; 0.77 incantation>ult_step RightUpLeg 84° ; 0.80 ult_step>ult_step RightForeArm 64° ; 1.33 ult_step>ult_step LeftUpLeg 63° ; 1.40 dive_land>dive_land LeftForeArm 84°",
+  "  ultime dégagé      vrille  0.23 incantation LeftLeg 106° ; 0.23 incantation RightForeArm 92° ; 0.23 incantation RightLeg 113°",
+  "  ultime dégagé      glisse  droit 1.53 à 2.00 Idle_Loop 15 cm",
+  "  mort               sauts   0.17 Death01>Death01 LeftForeArm 63° ; 0.17 Death01>Death01 RightArm 102° ; 0.17 Death01>Death01 RightForeArm 89° ; 0.20 Death01>Death01 RightArm 74° ; 0.20 Death01>Death01 RightForeArm 89° ; 0.30 Death01>Death01 LeftLeg 62° ; 0.33 Death01>Death01 LeftLeg 68° ; 3.10 Death01>Idle_Loop Hips 91° ; 3.10 Death01>Idle_Loop LeftFoot 115° ; 3.10 Death01>Idle_Loop LeftForeArm 98° ; 3.10 Death01>Idle_Loop LeftLeg 77° ; 3.10 Death01>Idle_Loop LeftUpLeg 158° ; 3.10 Death01>Idle_Loop RightArm 109° ; 3.10 Death01>Idle_Loop RightFoot 80° ; 3.10 Death01>Idle_Loop RightForeArm 133° ; 3.10 Death01>Idle_Loop RightLeg 80° ; 3.10 Death01>Idle_Loop RightUpLeg 135° ; 3.10 Death01>Idle_Loop Spine2 82°",
+  "  mort               vrille  0.27 Death01 LeftLeg 99° ; 0.27 Death01 LeftFoot 99°",
+  "  mort               figé    1.50 à 3.07 Death01 (arrêt) ; 3.10 à 3.57 Idle_Loop (arrêt)"
+ ]
+}

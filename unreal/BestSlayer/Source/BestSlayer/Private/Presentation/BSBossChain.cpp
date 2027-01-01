@@ -138,6 +138,7 @@ void FBSBossChain::Tick(ABSBossBase& Boss, float Dt)
 		In.bThrown = In.bTaut = true;
 		In.Hook = Foreman->GetWhirlPoint();
 	}
+	In.bCalm = Boss.IsDead() || Boss.GetBossState() == EBSBossState::Stunned;
 	Sim.Tick(In, Dt);
 
 	FBSBoneRope Rope;
@@ -185,7 +186,7 @@ void FBSBossChain::ShowCopies(ABSBossBase& Boss)
 			Fresh->SetMobility(EComponentMobility::Movable);
 			Fresh->SetStaticMesh(Solid);
 			Fresh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Fresh->SetLightingChannels(true, true, false); // éclairé comme les corps
+			Fresh->SetLightingChannels(true, true, Body->LightingChannels.bChannel2); // éclairé comme son corps
 			Fresh->RegisterComponent();
 			Copies.Add(Fresh);
 		}

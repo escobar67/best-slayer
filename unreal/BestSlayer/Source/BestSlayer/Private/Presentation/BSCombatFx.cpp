@@ -18,10 +18,12 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetForeseen.h"
+#include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
 #include "Presentation/BSShaderWarmup.h"
 #include "ProceduralMeshComponent.h"
@@ -289,6 +291,9 @@ void ABSCombatFx::WatchActor(AActor* Actor)
 	}
 }
 
+/** Avec les gestes d'un pack, l'arc passe à la pointe de la lame (lames-impact.json) et non au bout de la zone touchée ; il grandit toujours avec la portée. */
+static constexpr float PackTipPart = 0.82f;
+
 void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 {
 	const ABSHeroCharacter* H = Hero.Get();
@@ -299,15 +304,27 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
 	// Lame de lumière des effets AAA ; l'arc plein ne sert plus que de repli, sans le monde des effets
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
-	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f)
+	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f, float CarryCm = 0.f, float CarryS = 0.2f)
 	{
+		FBSFormSwing Cut;
+		Cut.Center = Chest;
+		Cut.Dir = Dir;
+		Cut.ReachCm = ReachCm;
+		Cut.HalfDeg = HalfDeg;
+		Cut.Side = Side;
+		Cut.TiltDeg = Tilt;
+		Cut.bFinisher = bFinisher;
+		Cut.Weight = Weight;
+		if (Vfx && UBSBuildFormComponent::Swing(H, Cut)) { return; } // une transformation a sa propre forme de coup
 		if (Vfx)
 		{
-			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight); });
+			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight, CarryCm, CarryS); });
 			return;
 		}
 		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
 	};
+	// Gestes d'un pack : la traînée suit le trajet de leur lame, pas celui des anciens gestes
+	const UBSModelPresenter* const Body = H->FindComponentByClass<UBSModelPresenter>();
 	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive())
 	{
 		// L'axe et l'ouverture du coup entier : l'événement ne porte que la première tranche balayée
@@ -316,25 +333,42 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		const float Reach = Event.Reach * 100.f;
 		if (Event.bMoulinet)
 		{
-			Sword(Event.Dir, Reach, 180.f, 1.f, 8.f, false, Config.SlashSpin);
+			float Side = 1.f;
+			float Tilt = 8.f;
+			// Avec le pack, l'arc passe à la pointe de la lame et s'éteint avec le tour
+			const bool bPackCut = Body && Body->PackSlash(TEXT("spin"), Side, Tilt);
+			Sword(Event.Dir, bPackCut ? Reach * PackTipPart : Reach, 180.f, Side, Tilt, false, Config.SlashSpin, bPackCut ? 0.75f : 1.f);
 		}
 		else if (!Event.bDisc) // le disque collé au corps double le secteur du même coup
 		{
 			const bool bEven = Event.Step % 2 == 0;
-			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
+			float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
-			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
+			float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
+			const bool bPackCut = Body && Body->PackSlash(Event.bFinisher ? TEXT("combo_3") : (bEven ? TEXT("combo_1") : TEXT("combo_2")), Side, Tilt);
 			// Tranche de retour : entaille plus large et plus longue (`hero_hit_present.gd` : 1,14 contre 0,9 et 0,32 s contre 0,27)
 			const bool bReturnCut = H->Combat && H->Combat->GetCombat().IsReturnCutActive();
 			FBSSlashLook Cut = Look;
 			Cut.WidthM *= bReturnCut ? 1.27f : 1.f;
 			Cut.LifeS *= bReturnCut ? 1.19f : 1.f;
-			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, bReturnCut ? 1.23f : 1.f);
+			Sword(Axis, bPackCut ? Reach * PackTipPart : Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, (bReturnCut ? 1.23f : 1.f) * (bPackCut ? 0.75f : 1.f));
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)
 	{
-		Sword(Event.Dir, 240.f, 60.f, 1.f, -8.f, false, Config.SlashDash);
+		float Side = 1.f;
+		float Tilt = -8.f;
+		float CarryCm = 0.f;
+		float CarryS = 0.2f;
+		float ReachCm = 240.f;
+		if (Body && H->Combat && Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt))
+		{
+			const FBSCombatConfig& C = H->Combat->GetCombat().GetConfig();
+			ReachCm = 200.f;
+			CarryCm = Event.Reach * 100.f; // toute la course de la percée
+			CarryS = Event.Reach / FMath::Max(Event.bCharge ? C.ChargeStrikeSpeed : C.DashAttackStrikeSpeed, 1.f);
+		}
+		Sword(Event.Dir, ReachCm, 60.f, Side, Tilt, false, Config.SlashDash, 1.f, CarryCm, CarryS);
 	}
 	else if (Event.Type == EBSCombatEvent::PlungeLand)
 	{
@@ -419,7 +453,7 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNa
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
-		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS)));
+		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS), ABSAaaWorld::OwnTint(this, Type)));
 	if (Numbers.GetBorn() != Before) { ABSVfxWorld::Count(this, 3, bCrit ? Numbers.Cfg.CritLifeS : Numbers.Cfg.LifeS); } // un chiffre de plus à l'écran, comme Godot
 }
 
@@ -554,6 +588,7 @@ void ABSCombatFx::PushMesh()
 		FRotator EyeRot;
 		PC->GetPlayerViewPoint(Eye, EyeRot);
 	}
+	if (const ABSVfxWorld* World = ABSVfxWorld::Find(this)) { Sim.EyeCm = World->GetConfig().Budget.EyeCm; }
 	Sim.Build(Eye, Buffer);
 	const ABSHeroCharacter* H = Hero.Get();
 	Buffer.Pad(FBSCombatFxSim::MaxVertices, H ? H->GetActorLocation() : GetActorLocation());

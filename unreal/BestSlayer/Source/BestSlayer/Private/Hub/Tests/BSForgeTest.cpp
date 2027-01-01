@@ -622,6 +622,22 @@ BS_TEST(FBSForgePlateTest, "BestSlayer.Forge.Avis")
 	BS_PASS;
 }
 
+BS_TEST(FBSForgeCallTest, "BestSlayer.Forge.AppelPendantLaVague")
+{
+	FBSForgeCall Call;
+	BS_FALSE("rien demandé, rien ne s'ouvre", Call.Take(true, false));
+	const FString Yes = Call.Press();
+	BS_FALSE("pas pendant la vague", Call.Take(false, false));
+	BS_FALSE("ni par-dessus un choix de cartes", Call.Take(true, true));
+	BS_TRUE("dès que la forge accepte", Call.Take(true, false));
+	BS_FALSE("une seule fois", Call.Take(true, false));
+	Call.Press();
+	const FString No = Call.Press();
+	BS_TRUE("un deuxième appui annule, et le dit autrement", !No.IsEmpty() && !Yes.IsEmpty() && !(No == Yes));
+	BS_FALSE("annulé", Call.Take(true, false));
+	BS_PASS;
+}
+
 BS_TEST(FBSForgeInteractTest, "BestSlayer.Forge.Ecran.TouchePourFermer")
 {
 	using namespace BSForgeTestUtil;

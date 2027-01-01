@@ -39,6 +39,17 @@ struct BESTSLAYER_API FBSModelEntry
 	FString ClipsSidecar;
 	/** Clips prêtés : nom voulu → clip existant. */
 	TMap<FString, FString> ClipAlias;
+	/**
+	 * Gestes venus d'un pack sous licence (`clip_pack`) : dossier sous /Game/BestSlayer/ et fiche des impacts. Un clip du même nom y
+	 * passe devant celui du modèle. Ces fichiers ne sont pas dans le dépôt : sans eux, le modèle garde ses clips.
+	 */
+	FString PackPath;
+	FString PackSidecar;
+	/** Relâché de charge du pack (`clip_pack > charge_pose`) : avance et fondu propres à son clip ; négatif = ceux du modèle. */
+	float PackReleaseLeadS = -1.f;
+	float PackReleaseBlendS = -1.f;
+	/** Traînée de lumière de chaque coup du pack (`slashes`) : sens (1 = vers la droite, -1 = vers la gauche) et pente en degrés. */
+	TMap<FString, FVector2D> PackSlashes;
 	/** Héros du roster seulement (vide pour le Fantassin, qui a `hero_clips` à la racine). */
 	FBSRosterClipTable Roster;
 	/** Arme tenue : fin du nom de l'os de la main, garde et pointe dans son repère (m, axes d'Unreal). Vide : pas d'arme. */
@@ -53,6 +64,8 @@ struct BESTSLAYER_API FBSModelEntry
 	/** Chemin d'objet du maillage, et d'un clip. */
 	FString MeshObjectPath() const;
 	FString ClipObjectPath(const FString& Clip) const;
+	/** Chemin du même clip dans le pack ; vide sans pack, ou pack coupé par la console (bs.Anim.Pack 0). */
+	FString PackObjectPath(const FString& Clip) const;
 	FString PartObjectPath(const FString& Part) const;
 };
 

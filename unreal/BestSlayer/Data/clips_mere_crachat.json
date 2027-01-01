@@ -1,0 +1,77 @@
+{
+ "_doc": "Gestes de la Mère-Crachat, animés à la main (tools/heros/gestes_geants.py) : boucles et instant d'impact (s). Les clips restent sur le PC (licence).",
+ "clips": {
+  "idle": {
+   "meta": {},
+   "loop": true
+  },
+  "move": {
+   "meta": {},
+   "loop": true
+  },
+  "hop": {
+   "meta": {},
+   "loop": false
+  },
+  "intro": {
+   "meta": {},
+   "loop": false
+  },
+  "phase": {
+   "meta": {},
+   "loop": false
+  },
+  "hit": {
+   "meta": {},
+   "loop": false
+  },
+  "stunned": {
+   "meta": {},
+   "loop": true
+  },
+  "death": {
+   "meta": {},
+   "loop": false
+  },
+  "windup_mortar": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_mortar": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_jet": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_jet": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": true
+  },
+  "windup_brood": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_brood": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_gulp": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_gulp": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": true
+  }
+ }
+}

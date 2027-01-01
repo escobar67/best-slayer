@@ -782,6 +782,18 @@ BS_TEST(FBSHearthTwist, "BestSlayer.Foyer.MutateursDeVague")
 	BS_TRUE("Fourmilière : un tiers d'ennemis en plus au moins", Ants.Foes > Plain.Foes * 1.33);
 	BS_TRUE("Poids lourds : presque deux fois moins d'ennemis", Heavy.Foes < Plain.Foes * 0.65);
 	for (const FSum* S : {&Ants, &Heavy}) { BS_NEAR("expérience totale gardée à 12 % près", S->Xp / Plain.Xp, 1.0, 0.12); }
+	{
+		// Une vague plus peuplée (modes.<id>.rhythm) : chaque ennemi vaut moins, rien ne se perd à l'arrondi
+		double Carry = 0.0;
+		int32 Sum = 0;
+		for (int32 I = 0; I < 1000; ++I) { Sum += FBSMatchTwist().KillXp(2, Carry, 0.3); }
+		BS_TRUE("mille ennemis à 0,3 part : 600 d'expérience", Sum >= 599 && Sum <= 600);
+		FBSWaveTables Ruled = Base;
+		Ruled.BudgetBase *= 3.0;
+		const double Share = BSWaveCompose::CrowdShare(1, Ruled);
+		FBSMatchTwist::From(FBSMutatorSet(Muts, {FString(TEXT("fourmiliere"))})).Apply(Ruled);
+		BS_NEAR("un mutateur de foule ne change pas la part de chaque ennemi", BSWaveCompose::CrowdShare(1, Ruled), Share, 1.e-9);
+	}
 	BS_TRUE("Têtes couronnées : deux fois plus d'Élites", Crowned.Elites > Plain.Elites * 2.0);
 
 	FBSWaveTables One = Base;

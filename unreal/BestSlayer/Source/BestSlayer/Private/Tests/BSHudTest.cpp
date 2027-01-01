@@ -411,9 +411,17 @@ BS_TEST(FBSBossRevealTest, "BestSlayer.Hud.Boss.HiddenUntilRevealThenStaggerAndP
 	M.SetStagger(30.f, 120.f);
 	BS_NEAR("Déséquilibre au quart", M.StaggerRatio(), 0.25, 1e-4);
 	M.SetStunned();
+	M.SetStagger(120.f, 120.f);
 	BS_TRUE("Étourdi : jauge pleine en blanc", M.IsStunned() && M.StaggerRatio() > 0.999f);
 	M.SetStagger(60.f, 120.f);
+	BS_NEAR("Elle se vide avec le temps qu'il reste", M.StaggerRatio(), 0.5, 1e-4);
 	BS_TRUE("Reste étourdi tant que la jauge n'est pas vide", M.IsStunned());
+	M.Update(990.f, 1000.f, 0.01f);
+	BS_TRUE("Un petit coup ne fait pas briller le morceau perdu", M.HeavyFlash() <= 0.f);
+	M.Update(940.f, 1000.f, 0.01f);
+	BS_TRUE("L'exécution, si", M.HeavyFlash() > 0.9f);
+	for (int32 I = 0; I < 54; ++I) { M.Update(940.f, 1000.f, 1.f / 60.f); }
+	BS_TRUE("Et il attend d'être vu", M.TrailRatio() > 0.985f);
 	M.SetStagger(0.f, 120.f);
 	BS_FALSE("Fin de l'étourdissement à 0", M.IsStunned());
 

@@ -12,6 +12,7 @@
 #include "Enemies/BSBestiaryLines.h"
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudAnnounce.h"
+#include "UI/Hud/BSExecutionSign.h"
 #include "UI/Hud/BSRunHudBoss.h"
 #include "UI/Hud/BSRunHudCaptions.h"
 #include "UI/Hud/BSRunHudFill.h"
@@ -337,7 +338,7 @@ namespace BSRunHudTestUtil
 			Files = LoadFiles();
 			BSMenuCatalog::Build(Files, FBSMenuAvailability(), Menu, Errors);
 			const FBSFlatJson Loot = bTuned ? TunedJson("reglages/loot_items.json") : Json("loot_items.json");
-			Data.Load(Loot, Json("progression.json"), bTuned ? TunedJson("reglages/currencies.json") : Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
+			Data.Load(Loot, bTuned ? TunedJson("reglages/progression.json") : Json("progression.json"), bTuned ? TunedJson("reglages/currencies.json") : Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
 			Forms.Load(Loot, Errors);
 			Art = CardArt();
 		}
@@ -356,6 +357,12 @@ namespace BSRunHudTestUtil
 	};
 	/** Vrai : les écrans lisent les réglages d'Unreal (cloud seulement). */
 	inline bool& Tuned() { static bool bOn = false; return bOn; }
+	/** Le temps d'un test, lit les réglages d'Unreal. */
+	struct FTunedScope
+	{
+		FTunedScope() { Tuned() = true; }
+		~FTunedScope() { Tuned() = false; }
+	};
 	inline const FWorld& World()
 	{
 		static FWorld W;
@@ -684,6 +691,102 @@ BS_TEST(FBSRunHudPreviewTest, "BestSlayer.Interface.CardBeforeAfter")
 	BS_FALSE("bonus annoncé en double", Says(TEXT("canalisation_commun"), TEXT("+30")));
 	BS_TRUE("effet spécial gardé", Says(TEXT("recharge_legendaire"), TEXT("foudroie")));
 	BS_TRUE("effet sans valeur gardé", Says(TEXT("vitalite_legendaire"), TEXT("onde")));
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudLookTest, "BestSlayer.Interface.CardSaysWhatChanges")
+{
+	// Une carte qui achève ou rapproche une transformation dit en une phrase ce qui changera à l'écran
+	using namespace BSRunHudTestUtil;
+	const FTunedScope Tuning;
+	int32 All = 0, Cut = 0;
+	for (const FString& Hero : BSMenuCatalog::HeroIds())
+	{
+		FPlay P(Hero, {TEXT("puissance_commun"), TEXT("puissance_rare"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});
+		for (const FBSItemDef& Item : World().Data.Items.ItemsForHero(Hero))
+		{
+			const FBSRunOfferView V = Offer(P, {*Item.Id});
+			if (V.Extras[0].Look.IsEmpty()) { continue; }
+			FRecorder C;
+			BSRunOfferBoard::Paint(C, V);
+			++All;
+			// D'un seul tenant, en gros corps, et jamais sur l'image (198 de haut en haut de la carte)
+			const float Foot = BSRunOfferBoard::CardRect(C.Width(), 0, 1, 0.f).Y + 198.f;
+			bool bSays = false, bClear = false;
+			for (const FRecorder::FLine& L : C.Lines) { if (L.Text == V.Extras[0].Look) { bSays = L.Px >= 20.f; bClear = L.Y > Foot + 110.f; } }
+			BS_TRUE("la carte dit ce qui changera à l'écran, lisible", bSays);
+			BS_TRUE("sous le nom, pas sur l'image", bClear);
+			// Un effet trop long pour la carte l'était déjà sans la phrase
+			FBSRunOfferView Mute = V;
+			Mute.Extras[0].Look = FString();
+			FRecorder Bare;
+			BSRunOfferBoard::Paint(Bare, Mute);
+			const auto Short = [](const FRecorder& On) { for (const FRecorder::FLine& L : On.Lines) { if (L.Text.Contains(TEXT("voir dessous"))) { return true; } } return false; };
+			Cut += Short(C) && !Short(Bare) ? 1 : 0;
+		}
+	}
+	BS_TRUE("des cartes mènent à une transformation", All > 40);
+	BS_EQ("la phrase ne chasse aucun effet de la carte", Cut, 0);
+	// Les cas serrés, aux trois formats : rien ne déborde, avec la phrase dans le cadre de la jauge
+	for (const float Width : {1440.f, 1920.f, 2520.f})
+	{
+		FPlay Dawn(TEXT("fantassin"), {TEXT("puissance_commun"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});
+		FBSRunOfferView V = Offer(Dawn, {TEXT("canalisation_super_rare"), TEXT("recall_rust_marks_epique"), TEXT("puissance_rare")});
+		FRecorder C(Width);
+		BSRunOfferBoard::Paint(C, V);
+		BS_TRUE("offre lisible", Fault(C, Width < 1500.f ? "offre_builds_apres_4_3" : (Width > 2000.f ? "offre_builds_apres_21_9" : "offre_builds_apres")).IsEmpty());
+		for (FBSRunOfferExtra& E : V.Extras) { E.Look = FString(); }
+		FRecorder Old(Width);
+		BSRunOfferBoard::Paint(Old, V);
+		BS_TRUE("offre d'avant lisible", Fault(Old, Width < 1500.f ? "offre_builds_avant_4_3" : (Width > 2000.f ? "offre_builds_avant_21_9" : "offre_builds_avant")).IsEmpty());
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudTurningTest, "BestSlayer.Interface.OfferChangesPlay")
+{
+	// Dès le niveau 9, chaque offre a une carte à effet ; avant, rien ne change ; la même graine redonne les mêmes cartes
+	using namespace BSRunHudTestUtil;
+	const FTunedScope Tuning;
+	const int32 From = World().Data.Offers.TurningFromLevel;
+	BS_EQ("réglé au niveau 9", From, 9);
+	int32 Before = 0;
+	for (int32 Seed = 1; Seed <= 400; ++Seed)
+	{
+		for (const FString& Hero : BSMenuCatalog::HeroIds())
+		{
+			const TArray<FBSItemDef> Items = World().Data.Items.ItemsForHero(Hero);
+			const auto Roll = [&](bool bTurning)
+			{
+				FBSRngStreams Streams;
+				Streams.BeginMatch(static_cast<uint64>(Seed));
+				FBSOfferRequest Ask;
+				Ask.HeroId = Hero;
+				Ask.bTurning = bTurning;
+				Ask.Inventory.Add(TEXT("puissance_rare"));
+				Ask.LockedItems = World().Data.Items.Find(TEXT("frenesie")) ? TArray<FString>{TEXT("frenesie")} : TArray<FString>();
+				return BSLootOffer::RollChoices(World().Data.Items, World().Data.Offers, Streams, Ask, FBSUniqueMaker());
+			};
+			const TArray<FBSItemDef> Free = Roll(false), Kept = Roll(true), Again = Roll(true);
+			const auto Turns = [](const TArray<FBSItemDef>& Cards) { for (const FBSItemDef& C : Cards) { if (BSLootOffer::ChangesPlay(C)) { return true; } } return false; };
+			Before += Turns(Free) ? 0 : 1;
+			BS_TRUE("une carte change la façon de jouer", Turns(Kept));
+			BS_EQ("toujours trois cartes", Kept.Num(), 3);
+			int32 Same = 0;
+			for (int32 I = 0; I < 3; ++I)
+			{
+				BS_TRUE("même graine, mêmes cartes", Kept[I].Id == Again[I].Id);
+				BS_FALSE("une carte non ouverte ne sort jamais", Kept[I].Id == FString(TEXT("frenesie")));
+				Same += Kept[I].Id == Free[I].Id ? 1 : 0;
+			}
+			BS_TRUE("une seule carte cède sa place, et seulement s'il le faut", Same == (Turns(Free) ? 3 : 2));
+			BS_FALSE("deux cartes identiques", Kept[0].Id == Kept[1].Id || Kept[1].Id == Kept[2].Id || Kept[0].Id == Kept[2].Id);
+		}
+	}
+	BS_TRUE("sans la règle, des offres n'avaient que des pourcentages", Before > 0);
+#ifdef BS_CLOUD_TESTS
+	if (std::getenv("BS_FORMES")) { std::printf("offres sans carte à effet avant la règle : %d sur 1600\n", Before); }
+#endif
 	BS_PASS;
 }
 
@@ -2401,6 +2504,71 @@ BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")
 		BS_TRUE("Super rare et Épique aussi", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("epique"), Kind) > 24.f);
 		BS_TRUE("ni confondu avec Unique", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("unique"), Kind) > 24.f);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSExecutionSignTest, "BestSlayer.Interface.SigneExecution")
+{
+	using namespace BSRunHudTestUtil;
+	// Arrange : offerte de loin, à portée, et à portée sans mouvement
+	FBSExecutionSign Sign;
+	Sign.X = 960.f;
+	Sign.Y = 420.f;
+	Sign.AgeS = 0.75f;
+	Sign.Key = TEXT("RT");
+	BSKeyGlyph::SetPadShown(true);
+	const auto Shown = [&Sign](bool bReach, bool bCalm)
+	{
+		FRecorder C(1920.f);
+		Sign.bInReach = bReach;
+		Sign.bCalm = bCalm;
+		Sign.Paint(C);
+		return C;
+	};
+	// Act / Assert
+	const FRecorder Far = Shown(false, false);
+	const FRecorder Near = Shown(true, false);
+	BS_FALSE("de loin : le signe seul, sans touche", Far.HasText(TEXT("RT")));
+	BS_TRUE("à portée : la touche d'attaque", Near.HasText(TEXT("RT")));
+	BS_TRUE("ni phrase ni mot, la touche seulement", Near.Lines.Num() == 1 && Far.Lines.Num() == 0);
+	BS_TRUE("la touche se lit de loin", Near.Lines[0].Px >= 28.f);
+	const float Shut = Sign.Gap();
+	Sign.AgeS = 0.5f;
+	Sign.bCalm = false;
+	BS_TRUE("les mâchoires battent", FMath::Abs(Sign.Gap() - Shut) > 5.f);
+	Sign.bCalm = true;
+	const float Still = Sign.Gap();
+	Sign.AgeS = 0.75f;
+	BS_NEAR("mouvements réduits : rien ne bat", Sign.Gap(), Still, 1e-4);
+	// Le héros de dos, juste devant un petit boss : le signe et sa touche montent au-dessus de lui
+	FBSExecutionSign Over = Sign;
+	Over.ClearOf(980.f, 470.f);
+	BS_TRUE("sa touche s'arrête au-dessus de la tête", Over.Y <= 470.f - 184.f && Over.Y > 200.f);
+	FBSExecutionSign Beside = Sign;
+	Beside.ClearOf(700.f, 470.f);
+	BS_NEAR("héros à côté : il reste sur le torse", Beside.Y, 420.f, 1e-3);
+	FBSExecutionSign Clear = Sign;
+	Clear.ClearOf(960.f, 800.f);
+	BS_NEAR("héros plus bas : il reste sur le torse", Clear.Y, 420.f, 1e-3);
+
+	FRecorder Page(1920.f);
+	for (int32 Row = 0; Row < 2; ++Row)
+	{
+		for (int32 Col = 0; Col < 3; ++Col)
+		{
+			FBSRunHudZoom Big(Page, 1.2f, 640.f * static_cast<float>(Col), 540.f * static_cast<float>(Row));
+			FBSExecutionSign One;
+			One.X = 266.f;
+			One.Y = 170.f;
+			One.AgeS = Col == 0 ? 0.08f : Col == 1 ? 0.25f : 0.5f;
+			One.bInReach = Row == 1;
+			One.Key = Col == 2 ? TEXT("RT") : TEXT("Clic gauche");
+			BSKeyGlyph::SetPadShown(Col == 2);
+			One.Paint(Big);
+		}
+	}
+	BSKeyGlyph::SetPadShown(false);
+	Page.Save("hud_execution");
 	BS_PASS;
 }
 

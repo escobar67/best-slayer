@@ -22,3 +22,6 @@ Content/BestSlayer/Textures/pbr/
 Content/Embarque/
 # Jeu empaqueté et rapports de unreal/tools/livrer.ps1
 Livraison/
+# Packs Paragon d'Epic et animations qui en viennent (licence Unreal seulement, dépôt public) : jamais dans le dépôt
+Content/Paragon*/
+Content/BestSlayer/AnimationsParagon/

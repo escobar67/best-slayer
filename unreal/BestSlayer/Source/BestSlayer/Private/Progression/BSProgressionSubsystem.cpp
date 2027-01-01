@@ -117,6 +117,7 @@ void UBSProgressionSubsystem::Tick(float DeltaTime)
 	{
 		FindScreen();
 	}
+	if (Queued.Num() > 0) { SendQueued(); }   // gardées pendant une mort : elles s'ouvrent au retour du héros
 	TickPickups(FMath::Min(DeltaTime, BSProgressionSubsystemDetail::MaxStepS));
 }
 
@@ -535,7 +536,7 @@ void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot
 	if (bXpOnly) { return; }
 	for (const FHeroEntry& H : Heroes)
 	{
-		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix), false);
+		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix, Loot.Share), false);
 	}
 }
 
@@ -889,6 +890,12 @@ void UBSProgressionSubsystem::BindOfferScreen(UBSOfferScreenWidget* InScreen)
 
 void UBSProgressionSubsystem::SendQueued()
 {
+	// Héros à terre : les cartes mettraient la partie en pause en pleine chute
+	const AActor* Mine = HeroOf(LocalSlot);
+	if (Mine && !IsAlive(Mine))
+	{
+		return;
+	}
 	UBSOfferScreenWidget* S = Screen.Get();
 	// L'écran répond pendant l'appel (HandleCardsNeeded retire l'offre de la liste) : on repart du début à chaque fois
 	while (S)

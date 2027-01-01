@@ -155,6 +155,41 @@ namespace
 		T.Attempts = Src.Int(G, TEXT("attempts"), 10);
 	}
 
+	/** `modes.<id>.rhythm` : remplace les clés de vague de ce mode. Ce que la carte écrit elle-même reste à elle. */
+	void ReadWaveRhythm(const FBSWaveSource& Src, double BudgetMult, double AliveMult, FBSWaveTables& Out)
+	{
+		const FString Root = FBSFlatJson::Key(FBSFlatJson::Key(TEXT("modes"), Out.Mode.Id), TEXT("rhythm"));
+		FBSWaveRhythm& R = Out.Rhythm;
+		R.PlainBase = Out.BudgetBase;
+		R.PlainGrowth = Out.BudgetGrowth;
+		R.PlainGrowthLate = Out.BudgetGrowthLate;
+		const FBSFlatJson& J = Src.WavesJson;
+		if (!J.HasObject(Root)) { return; }
+		const auto Own = [&](const TCHAR* Name, double Now, double Mult = 1.0)
+		{
+			const FString K = FBSFlatJson::Key(Root, Name);
+			return J.Has(K) && !Src.IsOverridden(Name) ? FBSWaveSource::Read(J, K, 0.0) * Mult : Now;
+		};
+		Out.BudgetBase = Own(TEXT("budget_base"), Out.BudgetBase, BudgetMult);
+		Out.BudgetGrowth = Own(TEXT("budget_growth"), Out.BudgetGrowth, BudgetMult);
+		Out.BudgetGrowthLate = Own(TEXT("budget_growth_late"), Out.BudgetGrowthLate, BudgetMult);
+		Out.MaxAliveStart = Own(TEXT("max_alive_start"), Out.MaxAliveStart, AliveMult);
+		Out.MaxAliveEnd = Own(TEXT("max_alive_end"), Out.MaxAliveEnd, AliveMult);
+		Out.MaxAliveRampMinutes = Own(TEXT("max_alive_ramp_minutes"), Out.MaxAliveRampMinutes);
+		Out.BreakTime = Own(TEXT("break_time"), Out.BreakTime);
+		Out.CoopBreakBase = Own(TEXT("coop_break_base"), Out.CoopBreakBase);
+		Out.EliteTailShare = Own(TEXT("elite_tail_share"), Out.EliteTailShare);
+		R.HealthPower = Own(TEXT("health_power"), 0.0);
+		R.DamagePower = Own(TEXT("damage_power"), 0.0);
+		R.EliteHealth = Own(TEXT("elite_health"), 1.0);
+		R.RefillBelow = Own(TEXT("refill_below"), 0.0);
+		R.RefillInterval = Own(TEXT("refill_interval"), Out.GroupInterval);
+		R.TailCount = static_cast<int32>(Own(TEXT("tail_count"), 0.0));
+		R.TailSeconds = Own(TEXT("tail_seconds"), 0.0);
+		R.LessonBreak = Own(TEXT("lesson_break"), 0.0);
+		R.ForgeGrace = Own(TEXT("forge_grace"), 0.0);
+	}
+
 	void ReadWavePortals(const FBSWaveSource& Src, FBSWaveTables& Out)
 	{
 		const FString R = TEXT("rotating_gates");
@@ -402,6 +437,7 @@ bool FBSWaveTables::Build(const FBSFlatJson& Waves, const FBSFlatJson& Enemies, 
 	Out.Rift.EliteBonus = Src.Num(Rift0, TEXT("elite_bonus"), 0.0);
 	Out.Rift.DecisionTime = Src.Num(Rift0, TEXT("decision_time"), 0.0);
 
+	ReadWaveRhythm(Src, BudgetMult, AliveMult, Out);
 	ReadWaveGates(Src, Out);
 	ReadWavePortals(Src, Out);
 	Out.GatePoints = ReadWavePoints(Src.Json(TEXT("gate_points")), Src.Path(TEXT("gate_points")));

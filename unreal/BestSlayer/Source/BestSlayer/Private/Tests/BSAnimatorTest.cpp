@@ -200,6 +200,9 @@ BS_TEST(FBSAnimHeroMoulinetTest, "BestSlayer.Animation.HeroMoulinetPlaysSpinAndT
 	BS_EQ("Tour complet du modèle demandé", Cues.Num(), 1);
 	BS_NEAR("Après 0,12 s", Cues[0].SpinDelayS, 0.12f, 1e-6);
 	BS_NEAR("En 0,3 s", Cues[0].SpinTurnS, 0.3f, 1e-6);
+	FBSHeroAnimator Slow(AnimTestHeroConfig());
+	Slow.OnSwing(2, true, 0.37f, 0.67f);
+	BS_NEAR("Armement long : le tour part 0,07 s avant la frappe", Slow.ConsumeCues()[0].SpinDelayS, 0.3f, 1e-5);
 	BS_PASS;
 }
 
@@ -265,6 +268,7 @@ BS_TEST(FBSAnimHeroHurtTest, "BestSlayer.Animation.HeroHurtLightHeavyAndSoft")
 	A.OnHurt(FVector(-1.0, 0.0, 0.0), 8.f);
 	TArray<FBSClipCommand> C = A.ConsumeCommands();
 	BS_TRUE("Coup léger : coup de face", C.Num() == 1 && C[0].Clip == FString("kit__hit_front"));
+	BS_TRUE("La pose figée par l'arrêt sur image recule déjà", C[0].Start > 0.04f && C[0].Blend < 0.01f);
 	BS_NEAR("Tenu 0,3 s", A.GetLock(), 0.3f, 1e-6);
 	BS_TRUE("Le buste réagit", A.GetFlinch().IsActive());
 	FBSClipCommand Out;

@@ -122,7 +122,7 @@ void UBSModelPresenter::InitializeComponent()
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
 	// Canal 2 : lumière de face en plus des corps sombres (ABSCharacterRim)
 	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Character);
-	SkMesh->SetLightingChannels(true, true, Foe && ABSCharacterRim::IsDark(Foe->EnemyId.ToString()));
+	SkMesh->SetLightingChannels(true, true, (Foe || Cast<ABSBossBase>(Character)) && ABSCharacterRim::IsDark(Foe ? Foe->EnemyId.ToString() : ModelId.ToString()));
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	// Tout corps de héros a sa cape ou sa robe vivante, joué ici ou reçu du réseau
 	if (Model->ScaleFrom == TEXT("hero_stature")) { BSHeroDress::Dress(*SkMesh, ModelId); }
@@ -146,6 +146,9 @@ void UBSModelPresenter::InitializeComponent()
 
 	Impacts = BSPresentation::LoadClipImpacts(Model->ClipsSidecar);
 	Loops = BSPresentation::LoadClipLoops(Model->ClipsSidecar);
+	PackImpacts = BSPresentation::LoadClipImpacts(Model->PackSidecar);
+	PackLoops = BSPresentation::LoadClipLoops(Model->PackSidecar);
+	PackSlashes = Model->PackSlashes;
 	ProbeClips(*Model);
 }
 
@@ -193,11 +196,18 @@ UAnimSequence* UBSModelPresenter::Clip(const FString& Name)
 		return nullptr;
 	}
 	const FString* Alias = Model->ClipAlias.Find(Name);
-	const FString Path = Model->ClipObjectPath(Alias ? *Alias : Name);
+	const FString& Real = Alias ? *Alias : Name;
 	// Les règles demandent des clips que beaucoup de modèles n'ont pas : les chercher au disque fige l'image à chaque apparition
-	const UObject* const InMemory = FindObject<UAnimSequence>(nullptr, *Path);
-	UAnimSequence* Sequence = InMemory || FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))
-		? LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	const auto Fetch = [](const FString& Path) -> UAnimSequence*
+	{
+		if (Path.IsEmpty()) { return nullptr; }
+		const UObject* const InMemory = FindObject<UAnimSequence>(nullptr, *Path);
+		return InMemory || FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))
+			? LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	};
+	UAnimSequence* Sequence = Fetch(Model->PackObjectPath(Real));
+	if (Sequence) { PackClips.Add(Name); }
+	else { Sequence = Fetch(Model->ClipObjectPath(Real)); }
 	if (!Sequence)
 	{
 		MissingClips.Add(Name);
@@ -214,19 +224,30 @@ FBSAnimClip UBSModelPresenter::ResolveClip(const FString& Asset)
 	{
 		Found.Clip = Asset;
 		Found.Length = Sequence->GetPlayLength();
-		Found.Impact = Impacts.FindRef(Asset);
-		Found.bLoop = Loops.Contains(Asset);
+		const bool bPack = PackClips.Contains(Asset);
+		Found.Impact = (bPack ? PackImpacts : Impacts).FindRef(Asset);
+		Found.bLoop = (bPack ? PackLoops : Loops).Contains(Asset);
 	}
 	return Found;
 }
 
 void UBSModelPresenter::SetBodyLift(float LiftCm)
 {
+	BodyLiftCm = LiftCm;
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
 	{
-		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + FVector(0.f, 0.f, LiftCm));
+		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + StagedOffsetCm + FVector(0.f, 0.f, LiftCm));
 	}
+}
+
+void UBSModelPresenter::SetStagedOffset(const FVector& WorldCm)
+{
+	const AActor* Body = GetOwner();
+	bStagedDrop = false;
+	if (!Body || (WorldCm.IsNearlyZero() && StagedOffsetCm.IsNearlyZero())) { return; }
+	StagedOffsetCm = Body->GetActorRotation().UnrotateVector(WorldCm);
+	SetBodyLift(BodyLiftCm);
 }
 
 bool UBSModelPresenter::ShowsKitProps() const
@@ -273,7 +294,7 @@ bool UBSModelPresenter::Play(const FString& Name, bool bLoop, float Rate, float 
 		return false;
 	}
 	Instance->PlayClip(Sequence, bLoop, BlendS >= 0.f ? BlendS : FBSPresentationData::Get().BlendS, Rate, StartTime, bRestart);
-	Instance->Body().Named(Name);
+	Instance->Body().Named(Name, PackClips.Contains(Name));
 	Playing = Name;
 	return true;
 }
@@ -419,7 +440,15 @@ void UBSModelPresenter::SeatBody()
 		return;
 	}
 	const bool bFoe = Cast<ABSEnemyBase>(GetOwner()) || Cast<ABSBossBase>(GetOwner());
-	Instance->Body().Configure(LivingSetup, Clip(LivingSetup->Config.GaitClip), FTransform(MeshBaseRotation, MeshBaseLocation), !bFoe);
+	UAnimSequence* const Gait = Clip(LivingSetup->Config.GaitClip);
+	if (PackClips.Contains(LivingSetup->Config.GaitClip) && LivingSetup->GaitFile.Rows.Num() > 0)
+	{
+		// La course du pack mène l'allure ; celle de Data/gaits ne sert qu'à défaut
+		const TSharedRef<FBSBodySetup> Own = MakeShared<FBSBodySetup>(*LivingSetup);
+		Own->GaitFile = FBSBodyGaitFile();
+		LivingSetup = Own;
+	}
+	Instance->Body().Configure(LivingSetup, Gait, FTransform(MeshBaseRotation, MeshBaseLocation), !bFoe);
 }
 
 bool UBSModelPresenter::StrikeBody(const FVector& PushWorld, bool bHeavy)
@@ -494,6 +523,12 @@ void UBSModelPresenter::LightLimb()
 void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (bStagedDrop)
+	{
+		StagedOffsetCm = FMath::VInterpTo(StagedOffsetCm, FVector::ZeroVector, DeltaTime, 14.f);
+		if (StagedOffsetCm.Size() < 1.0) { StagedOffsetCm = FVector::ZeroVector; bStagedDrop = false; }
+		SetBodyLift(BodyLiftCm);
+	}
 	TintOverlay();
 	if (!Anim())
 	{
@@ -515,7 +550,15 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Mood.Telegraph = Foe->GetTelegraphAmount();
 		Anim()->Body().SetMood(Mood, Foe->GetWalkVelocity());
 	}
-	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner())) { Anim()->Body().SetLookTarget(Chief->GetLookTarget()); }
+	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner()))
+	{
+		Anim()->Body().SetLookTarget(Chief->GetLookTarget());
+		// État, pas et auteur de l'exécution viennent de l'hôte (FollowState, FollowExecution) : l'invité voit la même chute
+		const AActor* Striker = Chief->GetExecutioner();
+		const FBSFoeMood Mood = FBSFoeMood::OfBoss(Chief->GetBossState() == EBSBossState::Stunned, Chief->GetExecutionStep() == EBSExecutionStep::Struck,
+			Striker ? (Chief->GetActorLocation() - Striker->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector);
+		Anim()->Body().SetMood(Mood, Chief->GetVelocity());
+	}
 	LightLimb();
 	if (Roster)
 	{
@@ -606,7 +649,7 @@ void UBSModelPresenter::HandleCombatEvent(const FBSCombatEventData& Event)
 		const float Windup = Phases.Num() >= 1 ? Phases[0] / 60.f : 0.05f;
 		const float Total = Phases.Num() >= 3 ? (Phases[0] + Phases[1] + Phases[2]) / 60.f : 0.4f;
 		const FString& Name = C.Combo[Step];
-		const float Impact = Impacts.FindRef(Name);
+		const float Impact = (PackClips.Contains(Name) ? PackImpacts : Impacts).FindRef(Name);
 		if (Play(Name, false, 1.f, FMath::Max(Impact - Windup, 0.f), true))
 		{
 			Lock = Total;
@@ -1068,10 +1111,20 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 	}
 	if (Under) { Instance->PlayClip(Under, true, Command.Blend, 1.f, 0.f, false); }
 	else { Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart); }
-	Instance->Body().Named(Command.Clip, Under != nullptr);
+	Instance->Body().Named(Command.Clip, Under != nullptr || PackClips.Contains(Command.Clip));
 	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
 	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;
+	// Un coup reçu fige le corps dans la même image, souvent juste après cet ordre : sans cette mise à jour, l'arrêt montrerait
+	// la pose d'avant le coup. La foule, elle, n'est calculée d'avance que si elle est déjà figée.
+	USkeletalMeshComponent* Body = Instance->GetSkelMeshComponent();
+	const bool bHero = !Foe && !Cast<ABSBossBase>(GetOwner());
+	if (Body && (Body->bPauseAnims || bHero) && Command.Blend <= 0.f)
+	{
+		if (bHero) { Instance->Body().Cut(); }
+		Body->TickAnimation(0.f, false);
+		Body->RefreshBoneTransforms(nullptr);
+	}
 }
 
 void UBSModelPresenter::HandleFantassinEvent(const FBSFantassinEventData& Event)
@@ -1176,6 +1229,15 @@ void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Even
 		break;
 	}
 	FlushHeroAnimator();
+}
+
+bool UBSModelPresenter::PackSlash(const FString& Key, float& OutSide, float& OutTiltDeg) const
+{
+	const FVector2D* const Cut = PackClips.IsEmpty() ? nullptr : PackSlashes.Find(Key);
+	if (!Cut) { return false; }
+	OutSide = static_cast<float>(Cut->X);
+	OutTiltDeg = static_cast<float>(Cut->Y);
+	return true;
 }
 
 void UBSModelPresenter::FlushHeroAnimator()

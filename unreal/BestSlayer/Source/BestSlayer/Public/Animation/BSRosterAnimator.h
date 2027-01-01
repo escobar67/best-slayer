@@ -51,6 +51,10 @@ struct BESTSLAYER_API FBSRosterAnimConfig
 	float AirSpeedMS = 0.5f;
 
 	float HeavyKnockback = 12.f;
+	/** Coup reçu : pose de départ (s) et fondu. L'arrêt sur image fige cette pose : elle est déjà au plus fort du recul. */
+	float HitFromS = 0.05f;
+	float HitHeavyFromS = 0.08f;
+	float HitBlend = 0.f;
 	float LandMinFallSpeed = 4.f;
 	float LandLockMovingS = 0.12f;
 	bool bTailCancel = true;

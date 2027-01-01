@@ -1,0 +1,137 @@
+{
+ "faucheur": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "death": "pack",
+   "hit": "pack",
+   "idle": "pack",
+   "move": "pack"
+  },
+  "annonce_s": {
+   "attack_windup": [
+    0.5,
+    0.57,
+    0.63,
+    0.63
+   ]
+  },
+  "mort_visible_s": 1.3
+ },
+ "tank": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "death": "pack",
+   "hit": "pack",
+   "idle": "pack",
+   "move": "pack"
+  },
+  "annonce_s": {
+   "attack_windup": [
+    0.73,
+    0.83,
+    0.9
+   ]
+  },
+  "mort_visible_s": 1.4
+ },
+ "tireur": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "death": "pack",
+   "idle": "pack",
+   "move": "pack"
+  },
+  "annonce_s": {
+   "attack_windup": [
+    0.67,
+    0.57
+   ]
+  },
+  "mort_visible_s": 1.5
+ },
+ "petard": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "idle": "pack",
+   "move": "pack"
+  },
+  "annonce_s": {},
+  "mort_visible_s": 0.0
+ },
+ "fissureur": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "death": "pack",
+   "hit": "pack",
+   "idle": "pack",
+   "move": "pack"
+  },
+  "annonce_s": {
+   "attack_windup": [
+    0.9
+   ]
+  },
+  "mort_visible_s": 1.57
+ },
+ "bourdon": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "death": "pack",
+   "idle": "pack",
+   "move": "pack",
+   "overload": "pack",
+   "overload_windup": "pack"
+  },
+  "annonce_s": {
+   "attack_windup": [
+    0.63,
+    0.8
+   ],
+   "overload_windup": [
+    0.7
+   ]
+  },
+  "mort_visible_s": 1.5
+ },
+ "glaneur": {
+  "gestes": {
+   "attack": "pack",
+   "attack_windup": "pack",
+   "death": "pack",
+   "hit": "pack",
+   "idle": "pack",
+   "move": "pack"
+  },
+  "annonce_s": {
+   "attack_windup": [
+    0.5,
+    0.63,
+    0.63
+   ]
+  },
+  "mort_visible_s": 1.43
+ },
+ "arpenteur": {
+  "gestes": {
+   "death": "pack",
+   "hit": "pack",
+   "idle": "pack",
+   "move": "pack",
+   "point": "pack",
+   "point_windup": "pack"
+  },
+  "annonce_s": {
+   "point_windup": [
+    0.9,
+    0.8
+   ]
+  },
+  "mort_visible_s": 1.4
+ }
+}

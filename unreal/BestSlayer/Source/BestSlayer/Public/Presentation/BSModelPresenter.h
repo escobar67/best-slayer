@@ -59,6 +59,8 @@ public:
 	 */
 	void SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop);
 	void ClearStagedClip();
+	/** La mise en scène de ce nom tient le modèle. */
+	bool IsStagedAs(const FString& Key) const { return !Key.IsEmpty() && StagedKey == Key; }
 
 	/**
 	 * Vrai : UBSEnemyBody tient les clips de cet ennemi (Volant au sol) ; l'animateur garde sa pose et son suivi, mais ne
@@ -69,6 +71,9 @@ public:
 	/** Clip joué en ce moment (nom du jeu), vide sans modèle. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	FString GetPlayingClip() const { return Playing; }
+
+	/** Traînée du coup Key (`clip_pack > slashes`) quand le héros joue les gestes du pack : OutSide et OutTiltDeg suivent sa lame. Faux sinon. */
+	bool PackSlash(const FString& Key, float& OutSide, float& OutTiltDeg) const;
 
 	/** Le coup de cet ennemi a touché le héros : son geste se fige un instant (enemy_weight > hit_hold_s). */
 	void NotifyDealtHit();
@@ -90,6 +95,10 @@ public:
 	UBSClipAnimInstance* Anim() const;
 	/** Hauteur du corps au-dessus du sol (cm) : lévitation, sauts de l'ultime. */
 	void SetBodyLift(float LiftCm);
+	/** Écart du corps à sa capsule pendant une mise en scène (cm, monde) : bond d'une exécution. */
+	void SetStagedOffset(const FVector& WorldCm);
+	/** Le rend à sa capsule, en retombant s'il en est loin. */
+	void DropStagedOffset() { bStagedDrop = true; }
 	/** Vrai si les accessoires du kit (remparts, éclats, lames) sont montrés par leurs vrais modèles. */
 	bool ShowsKitProps() const;
 	/** Garde et pointe de l'arme tenue, dans le monde (presentation.json > weapon) ; faux et sorties intactes sans arme. */
@@ -105,6 +114,11 @@ private:
 	UPROPERTY(Transient)
 	TMap<FString, TObjectPtr<UAnimSequence>> Clips;
 	TSet<FString> MissingClips;
+	/** Clips pris dans le pack : leur geste est entier, rien n'est écrit par-dessus. */
+	TSet<FString> PackClips;
+	TMap<FString, float> PackImpacts;
+	TSet<FString> PackLoops;
+	TMap<FString, FVector2D> PackSlashes;
 	/** Clips présents (boss : choix « le premier qui existe »). */
 	TSet<FString> Available;
 	/** Méta « impact » des coups du héros (fichier exporté avec le GLB). */
@@ -222,6 +236,9 @@ private:
 	FVector CorpseFromOff = FVector::ZeroVector;
 	/** Déplacement du maillage de la dépouille (glissade, soulèvement, secousse), cm, repère de l'acteur. */
 	FVector CorpseOffsetCm = FVector::ZeroVector;
+	FVector StagedOffsetCm = FVector::ZeroVector;
+	float BodyLiftCm = 0.f;
+	bool bStagedDrop = false;
 	/** Variante d'aspect tirée par l'identifiant (looks) : teinte, rugosité, carrure et taille du modèle seul. */
 	void ApplyLook(ABSEnemyBase* Enemy);
 	/** Plan de la mort au premier Tick de la dépouille : face au coup, glissade, une des quatre façons de mourir. */

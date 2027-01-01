@@ -197,7 +197,7 @@ namespace
 FBSBossStagger::FBSBossStagger(const FBSBossCommonData& Common, int32 Heroes, float PerExtraHero)
 {
 	const TMap<FName, float>& C = Common.Stagger;
-	Threshold = ThresholdFor(Num(C, TEXT("threshold"), 100.f), PerExtraHero, Heroes);
+	Threshold = FirstThreshold = ThresholdFor(Num(C, TEXT("threshold"), 100.f), PerExtraHero, Heroes);
 	DecayPerTick = Num(C, TEXT("decay_per_s"), 5.f) / BSBossRules::TicksPerSecond;
 	StunTicks = BSBossRules::ToTicks(Num(C, TEXT("stun_time"), 3.f));
 	DecayDelayTicks = BSBossRules::ToTicks(Num(C, TEXT("decay_delay"), 1.f));
@@ -210,6 +210,31 @@ FBSBossStagger::FBSBossStagger(const FBSBossCommonData& Common, int32 Heroes, fl
 	Gains.Add(TEXT("reflect"), Num(C, TEXT("gain_reflect"), 25.f));
 	Gains.Add(TEXT("reflect_giant"), Num(C, TEXT("gain_reflect_giant"), 35.f));
 	TagGains = Common.StaggerTagGains;
+}
+
+void FBSBossStagger::MakeRare(const FBSBossCommonData& Common, float CapMost)
+{
+	const float First = Num(Common.Stagger, TEXT("rare_threshold"), 0.f);
+	const float Base = Num(Common.Stagger, TEXT("threshold"), 100.f);
+	if (First <= 0.f || Base <= 0.f)
+	{
+		return;
+	}
+	Threshold = FirstThreshold = FirstThreshold * First / Base; // la part de l'équipe est déjà dedans
+	RareGrowth = FMath::Max(Num(Common.Stagger, TEXT("rare_growth"), 0.f), 0.f);
+	const float Cap = Num(Common.Stagger, TEXT("rare_cap"), 1.f);
+	RareCap = FMath::Max(CapMost > 0.f ? FMath::Min(Cap, CapMost) : Cap, 1.f);
+}
+
+bool FBSBossStagger::Fill()
+{
+	if (Value < Threshold)
+	{
+		return false;
+	}
+	StunLeft = StunTicks;
+	++Stuns;
+	return true;
 }
 
 float FBSBossStagger::ThresholdFor(float Base, float PerExtraHero, int32 Heroes)
@@ -249,12 +274,7 @@ bool FBSBossStagger::AddHit(FName Tag, bool bFromBack)
 	}
 	TicksSinceHit = 0;
 	Value = FMath::Min(Value + GainFor(Tag, bFromBack), Threshold);
-	if (Value >= Threshold)
-	{
-		StunLeft = StunTicks;
-		return true;
-	}
-	return false;
+	return Fill();
 }
 
 bool FBSBossStagger::AddAmount(float Amount)
@@ -265,12 +285,7 @@ bool FBSBossStagger::AddAmount(float Amount)
 	}
 	TicksSinceHit = 0;
 	Value = FMath::Min(Value + Amount, Threshold);
-	if (Value >= Threshold)
-	{
-		StunLeft = StunTicks;
-		return true;
-	}
-	return false;
+	return Fill();
 }
 
 bool FBSBossStagger::Tick(bool bAllowDecay)
@@ -281,6 +296,7 @@ bool FBSBossStagger::Tick(bool bAllowDecay)
 		{
 			StunLeft = 0;
 			Value = 0.f;
+			Threshold = FirstThreshold * FMath::Min(1.f + RareGrowth * static_cast<float>(Stuns), RareCap);
 			return true;
 		}
 		return false;

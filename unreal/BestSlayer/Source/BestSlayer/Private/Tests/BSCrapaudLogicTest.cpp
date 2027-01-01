@@ -365,4 +365,35 @@ BS_TEST(FBSCrapaudMovementTest, "BestSlayer.Bosses.Crapaud.KeepsDistanceAndHops"
 	BS_PASS;
 }
 
+// Un bond coupé (Étourdi) : elle retombe de sa place réelle, sans saut d'une image à l'autre, et jamais sur le héros.
+BS_TEST(FBSCrapaudHopCutTest, "BestSlayer.Bosses.Crapaud.CutHopFallsWhereSheIs")
+{
+	const FVector Up(300.0, 0.0, 250.0);
+	const FVector Hero(290.0, 0.0, 0.0);
+	const FVector Spot = BSCrapaudMath::FallSpot(Up, Hero, 200.f, FVector(0.0, 1.0, 0.0), FVector::ZeroVector, 1000.f);
+	BS_NEAR("à côté du héros, pas dessus", FVector(Spot.X - Hero.X, Spot.Y - Hero.Y, 0.0).Size(), 200.0, 1e-3);
+	BS_TRUE("près de là où elle était", FVector(Spot.X - Up.X, Spot.Y - Up.Y, 0.0).Size() < 200.0);
+	const FVector Same = BSCrapaudMath::FallSpot(Hero, Hero, 200.f, FVector(0.0, 1.0, 0.0), FVector::ZeroVector, 1000.f);
+	BS_NEAR("confondus : dans le sens du bond", Same.Y, 200.0, 1e-3);
+	const FVector Far = BSCrapaudMath::FallSpot(Up, FVector(-900.0, 0.0, 0.0), 200.f, FVector::ZeroVector, FVector::ZeroVector, 1000.f);
+	BS_NEAR("héros loin : tout droit", FVector(Far.X - Up.X, Far.Y - Up.Y, 0.0).Size(), 0.0, 1e-6);
+	BS_NEAR("jamais hors de l'arène", BSCrapaudMath::FallSpot(FVector(1400.0, 0.0, 0.0), Hero, 200.f, FVector::ZeroVector, FVector::ZeroVector, 1000.f).X, 1000.0, 1e-3);
+	const float Span = BSCrapaudMath::FallSeconds(250.f);
+	BS_TRUE("chute lourde mais visible", Span > 0.25f && Span < 0.45f);
+	BS_TRUE("à ras du sol, un souffle", BSCrapaudMath::FallSeconds(0.f) >= 0.1f);
+	const FVector Ground(Spot.X, Spot.Y, 0.0);
+	FVector Was = Up;
+	double Worst = 0.0;
+	for (float T = 1.f / 60.f; T < Span + 0.02f; T += 1.f / 60.f)
+	{
+		const FVector Now = BSCrapaudMath::FallPosition(Up, Ground, T / Span);
+		BS_TRUE("elle descend toujours", Now.Z <= Was.Z + 1e-6);
+		Worst = FMath::Max(Worst, (Now - Was).Size());
+		Was = Now;
+	}
+	BS_TRUE("aucun saut d'image", Worst < 40.0);
+	BS_NEAR("posée au sol", (Was - Ground).Size(), 0.0, 1e-4);
+	BS_PASS;
+}
+
 #endif

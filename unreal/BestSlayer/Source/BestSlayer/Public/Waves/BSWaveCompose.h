@@ -33,6 +33,11 @@ namespace BSWaveCompose
 	BESTSLAYER_API double HealthMultiplier(int32 W, const FBSWaveTables& T, int32 Heroes = 1);
 	/** F8 : dégâts × ce nombre (difficulté comprise). */
 	BESTSLAYER_API double DamageMultiplier(int32 W, const FBSWaveTables& T);
+	/** Part d'une vague de référence que vaut un ennemi ordinaire (FBSWaveRhythm) : 1 sans rythme propre, moins quand la vague en compte plus. */
+	BESTSLAYER_API double CrowdShare(int32 W, const FBSWaveTables& T);
+	/** PV et dégâts d'un ennemi ordinaire dans une vague plus peuplée ; jamais posés sur une Élite ni sur un renfort de boss. */
+	BESTSLAYER_API double CrowdHealth(int32 W, const FBSWaveTables& T);
+	BESTSLAYER_API double CrowdDamage(int32 W, const FBSWaveTables& T);
 	/** F3 : espérance d'Élites, sans les Élites en plus des vagues spéciales. */
 	BESTSLAYER_API double EliteExpectation(int32 W, int32 Heroes, const FBSWaveTables& T);
 	/** ⌊E⌋ Élites, plus une avec la probabilité E − ⌊E⌋. Ne tire rien si E est entier. */

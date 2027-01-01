@@ -45,6 +45,8 @@ namespace
 	constexpr float LobForwardM = 2.4f;
 	/** Point visé sans cible : 8 m devant elle (mere_crachat.gd). */
 	constexpr float NoTargetAimM = 8.f;
+	/** Bond coupé : vide laissé entre elle et le héros quand elle retombe (m). */
+	constexpr float FallGapM = 0.3f;
 	/** Anneau de la Gorgée : 0,7 m de large, se resserre jusqu'à 25 % (mere_crachat.gd). */
 	constexpr float GulpRingWidthM = 0.7f;
 	constexpr float GulpRingEndScale = 0.25f;
@@ -307,15 +309,9 @@ void ABSCrapaud::CleanupEffects()
 		}
 		Spots.Reset();
 	}
-	// Bond interrompu : elle retombe à l'arrivée, jamais figée en l'air.
 	if (HopLeft > 0.f)
 	{
-		SetActorLocation(FVector(HopTo.X, HopTo.Y, HopFrom.Z));
-		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-		HopLeft = 0.f;
-		BP_OnHopLanded(GroundAt(HopTo));
-		ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(HopTo));
-		ABSVfxWorld::BossImpact(this, TEXT("hop"), GroundAt(HopTo), CrpM(3.f));
+		DropFromHop();
 	}
 	HopLeft = 0.f;
 	bPouncing = false;
@@ -821,8 +817,65 @@ void ABSCrapaud::SpitOrb(const FVector& Dir)
 
 // --- Bond de phase 2 ------------------------------------------------------------------------------------------------
 
+void ABSCrapaud::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	TickFall(DeltaSeconds); // ici, pas dans BossTick : morte en plein bond, elle doit encore toucher le sol
+}
+
+void ABSCrapaud::DropFromHop()
+{
+	const FVector At = GetActorLocation();
+	const float Body = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Limit = CrpM(ArenaHalfSizeM) - Body;
+	FVector Spot = HasTarget()
+		? BSCrapaudMath::FallSpot(At, GetTarget()->GetActorLocation(), Body + HeroRadius(GetTarget()) + CrpM(FallGapM), HopTo - HopFrom, ArenaCenter, Limit)
+		: BSCrapaudMath::FallSpot(At, At + FVector(Limit, 0.0, 0.0), 0.f, HopTo - HopFrom, ArenaCenter, Limit);
+	Spot = ABSArenaShift::LandingFor(GetWorld(), Spot, Body);
+	// Un pilier ou une machine sous elle : elle finit son bond, dont l'arrivée est libre
+	FCollisionQueryParams Query;
+	Query.AddIgnoredActor(this);
+	const FVector Chest(Spot.X, Spot.Y, HopFrom.Z + 20.0);
+	const bool bBlocked = GetWorld()->OverlapAnyTestByObjectType(Chest, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+		FCollisionShape::MakeCapsule(Body, FMath::Max(Half - 10.f, Body)), Query);
+	FallFrom = At;
+	FallTo = bBlocked ? HopTo : FVector(Spot.X, Spot.Y, HopFrom.Z);
+	FallTo.Z = HopFrom.Z;
+	FallSpan = FallLeft = bBlocked ? FMath::Max(HopLeft, BSCrapaudMath::FallSeconds(0.f)) : BSCrapaudMath::FallSeconds(static_cast<float>(At.Z - HopFrom.Z));
+	HopLeft = 0.f;
+}
+
+void ABSCrapaud::TickFall(float Dt)
+{
+	if (FallLeft <= 0.f)
+	{
+		return;
+	}
+	FallLeft = FMath::Max(FallLeft - Dt, 0.f);
+	SetActorLocation(BSCrapaudMath::FallPosition(FallFrom, FallTo, 1.f - FallLeft / FMath::Max(FallSpan, 0.01f)));
+	if (FallLeft <= 0.f)
+	{
+		LandHop(FallTo);
+		ABSVfxWorld::BossImpact(this, TEXT("hop"), GroundAt(FallTo), CrpM(3.f));
+	}
+}
+
+void ABSCrapaud::LandHop(const FVector& At)
+{
+	SetActorLocation(At);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	// Atterrissage d'un crapaud géant : aucun dégât, la zone ne change pas.
+	BP_OnHopLanded(GroundAt(At));
+	ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(At));
+}
+
 void ABSCrapaud::TickHop(float Dt)
 {
+	if (FallLeft > 0.f)
+	{
+		return; // elle retombe d'un bond coupé : rien ne repart avant le sol
+	}
 	if (HopLeft > 0.f)
 	{
 		HopLeft = FMath::Max(HopLeft - Dt, 0.f);
@@ -830,15 +883,11 @@ void ABSCrapaud::TickHop(float Dt)
 		SetActorLocation(BSCrapaudMath::HopPosition(HopFrom, HopTo, K, CrpM(RootNumber(TEXT("hop_height"), 2.5f))));
 		if (HopLeft <= 0.f)
 		{
-			SetActorLocation(HopTo);
-			GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 			if (ForcedClip == CrpHop)
 			{
 				ForcedClip = NAME_None;
 			}
-			// Atterrissage d'un crapaud géant : aucun dégât, la zone ne change pas.
-			BP_OnHopLanded(GroundAt(HopTo));
-			ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(HopTo));
+			LandHop(HopTo);
 			if (bPouncing)
 			{
 				bPouncing = false;
@@ -866,6 +915,11 @@ void ABSCrapaud::TickHop(float Dt)
 void ABSCrapaud::HopTowards(const FVector& To, float Seconds)
 {
 	HopFrom = GetActorLocation();
+	if (FallLeft > 0.f) // repartie avant d'avoir touché le sol
+	{
+		HopFrom.Z = FallTo.Z;
+		FallLeft = 0.f;
+	}
 	HopTo = FVector(To.X, To.Y, HopFrom.Z);
 	HopSpan = HopLeft = FMath::Max(Seconds, 0.05f);
 	ForcedClip = CrpHop;
@@ -877,5 +931,6 @@ void ABSCrapaud::HopTowards(const FVector& To, float Seconds)
 
 float ABSCrapaud::GroundZ() const
 {
-	return HopLeft > 0.f ? FeetLocation().Z - (GetActorLocation().Z - HopFrom.Z) : FeetLocation().Z;
+	const double Up = HopLeft > 0.f ? GetActorLocation().Z - HopFrom.Z : (FallLeft > 0.f ? GetActorLocation().Z - FallTo.Z : 0.0);
+	return static_cast<float>(FeetLocation().Z - Up);
 }

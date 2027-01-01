@@ -10,6 +10,8 @@ namespace
 	constexpr double BodyRad = BodyPi / 180.0;
 	/** Une pose restée longtemps sans calcul (hors écran) reprend sans à-coup. */
 	constexpr double BodyMaxStepS = 0.1;
+	/** Temps que met une tenue (à genoux, usée) à se défaire quand un geste entier commence (s). */
+	constexpr double BodyPostureFadeS = 0.8;
 	/** Saut de position (cm) pris pour une téléportation : les pieds repartent de zéro. */
 	constexpr double BodyTeleportCm = 200.0;
 
@@ -141,9 +143,28 @@ bool FBSBodyConfig::Load(const FBSFlatJson& Json, const FString& Prefix, const F
 		}
 		const TArray<float> Shift = Json.Numbers(FBSFlatJson::Key(At, TEXT("shift_m")));
 		if (Shift.Num() == 3) { Held.ShiftM = FVector(Shift[0], Shift[1], Shift[2]); }
+		const FString FeetKey = FBSFlatJson::Key(At, TEXT("feet"));
+		for (int32 K = 0; K < Json.ArrayNum(FeetKey); ++K)
+		{
+			const TArray<float> N = Json.Numbers(FBSFlatJson::Key(FeetKey, K));
+			Held.Feet.Add(N.Num() == 3 ? FVector(N[0], N[1], N[2]) : FVector::ZeroVector);
+		}
+		const TArray<float> Knees = Json.Numbers(FBSFlatJson::Key(At, TEXT("knees_legs")));
+		if (Knees.Num() == 2) { Held.KneesLegs = FVector2D(Knees[0], Knees[1]); }
+		Held.DragLegs = Json.NumberOr(FBSFlatJson::Key(At, TEXT("drag_legs")), Held.DragLegs);
 		Held.InS = Json.NumberOr(FBSFlatJson::Key(At, TEXT("in_s")), Held.InS);
 		Held.OutS = Json.NumberOr(FBSFlatJson::Key(At, TEXT("out_s")), Held.OutS);
 		Held.ShakeDeg = Json.NumberOr(FBSFlatJson::Key(At, TEXT("shake_deg")), 0.f);
+		Held.HoldS = Json.NumberOr(FBSFlatJson::Key(At, TEXT("hold_s")), Held.HoldS);
+	}
+	const FString FloorKey = FBSFlatJson::Key(Own, TEXT("floor_bones"));
+	for (int32 I = 0; I < Json.ArrayNum(FloorKey); ++I)
+	{
+		const FString One = FBSFlatJson::Key(FloorKey, I);
+		FRest& Rest = Out.Floor.AddDefaulted_GetRef();
+		Rest.Bone = Json.TextOr(FBSFlatJson::Key(One, TEXT("bone")), FString());
+		Rest.AlongM = Json.NumberOr(FBSFlatJson::Key(One, TEXT("along_m")), 0.f);
+		Rest.RadiusM = Json.NumberOr(FBSFlatJson::Key(One, TEXT("radius_m")), 0.f);
 	}
 	Out.LateWindupClip = Word(TEXT("late_windup_clip"));
 	Out.LateStrikeClip = Word(TEXT("late_strike_clip"));
@@ -239,6 +260,7 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 	LowerBody.Reset();
 	Paws.Reset();
 	PostureBones.Reset();
+	FloorBones.Reset();
 	Prev.Reset();
 	PrevPrev.Reset();
 	Gaps.Reset();
@@ -287,6 +309,7 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 		TArray<int32>& Bones = PostureBones.AddDefaulted_GetRef();
 		for (const FString& Name : Held.Bones) { Bones.Add(Skeleton.Find(Name)); } // absent : cette part de la tenue manque, le corps vit
 	}
+	for (const FBSBodyConfig::FRest& Rest : Config.Floor) { FloorBones.Add(Skeleton.Find(Rest.Bone)); }
 	for (int32 I = 0; I < Skeleton.Num(); ++I)
 	{
 		bool bLower = false;
@@ -542,7 +565,7 @@ void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>&
 		if (Prev.Num() == Locals.Num())
 		{
 			for (int32 I = 0; I < Ends.Num(); ++I) { FootGaps.Add(End(Prev, Legs[I]) - Ends[I]); }
-			GapS = FMath::Max(In.BlendS * Config.InertiaMult, static_cast<double>(Config.InertiaMinS));
+			GapS = In.bCut ? 0.0 : FMath::Max(In.BlendS * Config.InertiaMult, static_cast<double>(Config.InertiaMinS));
 			GapT = Dt;
 			const bool bSpeed = PrevPrev.Num() == Locals.Num() && PrevDt > 1e-4;
 			for (int32 I = 0; I < Locals.Num(); ++I)
@@ -749,7 +772,7 @@ void FBSBodyPose::EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone
 {
 	constexpr double LateS = 0.25; // le fondu d'une esquive (0,1 s) et l'élan de l'inertie y tiennent
 	const bool bWritten = Config.Tracks.IsValidIndex(In.Track) && !In.bStance;
-	ArmsLateS = bWritten ? LateS : FMath::Max(ArmsLateS - Dt, 0.0);
+	ArmsLateS = In.bCut ? 0.0 : bWritten ? LateS : FMath::Max(ArmsLateS - Dt, 0.0);
 	const bool bHeld = bArmsSeen && Config.ArmMaxDegS > 0.f && ArmsLateS > 0.0;
 	bool bBehind = false;
 	const double Most = Config.ArmMaxDegS * BodyRad * Dt;
@@ -880,26 +903,71 @@ void FBSBodyPose::Plant(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 void FBSBodyPose::Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
 	const double Alive = In.Kind == EBSBodyClip::Full ? 0.0 : In.Weight;
+	// Un geste entier (la mort) prend un corps à genoux : la tenue se défait pendant qu'il commence, au lieu de le relever en une image
+	PostureShare = FMath::Clamp(PostureShare + (In.Kind == EBSBodyClip::Full ? -Dt : Dt) / BodyPostureFadeS, 0.0, 1.0);
+	const double Kept = BSBodyMath::Smooth01(PostureShare) * In.Weight;
 	const auto Tilt = [this](const FVector& Deg) { return Tilted(Deg); };
 	ShakeS = ShakeS + Dt;
+	DragLegs = -1.0;
+	double Posed = 0.0;
+	for (FFoot& Foot : Feet) { Foot.Spread = Foot.KneeAim = FVector::ZeroVector; }
 	for (int32 P = 0; P < Config.Postures.Num(); ++P)
 	{
 		const FBSBodyPostureConfig& Held = Config.Postures[P];
-		const double To = FMath::Clamp(static_cast<double>(In.Postures[P]), 0.0, 1.0);
+		double To = FMath::Clamp(static_cast<double>(In.Postures[P]), 0.0, 1.0);
+		if (To <= 0.0) { PostureHeld[P] = 0.0; }
+		else if (Held.HoldS >= 0.f)
+		{
+			if (PostureNow[P] >= To || PostureHeld[P] > 0.0) { PostureHeld[P] += Dt; }
+			if (PostureHeld[P] > Held.HoldS) { To = 0.0; }
+		}
+		if (In.Kind == EBSBodyClip::Full) { To = PostureNow[P] = PostureShare > 0.0 ? PostureNow[P] : 0.0; } // PostureShare seule la défait ; elle n'y naît jamais
 		const double Pace = Dt / FMath::Max(static_cast<double>(To > PostureNow[P] ? Held.InS : Held.OutS), 0.01);
 		PostureNow[P] = PostureNow[P] + FMath::Clamp(To - PostureNow[P], -Pace, Pace);
-		const double Part = BSBodyMath::Smooth01(PostureNow[P]) * Alive;
+		const double Part = BSBodyMath::Smooth01(PostureNow[P]) * Kept;
 		if (Part <= 1e-4) { continue; }
-		Shift(Locals, Pelvis, (Frame.Right * Held.ShiftM.X + Frame.Forward * Held.ShiftM.Y + Frame.Up * Held.ShiftM.Z) * (Frame.UnitsPerM * Part));
+		// Sursaut orienté : entier de face, à demi de côté, et de dos le corps est poussé un peu plus bas au lieu de se renverser
+		double Back = 1.0, Side = 0.0;
+		if (P == static_cast<int32>(EBSBodyPosture::Flinch) && In.FlinchPush.Size() > 1e-3)
+		{
+			const FVector Push = In.Flat.Rot.Inverse().Rotate(In.FlinchPush).GetSafeNormal();
+			const double Face = -FVector::DotProduct(Push, Frame.Forward);
+			Back = 0.4 + 0.6 * Face;
+			Side = FVector::DotProduct(Push, Frame.Right);
+		}
+		const double Away = Held.ShiftM.Y < 0.0 ? Held.ShiftM.Y : 0.0;
+		Shift(Locals, Pelvis, (Frame.Right * (Held.ShiftM.X - Away * Side) + Frame.Forward * (Held.ShiftM.Y * Back) + Frame.Up * Held.ShiftM.Z) * (Frame.UnitsPerM * Part));
 		for (int32 I = 0; I < PostureBones[P].Num(); ++I)
 		{
-			if (PostureBones[P][I] >= 0) { Turn(Locals, PostureBones[P][I], Tilt(Held.TurnDeg[I] * Part)); }
+			if (PostureBones[P][I] >= 0)
+			{
+				const FVector& Deg = Held.TurnDeg[I];
+				const double Roll = P == static_cast<int32>(EBSBodyPosture::Flinch) ? std::fabs(Deg.X) * 0.5 * Side : 0.0;
+				Turn(Locals, PostureBones[P][I], Tilt(FVector(Deg.X * Back, Deg.Y, Deg.Z + Roll) * Part));
+			}
 		}
+		for (int32 I = 0; I < Feet.Num() && I < Held.Feet.Num(); ++I) { Feet[I].Spread = Feet[I].Spread + Held.Feet[I] * Part; }
+		for (int32 I = 0; I < Feet.Num() && (Held.KneesLegs.X != 0.0 || Held.KneesLegs.Y != 0.0); ++I)
+		{
+			const double Out = FVector::DotProduct(Skeleton.Global(Skeleton.Rest, Legs[I].Thigh).Pos, Frame.Right) < 0.0 ? -1.0 : 1.0;
+			Feet[I].KneeAim = Feet[I].KneeAim + (Frame.Right * (Out * Held.KneesLegs.X) + Frame.Up * Held.KneesLegs.Y) * (Legs[I].Length * Part);
+		}
+		if (Held.DragLegs >= 0.f) { DragLegs = Held.DragLegs * Part; } // le corps se redresse : les pieds reviennent dessous
+		Posed = FMath::Max(Posed, Part);
 		if (Held.ShakeDeg > 0.f)
 		{
 			const double Big = Held.ShakeDeg * Part * Part;
 			Turn(Locals, Pelvis, Tilt(FVector(std::sin(ShakeS * 71.0) * 0.5, std::sin(ShakeS * 57.0 + In.Seed), std::sin(ShakeS * 83.0)) * Big));
 		}
+	}
+	PosturePart = Posed;
+	for (int32 I = 0; I < FloorBones.Num() && Posed > 0.0; ++I)
+	{
+		if (FloorBones[I] < 0) { continue; }
+		const FBSPoseBone Held = Skeleton.Global(Locals, FloorBones[I]);
+		const FVector Mid = Held.Pos + Held.Rot.Rotate(FVector(0.0, 0.0, 1.0)) * (static_cast<double>(Config.Floor[I].AlongM) * Frame.UnitsPerM);
+		const double Short = static_cast<double>(Config.Floor[I].RadiusM) * Frame.UnitsPerM - FVector::DotProduct(Mid, Frame.Up);
+		if (Short > 0.0) { Shift(Locals, FloorBones[I], Frame.Up * Short); }
 	}
 	if (Config.TravelDeg > 0.f && Alive > 0.0)
 	{
@@ -1042,7 +1110,7 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 			const double T = BSBodyMath::Smooth01(Foot.Step);
 			Foot.Err = Foot.StepFrom * (1.0 - T);
 			Foot.YawErr = Foot.StepYaw * (1.0 - T);
-			Foot.Lift = std::sin(BodyPi * FMath::Clamp(Foot.Step, 0.0, 1.0)) * Config.StepLiftLegs * LegCm;
+			Foot.Lift = std::sin(BodyPi * FMath::Clamp(Foot.Step, 0.0, 1.0)) * Config.StepLiftLegs * LegCm * FMath::Clamp(Foot.StepFrom.Size() / FMath::Max(Config.StepLegs * LegCm, 1.0), 1.0, 2.2); // un grand pas se lève plus haut : à ras du sol, il glisserait
 			if (Foot.Step >= 1.0 || !Foot.bContact)
 			{
 				Foot.Step = -1.0;
@@ -1073,6 +1141,14 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 					Foot.Lock = Wanted + Foot.Err;
 				}
 			}
+			else if (DragLegs >= 0.0)
+			{
+				if (Drift > DragLegs * LegCm)
+				{
+					Foot.Err = Foot.Err * (DragLegs * LegCm / Drift);
+					Foot.Lock = Wanted + Foot.Err;
+				}
+			}
 			else if ((Drift > Limit || Twist > 1.0) && (!bStepping || Drift > Limit * 1.8 || Twist > 1.8))
 			{
 				bStepping = true;
@@ -1088,13 +1164,16 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 			Foot.Err = Foot.Err * Gone;
 			Foot.YawErr *= Gone;
 		}
-		FeetWorld[I] = Wanted + Foot.Err + FVector(0.0, 0.0, Foot.Lift);
+		// L'écart d'une tenue s'ajoute à l'appui tenu : le pied glisse avec le corps qui tombe, puis revient à sa place
+		const FVector Spread = In.Flat.Rot.Rotate(Frame.Right * Foot.Spread.X + Frame.Forward * Foot.Spread.Y) * 100.0;
+		FeetWorld[I] = Wanted + Foot.Err + Spread + FVector(0.0, 0.0, Foot.Lift);
 	}
 }
 
 void FBSBodyPose::Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
-	const double WantFeet = Config.bFeet && In.bGround && In.Kind != EBSBodyClip::Full ? In.Weight : 0.0;
+	// Mort à genoux : tant que la tenue abaisse le corps, les jambes restent pliées sur les pieds du clip, sinon elles passent sous le sol
+	const double WantFeet = Config.bFeet && In.bGround ? (In.Kind == EBSBodyClip::Full ? FMath::Min(PosturePart * 6.0, 1.0) : In.Weight) : 0.0;
 	FeetWeight = FeetWeight + FMath::Clamp(WantFeet - FeetWeight, -Dt / 0.12, Dt / 0.12);
 	if (Dip > 1e-3) { Shift(Locals, Pelvis, Frame.Up * -Dip); }
 	if (FeetWeight <= 0.0 || Legs.Num() == 0)
@@ -1119,11 +1198,11 @@ void FBSBodyPose::Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& 
 		Goal.Tip = Free + (In.Mesh.ToLocal(FeetWorld[I]) - Free) * Part;
 		const FBSPoseQuat Twist = ToMesh * FBSPoseQuat::AroundAxis(Frame.Up, Foot.YawErr);
 		const FBSPoseBone Now = Skeleton.Global(Locals, Leg.Foot >= 0 ? Leg.Foot : Leg.Shin);
-		Goal.Knee = ToMesh.Rotate(FBSPoseQuat::AroundAxis(Frame.Up, Foot.YawErr * 0.7).Rotate(Foot.Knee + Frame.Forward * (Leg.Length * 0.12)));
+		Goal.Knee = ToMesh.Rotate(FBSPoseQuat::AroundAxis(Frame.Up, Foot.YawErr * 0.7).Rotate(Foot.Knee + Foot.KneeAim + Frame.Forward * (Leg.Length * 0.12)));
 		Goal.Ankle = Goal.Tip;
 		if (Leg.Foot >= 0)
 		{
-			Goal.Rot = FBSPoseQuat::Slerp(Now.Rot, Twist * Foot.Rot, Part);
+			Goal.Rot = FBSPoseQuat::Slerp(Now.Rot, Twist * FBSPoseQuat::AroundAxis(Frame.Right, Foot.Spread.Z * BodyRad) * Foot.Rot, Part);
 			if (Foot.bContact && In.Ground.IsValidIndex(I) && In.Ground[I].bValid)
 			{
 				// Semelle à plat sur la pente
@@ -1183,5 +1262,7 @@ void FBSBodyPose::Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& 
 		}
 		BodyReach(Skeleton, Locals, Leg.Thigh, Leg.Shin, Locals[Leg.Foot].Pos, Goal.Ankle, Goal.Knee);
 		Locals[Leg.Foot].Rot = (Skeleton.Global(Locals, Leg.Shin).Rot.Inverse() * Goal.Rot).Normalized();
+		// Talon levé par une tenue : les orteils restent à plat
+		if (Leg.Toe >= 0 && Feet[I].Spread.Z != 0.0) { Turn(Locals, Leg.Toe, FBSPoseQuat::AroundAxis(Frame.Right, -Feet[I].Spread.Z * BodyRad * FeetWeight)); }
 	}
 }

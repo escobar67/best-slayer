@@ -205,6 +205,16 @@ private:
 	float BrecheEdgeS = 0.f;
 	/** Part du sursaut permise par le quota de flashs. */
 	float BrecheEdgeFlash = 1.f;
+	/** Brèche : coup du combo en cours, temps depuis son départ, poings à l'image d'avant et leur vitesse (cm/s). */
+	int32 BrecheStep = -1;
+	/** Poussée ou chute : les poings éclatent à l'image suivante, une fois la pose de frappe prise. */
+	bool bBrecheSlam = false;
+	FVector BrecheSlamDir = FVector::ZeroVector;
+	float BrecheSwingS = 0.f;
+	FVector BrecheFistAt[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	double BrecheFistSpeed[2] = {0.0, 0.0};
+	/** Place d'un poing de Brèche (0 gauche, 1 droit) ; faux sans modèle. */
+	bool BrecheFistPose(int32 Hand, FVector& Out) const;
 
 	/** Compagnon : le héros qu'il suit, et l'acteur principal, dont il partage la charge et la limite de flashs. */
 	bool bCompanion = false;
@@ -255,6 +265,8 @@ private:
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
+	/** Main du héros local, là où la pose la mène ; faux sans corps. */
+	bool HeroHand(bool bLeft, FVector& Out) const;
 	FVector SevereHand() const;
 	void Eye(FVector& OutAt) const;
 
@@ -265,6 +277,7 @@ private:
 	/** Share : part de l'opacité des sommets (effets en retrait d'un allié). */
 	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, FBSVfxTier& Tier, float Dt, float Share = 1.f, bool bRoot = false) const;
 	void PushLights();
+	void TellLights() const;
 	void PushCraters();
 	UMaterialInstanceDynamic* Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback);
 };

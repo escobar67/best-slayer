@@ -1,0 +1,73 @@
+{
+ "_doc": "Gestes de Demain-9 repris de Greystone, Gideon, Kwang et Steel (tools/heros/gestes_demain9.py) : boucles. Les clips restent sur le PC (licence).",
+ "clips": {
+  "Idle_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "Crouch_Idle_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "Jump_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__jump_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__skill_out": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__dive": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__dive_land": {
+   "meta": {},
+   "loop": false
+  },
+  "temps__incantation": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__combo_2": {
+   "meta": {
+    "impact": 0.179
+   },
+   "loop": false
+  },
+  "kit__combo_3": {
+   "meta": {
+    "impact": 0.179
+   },
+   "loop": false
+  },
+  "kit__dash_attack": {
+   "meta": {
+    "impact": 0.179
+   },
+   "loop": false
+  },
+  "kit__ult_step": {
+   "meta": {
+    "impact": 0.067
+   },
+   "loop": false
+  },
+  "kit__hit_front": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_heavy": {
+   "meta": {},
+   "loop": false
+  },
+  "Death01": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}

@@ -375,6 +375,16 @@ BS_TEST(FBSAaaHeroGestureTest, "BestSlayer.Aaa.Heros.CouleurEsquiveGel")
 		}
 		Seen.Add(Own);
 	}
+	// Brèche et Demain-9 frappent en « faille » : c'est leur propre type, il ne ramène pas le violet. Le Fantassin n'en a pas
+	FBSFlatJson Tuned;
+	BS_TRUE("Réglages du jeu", BSVfxTestData::LoadTuned(TEXT("feedback"), Tuned));
+	for (const TCHAR* Id : {TEXT("breche"), TEXT("demain_9")})
+	{
+		const FLinearColor Mine = BSAaaRecipes::HeroColor(Tuned, FString(Id), None);
+		BS_TRUE("Type propre lu", BSAaaRecipes::OwnType(Tuned, FString(Id)) == TEXT("faille"));
+		BS_TRUE("Jamais violet", Mine.G > Mine.B && Mine.R > 0.5f);
+	}
+	BS_TRUE("Une Faille d'objet reste violette pour les autres", BSAaaRecipes::OwnType(Tuned, FString(TEXT("fantassin"))).IsEmpty());
 	FBSVfxSim Sim;
 	const FVector Chest(0, 0, 110);
 	BSAaaRecipes::ReadDodge(Sim, D.Vfx, Chest, FVector(1, 0, 0));
@@ -538,6 +548,21 @@ BS_TEST(FBSAaaOcclusionTest, "BestSlayer.Aaa.Heros.Occultation")
 	BS_TRUE("Bloc contre l'objectif : voilé", FBSAaaOcclusion::BlockNear(FVector(-250, 0, 160), Block, 100.f) > 0.7f);
 	BS_TRUE("Bloc à mi-chemin : voilé en partie", FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) > 0.1f && FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) < 0.65f);
 	BS_TRUE("Bloc au loin : entier", FBSAaaOcclusion::BlockNear(FVector(-600, 0, 160), Block, 100.f) <= 0.001f);
+	// Un boss ne s'ouvre qu'autour du héros : sa tête et ses bras restent pleins
+	{
+		FBSAaaScreenBox Small;
+		Small.X0 = -0.1f; Small.X1 = 0.1f; Small.Y0 = -0.4f; Small.Y1 = 0.f;
+		const FBSAaaHole Hole = FBSAaaHole::Around(Small, 0.5f, 1.5f);
+		BS_NEAR("Trou centré sur le héros", Hole.Y, -0.2f, 0.0001f);
+		BS_NEAR("Le héros se voit", Hole.OpenAt(0.f, -0.2f), 1.f, 0.0001f);
+		BS_NEAR("Au-dessus de lui, le boss est plein", Hole.OpenAt(0.f, 0.25f), 0.f, 0.0001f);
+		BS_NEAR("À côté de lui aussi", Hole.OpenAt(0.3f, -0.2f), 0.f, 0.0001f);
+		FBSAaaHole Cut = Hole;
+		Cut.Depth = 500.f;
+		BS_NEAR("Devant le héros, le boss s'ouvre", Cut.OpenAt(0.f, -0.2f, 400.f), 1.f, 0.0001f);
+		BS_NEAR("Derrière lui, il reste plein", Cut.OpenAt(0.f, -0.2f, 600.f), 0.f, 0.0001f);
+		BS_NEAR("Sans trou, tout le corps s'efface", FBSAaaHole().OpenAt(1.5f, 1.f), 1.f, 0.0001f);
+	}
 	float F = 0.f;
 	for (int32 I = 0; I < 12; ++I) { F = O.Approach(F, 0.65f, 1.f / 60.f); }
 	BS_TRUE("Efface vite", F > 0.6f);
@@ -686,13 +711,13 @@ BS_TEST(FBSAaaRemainsTest, "BestSlayer.Aaa.RestesPropresACorps")
 	BS_TRUE("le coup léger jette un ou deux morceaux par corps", First >= 25 && First <= 75);
 	for (int32 I = 0; I < 10; ++I) { BSAaaRecipes::Death(Crowd, D.Vfx, BSAaaRecipes::MatterOf(Ids[I]), FVector(100.0 * I, 0, 95), 1.9f, Hero, 200 + I, X, 1.f, D.Vfx.RemainsOf(Ids[I])); }
 	BS_TRUE("jamais plus que le plafond", Crowd.CountPieces() <= FBSVfxSim::PiecesMax);
-	// Demain-9 : trois reflets, aucun turquoise ni violet de la Faille
+	// Demain-9 : trois reflets du même citron, aucun turquoise ni violet de la Faille
 	BS_TRUE("reflets lus", D.Vfx.DemainSilk.Num() >= 3);
 	for (int32 I = 0; I < D.Vfx.DemainSilk.Num(); ++I)
 	{
 		const FLinearColor C = D.Vfx.DemainAt(I).Body;
-		BS_TRUE("nacre : le rouge et le bleu portent, jamais le turquoise", C.R > C.G && C.R > 0.4f);
-		BS_FALSE("ni gris ni blanc", C.R - C.G < 0.15f);
+		BS_TRUE("citron : le rouge et le vert portent, jamais le turquoise ni le violet", C.R > 0.4f && C.G > 0.4f && C.B < C.R && C.B < C.G);
+		BS_FALSE("ni gris ni blanc", FMath::Max(C.R, C.G) - C.B < 0.15f);
 	}
 	BS_PASS;
 }
@@ -771,6 +796,65 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BS_TRUE("Chaîne et crochet en volume", Solid.Vertices.Num() > Before + 1000);
 	BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust) && Sane(Solid));
 	BS_EQ("Aucune gerbe manquante", Slam.Missing.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaHitRankTest, "BestSlayer.Aaa.Coups.HierarchieEtFoule")
+{
+	FAll D;
+	BS_TRUE("Données", D.bOk);
+	using BSAaaRecipes::EMatter;
+	using BSAaaRecipes::EWeight;
+	const FVector Chest(0, 0, 100), X(1, 0, 0);
+	const FLinearColor Hero(0.f, 0.8f, 0.7f);
+	const auto Hit = [&](EMatter Matter, EWeight Weight, EBSVfxHitRole Role)
+	{
+		FBSVfxSim One;
+		One.Budget = D.Vfx.Budget;
+		One.Density = 0.45f;
+		BSAaaRecipes::Struck(One, D.Vfx, Matter, Weight, Chest, X, Hero, 4, false, nullptr, Role);
+		return One;
+	};
+	// Force lue à l'écran : surface des traits et des croissants, pesée par leur énergie
+	const auto Force = [](const FBSVfxSim& Sim)
+	{
+		float Sum = 0.f;
+		for (const FBSVfxSpear& L : Sim.GetSpears()) { Sum += L.LengthCm * L.WidthCm * L.Energy; }
+		for (const FBSVfxBlade& B : Sim.GetBlades()) { Sum += B.R1 * FMath::DegreesToRadians(2.f * B.HalfDeg) * B.WidthCm * B.Energy; }
+		return Sum;
+	};
+	for (const EMatter Matter : {EMatter::Metal, EMatter::Flesh, EMatter::Stone})
+	{
+		const FBSVfxSim Light = Hit(Matter, EWeight::Light, EBSVfxHitRole::Full), Heavy = Hit(Matter, EWeight::Heavy, EBSVfxHitRole::Full), Final = Hit(Matter, EWeight::Finisher, EBSVfxHitRole::Full);
+		BS_TRUE("Le coup lourd vaut au moins deux légers", Force(Heavy) >= 2.f * Force(Light));
+		BS_TRUE("La fin de combo vaut au moins deux coups lourds", Force(Final) >= 2.f * Force(Heavy));
+		BS_TRUE("Et sa forme n'est qu'à elle", Final.GetBlades().Num() == 1 && Heavy.GetBlades().Num() == 0 && Light.GetBlades().Num() == 0);
+		BS_TRUE("Deux fois plus de matière projetée, même en densité basse", Final.Count(EBSVfxPart::Chunk) >= 2 * Heavy.Count(EBSVfxPart::Chunk) && Final.Count(EBSVfxPart::Chunk) >= 8);
+		const FBSVfxSim Echo = Hit(Matter, EWeight::Finisher, EBSVfxHitRole::Echo), Mute = Hit(Matter, EWeight::Finisher, EBSVfxHitRole::Mute);
+		BS_TRUE("Voisin : un trait bref, sans gerbe", Echo.GetSpears().Num() == 1 && Echo.GetSpears()[0].Life < 0.12f && Echo.Count(EBSVfxPart::Spark) + Echo.Count(EBSVfxPart::Flare) + Echo.Count(EBSVfxPart::Dust) == 0);
+		BS_TRUE("Au-delà : rien que le corps", Mute.IsEmpty());
+	}
+	// L'orange dit le feu : la limaille de chaque héros reste un blanc chaud
+	for (const TCHAR* Id : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		const FLinearColor C = BSAaaRecipes::Filings(BSAaaRecipes::HeroColor(D.Feedback, Id, Hero));
+		BS_TRUE("Limaille claire", FMath::Min(C.G, C.B) >= 0.45f && C.G > 0.6f * C.R);
+	}
+	// Trente corps balayés d'un même geste, la cible visée au milieu de la liste
+	FBSVfxHitRoles Roles;
+	int32 Full = 0, Echoes = 0;
+	bool bAimedFull = false;
+	for (int32 I = 0; I < 30; ++I)
+	{
+		const EBSVfxHitRole Role = Roles.Take(5.0, I == 7, 3);
+		Full += Role == EBSVfxHitRole::Full ? 1 : 0;
+		Echoes += Role == EBSVfxHitRole::Echo ? 1 : 0;
+		bAimedFull = bAimedFull || (I == 7 && Role == EBSVfxHitRole::Full);
+	}
+	BS_TRUE("La cible du joueur a toujours son coup entier", bAimedFull);
+	BS_TRUE("Deux coups entiers et deux rappels au plus", Full == 2 && Echoes <= FBSVfxHitRoles::EchoMax);
+	BS_TRUE("Le coup suivant du même combo est entier", Roles.Take(5.2, false, 0) == EBSVfxHitRole::Full);
+	BS_TRUE("Devant lui", FBSVfxHitRoles::Aimed(FVector(0, 0, 0), X, FVector(200, 40, 0)) && !FBSVfxHitRoles::Aimed(FVector(0, 0, 0), X, FVector(200, 150, 0)));
 	BS_PASS;
 }
 

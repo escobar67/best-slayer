@@ -27,6 +27,7 @@
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSBossStage.h"
+#include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSPresentationData.h"
 #include "PvP/BSPvpHeroes.h"
 
@@ -60,7 +61,7 @@ namespace
 
 	/**
 	 * De l'objectif à un corps (cm). La capsule d'un boss est bien plus large que lui par endroits : là, le long de ses os, à
-	 * l'épaisseur de sa chair près. Il ne disparaît que si l'objectif entre vraiment dans son métal.
+	 * l'épaisseur de sa chair près. Sa chaîne n'est pas sa chair : lancée vers le héros, elle frôle l'objectif et effaçait le boss entier. Il ne disparaît que si l'objectif entre vraiment dans son métal.
 	 */
 	float HeroLensGapCm(const ACharacter& Body, const FVector& LensAt)
 	{
@@ -69,9 +70,11 @@ namespace
 		if (!Cast<ABSBossBase>(&Body) || !Mesh || Flesh <= 0.f) { return HeroLensCapsuleCm(Body, LensAt); }
 		if (FVector::Dist(LensAt, Mesh->Bounds.Origin) > Mesh->Bounds.SphereRadius + Flesh) { return Mesh->Bounds.SphereRadius; }
 		float Nearest = Mesh->Bounds.SphereRadius;
+		const UBSClipAnimInstance* Anim = Cast<UBSClipAnimInstance>(Mesh->GetAnimInstance());
 		for (int32 I = 0; I < Mesh->GetNumBones(); ++I)
 		{
 			const FName Bone = Mesh->GetBoneName(I);
+			if (Anim && Anim->GetRope().Bones.Contains(Bone)) { continue; }
 			const FName Parent = Mesh->GetParentBone(Bone);
 			const FVector At = Mesh->GetBoneLocation(Bone);
 			Nearest = FMath::Min(Nearest, static_cast<float>(FMath::PointDistToSegment(LensAt, At, Parent.IsNone() ? At : Mesh->GetBoneLocation(Parent))));
@@ -243,6 +246,13 @@ FBSHeroShotInput UBSHeroLensComponent::Read(const APlayerController& Player) con
 	const UBSHeroEntranceComponent* Show = Entrance.Get();
 	In.HeroPosM = HeroLensFeetM(*Hero);
 	In.BodyOffsetM = Show->GetBodyOffsetM();
+	const USkeletalMeshComponent* Body = Hero->GetMesh();
+	const FName Pelvis(TEXT("mixamorig_Hips"));
+	if (Body && Body->GetBoneIndex(Pelvis) != INDEX_NONE)
+	{
+		In.bHasPelvis = true;
+		In.PelvisOffsetM = Body->GetBoneLocation(Pelvis) * (1.0 / HeroLensCm) - In.HeroPosM;
+	}
 	In.HeroYawDeg = static_cast<float>(Hero->GetActorRotation().Yaw);
 	In.CameraYawDeg = static_cast<float>(Cam->GetComponentRotation().Yaw);
 	In.SequenceTimeS = Show->GetShow().IsPlaying() ? Show->GetShow().GetTimeS() : -1.f;

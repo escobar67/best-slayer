@@ -339,6 +339,8 @@ bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, 
 		AnimJsonNum(Blend, TEXT("land"), Out.LandBlend);
 		AnimJsonNum(Blend, TEXT("run"), Out.RunBlend);
 		AnimJsonNum(Blend, TEXT("charge"), Out.ChargeBlend);
+		AnimJsonNum(Blend, TEXT("hit"), Out.HitBlend);
+		AnimJsonNum(Blend, TEXT("hit_from"), Out.HitFromS);
 	}
 	AnimJsonNum(H, TEXT("move_threshold_ms"), Out.MoveThresholdMS);
 	AnimJsonNum(H, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
@@ -346,6 +348,7 @@ bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, 
 	if (const TSharedPtr<FJsonObject> Spin = AnimJsonChild(H, TEXT("spin")))
 	{
 		AnimJsonNum(Spin, TEXT("delay_s"), Out.SpinDelayS);
+		AnimJsonNum(Spin, TEXT("lead_s"), Out.SpinLeadS);
 		AnimJsonNum(Spin, TEXT("turn_s"), Out.SpinTurnS);
 	}
 
@@ -460,6 +463,9 @@ bool BSAnimationData::LoadRoster(const FBSRosterClipTable& Table, const FString&
 		ReadHold(Kit, TEXT("hit_heavy_hold_s"), EBSRosterAnim::HitHeavy);
 		AnimJsonNum(Kit, TEXT("lead_s"), Out.LeadS);
 		AnimJsonNum(Kit, TEXT("heavy_knockback"), Out.HeavyKnockback);
+		AnimJsonNum(Kit, TEXT("hit_from_s"), Out.HitFromS);
+		AnimJsonNum(Kit, TEXT("hit_heavy_from_s"), Out.HitHeavyFromS);
+		AnimJsonNum(Kit, TEXT("hit_blend_s"), Out.HitBlend);
 		AnimJsonNum(Kit, TEXT("land_min_fall_speed"), Out.LandMinFallSpeed);
 		AnimJsonNum(Kit, TEXT("land_lock_moving_s"), Out.LandLockMovingS);
 		AnimJsonBool(Kit, TEXT("tail_cancel"), Out.bTailCancel);

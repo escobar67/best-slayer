@@ -1,0 +1,500 @@
+{
+ "gestes": {
+  "Idle_Shield_Loop": {
+   "source": "Steel Idle_Combat, garde poings levés",
+   "images_par_s": 30,
+   "duree_s": 4.9667,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 0.6,
+   "raccord_boucle_cm": 0.4,
+   "mains_ecart_cm": [
+    13.0,
+    35.0
+   ],
+   "bassin_course_cm": [
+    6.3,
+    10.2,
+    8.0
+   ]
+  },
+  "Walk_Loop": {
+   "source": "Steel Run_Fwd, bassin qui s'enfonce, buste qui roule sur l'appui",
+   "images_par_s": 60,
+   "duree_s": 0.6667,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 5.1,
+   "raccord_boucle_cm": 0.4,
+   "mains_ecart_cm": [
+    44.5,
+    46.9
+   ],
+   "bassin_course_cm": [
+    7.9,
+    2.9,
+    15.0
+   ]
+  },
+  "kit__run_start": {
+   "source": "de l'attente à la course, le corps bascule avant de partir",
+   "images_par_s": 60,
+   "duree_s": 0.3,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 0.0,
+   "secousse_main_cm": 3.2,
+   "mains_ecart_cm": [
+    40.8,
+    45.1
+   ],
+   "bassin_course_cm": [
+    4.5,
+    17.2,
+    14.0
+   ]
+  },
+  "kit__run_stop": {
+   "source": "de la course à l'attente, talons plantés, bassin qui encaisse",
+   "images_par_s": 60,
+   "duree_s": 0.3667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 2.6,
+   "mains_ecart_cm": [
+    52.3,
+    52.6
+   ],
+   "bassin_course_cm": [
+    4.2,
+    18.4,
+    13.0
+   ]
+  },
+  "kit__combo_1": {
+   "source": "Steel Attack_Melee_A, crochet du droit, bras gauche en contrepoids",
+   "images_par_s": 60,
+   "duree_s": 0.8,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 7.9,
+   "impact_s": 0.2,
+   "mains_ecart_cm": [
+    79.0,
+    27.2
+   ],
+   "bassin_course_cm": [
+    11.3,
+    33.7,
+    32.6
+   ]
+  },
+  "kit__combo_2": {
+   "source": "jambes et bassin de Steel Attack_Melee_D, crochet du gauche",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 15.8,
+   "impact_s": 0.167,
+   "mains_ecart_cm": [
+    21.6,
+    67.6
+   ],
+   "bassin_course_cm": [
+    13.3,
+    22.5,
+    25.1
+   ]
+  },
+  "kit__combo_3": {
+   "source": "Steel GuardBreak_A puis GroundSmash_End, deux poings levés puis abattus de chaque côté",
+   "images_par_s": 60,
+   "duree_s": 0.8333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 54.9,
+   "impact_s": 0.25,
+   "mains_ecart_cm": [
+    64.1,
+    68.3
+   ],
+   "bassin_course_cm": [
+    11.2,
+    22.1,
+    63.6
+   ]
+  },
+  "kit__charge_hold": {
+   "source": "attente de Steel, appuis bas, poing droit armé derrière la hanche, buste qui se vrille",
+   "images_par_s": 60,
+   "duree_s": 6.0,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 1.3,
+   "mains_ecart_cm": [
+    12.7,
+    44.4
+   ],
+   "bassin_course_cm": [
+    3.1,
+    8.8,
+    14.2
+   ]
+  },
+  "kit__charge_release": {
+   "source": "charge puis Steel Ability_Bash, les deux bras poussent et s'écartent",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 39.6,
+   "impact_s": 0.1,
+   "mains_ecart_cm": [
+    62.0,
+    60.0
+   ],
+   "bassin_course_cm": [
+    5.3,
+    73.1,
+    37.0
+   ]
+  },
+  "kit__dash_attack": {
+   "source": "Steel CowCatcher_Charge, poing droit tendu derrière l'épaule, fente plantée",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 34.9,
+   "impact_s": 0.267,
+   "mains_ecart_cm": [
+    58.0,
+    47.8
+   ],
+   "bassin_course_cm": [
+    0.6,
+    51.3,
+    38.8
+   ]
+  },
+  "Jump_Loop": {
+   "source": "Steel Jump_Fall, genou monté, bras écartés pour l'équilibre",
+   "images_par_s": 60,
+   "duree_s": 2.5,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -2.32,
+   "secousse_main_cm": 0.4,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    58.5,
+    63.4
+   ],
+   "bassin_course_cm": [
+    1.8,
+    0.7,
+    1.0
+   ]
+  },
+  "kit__jump_start": {
+   "source": "Steel Jump_Start et Jump_Mid, poings lancés vers le haut",
+   "images_par_s": 60,
+   "duree_s": 0.4333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 4.8,
+   "mains_ecart_cm": [
+    47.3,
+    46.5
+   ],
+   "bassin_course_cm": [
+    1.0,
+    7.8,
+    18.8
+   ]
+  },
+  "kit__leap": {
+   "source": "Steel Attack_Melee_C, bond poing droit levé",
+   "images_par_s": 60,
+   "duree_s": 0.6,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 3.5,
+   "mains_ecart_cm": [
+    29.6,
+    46.5
+   ],
+   "bassin_course_cm": [
+    5.1,
+    5.2,
+    12.6
+   ]
+  },
+  "kit__plunge": {
+   "source": "Steel GroundSmash_Loop, corps en piqué, deux poings tendus devant",
+   "images_par_s": 60,
+   "duree_s": 0.5,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 22.22,
+   "secousse_main_cm": 0.7,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    39.2,
+    39.0
+   ],
+   "bassin_course_cm": [
+    0.2,
+    6.7,
+    1.8
+   ]
+  },
+  "kit__guard_hold": {
+   "source": "Steel Ability_Block_Idle, avant-bras croisés, appuis bas",
+   "images_par_s": 60,
+   "duree_s": 3.6333,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 0.1,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    -15.7,
+    -8.3
+   ],
+   "bassin_course_cm": [
+    1.6,
+    4.1,
+    5.7
+   ]
+  },
+  "kit__guard_up": {
+   "source": "de l'attente à la garde, les avant-bras claquent devant le visage",
+   "images_par_s": 60,
+   "duree_s": 0.5,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 6.2,
+   "mains_ecart_cm": [
+    8.7,
+    30.0
+   ],
+   "bassin_course_cm": [
+    0.0,
+    1.2,
+    26.5
+   ]
+  },
+  "Walk_Carry_Loop": {
+   "source": "jambes de la marche du modèle, bassin bas, avant-bras croisés",
+   "images_par_s": 60,
+   "duree_s": 2.0,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 0.6,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    -2.9,
+    -16.9
+   ],
+   "bassin_course_cm": [
+    0.0,
+    0.0,
+    10.3
+   ]
+  },
+  "kit__ult_windup": {
+   "source": "ramassé, puis les deux poings montent au ciel, corps arqué",
+   "images_par_s": 60,
+   "duree_s": 0.5333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 17.5,
+   "mains_ecart_cm": [
+    41.3,
+    45.7
+   ],
+   "bassin_course_cm": [
+    0.6,
+    17.3,
+    33.2
+   ]
+  },
+  "kit__ultimate": {
+   "source": "Steel GroundSmash_End, poing droit planté au sol, bras gauche haut et ouvert, bassin qui rebondit, redressé dès 0,50 s",
+   "images_par_s": 60,
+   "duree_s": 0.9667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 180.3,
+   "impact_s": 0.3,
+   "mains_ecart_cm": [
+    65.5,
+    42.0
+   ],
+   "bassin_course_cm": [
+    0.6,
+    27.3,
+    58.0
+   ]
+  },
+  "kit__plunge_land": {
+   "source": "Steel GroundSmash_End, deux poings au sol de part et d'autre, genoux pliés, tête levée, poids qui rebondit",
+   "images_par_s": 60,
+   "duree_s": 0.7333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 6.3,
+   "impact_s": 0.0,
+   "mains_ecart_cm": [
+    47.1,
+    48.0
+   ],
+   "bassin_course_cm": [
+    0.6,
+    25.3,
+    59.8
+   ]
+  },
+  "kit__hit_front": {
+   "source": "attente de Steel, épaule jetée en arrière, pieds plantés",
+   "images_par_s": 60,
+   "duree_s": 0.3333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 0.0,
+   "secousse_main_cm": 12.0,
+   "mains_ecart_cm": [
+    65.6,
+    51.8
+   ],
+   "bassin_course_cm": [
+    0.0,
+    19.0,
+    13.0
+   ]
+  },
+  "kit__hit_heavy": {
+   "source": "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 19.0,
+   "mains_ecart_cm": [
+    47.5,
+    46.8
+   ],
+   "bassin_course_cm": [
+    0.2,
+    26.0,
+    18.0
+   ]
+  },
+  "Death01": {
+   "source": "attente de Steel : genou à terre, puis DramaticDeath_10 : mains au sol, flanc, dernier bras qui retombe",
+   "images_par_s": 60,
+   "duree_s": 2.4,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 5.4,
+   "mains_ecart_cm": [
+    20.1,
+    34.3
+   ],
+   "bassin_course_cm": [
+    61.3,
+    25.1,
+    81.7
+   ]
+  }
+ },
+ "raccords_cm": {
+  "départ (0,27) vers course": {
+   "LeftFoot": 3.3,
+   "RightFoot": 0.7,
+   "LeftHand": 0.1,
+   "RightHand": 0.1
+  },
+  "charge vers relâché": {
+   "LeftFoot": 21.5,
+   "RightFoot": 6.6,
+   "LeftHand": 13.4,
+   "RightHand": 13.4
+  },
+  "saut (fin) vers en l'air": {
+   "LeftFoot": 0.0,
+   "RightFoot": 1.5,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "garde levée (fin) vers garde": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "élan de l'ultime (0,48) vers ultime (0,25)": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__combo_1 (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__combo_2 (fin) vers attente": {
+   "LeftFoot": 0.3,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__combo_3 (fin) vers attente": {
+   "LeftFoot": 0.1,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__charge_release (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__ultimate (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__plunge_land (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__dash_attack (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__run_stop (fin) vers attente": {
+   "LeftFoot": 3.1,
+   "RightFoot": 1.1,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_front (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_heavy (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  }
+ }
+}

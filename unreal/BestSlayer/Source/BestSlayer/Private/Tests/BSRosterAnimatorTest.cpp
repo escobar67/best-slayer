@@ -117,6 +117,13 @@ BS_TEST(FBSRosterAnimChargeTest, "BestSlayer.Animation.RosterCharge")
 	Thrower.OnMove(EBSRosterAnim::Skill);
 	BS_NEAR("Les autres coups gardent leur avance", Thrower.ConsumeCommands()[0].Start, Whole.Get(EBSRosterAnim::Skill).Impact - Whole.LeadS, 1e-5);
 
+	// Brèche : l'arrêt sur image suit le choc, la pose d'impact doit être là tout de suite
+	FBSRosterAnimator Lander(RosterTestConfig());
+	Lander.OnMove(EBSRosterAnim::PlungeLand);
+	const FBSClipCommand Landing = Lander.ConsumeCommands()[0];
+	BS_NEAR("Réception sans fondu", Landing.Blend, 0.f, 1e-6);
+	BS_NEAR("Réception sur la pose d'impact", Landing.Start, RosterTestConfig().Get(EBSRosterAnim::PlungeLand).Impact, 1e-5);
+
 	// Sort aérien de Sévère : impact au tick d'impact du jeu ; plongeon de Brèche : joué du début
 	FBSRosterAnimConfig C = RosterTestConfig();
 	C.PlungeLeadS = 13.f / 60.f;
@@ -169,6 +176,8 @@ BS_TEST(FBSRosterAnimLifeTest, "BestSlayer.Animation.RosterLife")
 	FBSRosterAnimator A(RosterTestConfig());
 	A.OnHurt(FVector(1, 0, 0), 15.f);
 	BS_TRUE("Gros recul : gros coup", A.GetCurrent() == FString("hit_heavy"));
+	const TArray<FBSClipCommand> Blow = A.ConsumeCommands();
+	BS_TRUE("La pose figée par l'arrêt sur image recule déjà", Blow.Num() == 1 && Blow[0].Start > 0.04f && Blow[0].Blend < 0.01f);
 	const float Before = A.GetLock();
 	FBSHeroAnimInput Frozen = RosterTestInput();
 	Frozen.bFrozen = true;

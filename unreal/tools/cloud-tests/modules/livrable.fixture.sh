@@ -30,7 +30,7 @@ OUTSIDE = {"Private/UI/Menus/BSMenuHubActor.cpp": "le hub, jamais en partie", "P
 for path, text in embarquer.sources():
     if path in OUTSIDE: continue
     for lit in re.findall(r'TEXT\("(/Game/BestSlayer/[^"]*)"\)', text):
-        if lit == embarquer.GAME or "Models/%s" in lit: continue  # racine ; modèles : déjà nommés un par un par presentation.json
+        if lit == embarquer.GAME or "Models/%s" in lit or lit.endswith("/%s/%s.%s"): continue  # racine ; modèles : déjà nommés un par un par presentation.json ; gestes de pack : dossier du héros, hors dépôt
         lit = lit.split(".")[0].replace("%s", "X")
         named.setdefault(lit + ("X" if lit.endswith("/") else ""), path)
 show = load("unreal/BestSlayer/Data/presentation.json")["models"]
@@ -47,6 +47,8 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("inline const FNamed HeroFolders[] = {\n")
     for k, m in heroes:
         f.write(f"{{{c(k)}, {c('Models/' + m['path'] + '/')}}},\n")
+        pack = (m.get('clip_pack') or {}).get('path')
+        if pack: f.write(f"{{{c(k)}, {c(pack + '/')}}},\n")
         for prop in (m.get("props") or {}).values():
             prop = prop if isinstance(prop, str) else prop.get("model", "")
             if prop in show: f.write(f"{{{c(k)}, {c('Models/' + show[prop]['path'] + '/')}}},\n")

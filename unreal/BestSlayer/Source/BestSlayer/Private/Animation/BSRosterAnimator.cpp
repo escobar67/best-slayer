@@ -23,7 +23,7 @@ namespace
 	constexpr float RosterLandBlend = 0.05f;
 	constexpr float RosterJumpBlend = 0.06f;
 	constexpr float RosterChargeBlend = 0.15f;
-	constexpr float RosterPlungeBlend = 0.08f;
+	constexpr float RosterPlungeBlend = 0.03f; // la pose de piqué n'a que deux ou trois images pour se lire
 }
 
 const char* BSRosterAnim::Key(EBSRosterAnim Anim)
@@ -161,7 +161,8 @@ void FBSRosterAnimator::OnMove(EBSRosterAnim Move, float HoldS)
 		break;
 	case EBSRosterAnim::PlungeLand:
 		// Chute du rempart et bélier : la frappe tombe avec le signal
-		Strike(Move, HoldTime, RosterStrike, 0.f);
+		// Sans fondu : l'arrêt sur image du choc suit aussitôt et figerait la pose d'avant
+		Play(Move, HoldTime, RosterStrike, Config.Get(Move).Impact, 0.f);
 		break;
 	case EBSRosterAnim::Dive:
 	case EBSRosterAnim::DiveBounce:
@@ -223,10 +224,10 @@ void FBSRosterAnimator::OnHurt(const FVector& PushWorld, float Knockback)
 	}
 	if (Knockback >= Config.HeavyKnockback)
 	{
-		Play(EBSRosterAnim::HitHeavy, Config.Hold(EBSRosterAnim::HitHeavy), RosterBody, 0.f, Config.Blend);
+		Play(EBSRosterAnim::HitHeavy, Config.Hold(EBSRosterAnim::HitHeavy), RosterBody, Config.HitHeavyFromS, Config.HitBlend);
 		return;
 	}
-	Play(EBSRosterAnim::Hit, Config.Hold(EBSRosterAnim::Hit), RosterBody, 0.f, Config.Blend);
+	Play(EBSRosterAnim::Hit, Config.Hold(EBSRosterAnim::Hit), RosterBody, Config.HitFromS, Config.HitBlend);
 	Flinch.Push(PushWorld, 1.f);
 }
 

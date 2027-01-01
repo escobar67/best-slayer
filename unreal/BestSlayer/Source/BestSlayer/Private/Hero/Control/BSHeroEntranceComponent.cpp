@@ -37,6 +37,9 @@ namespace
 		}
 		for (const FString& One : Wanted)
 		{
+			const FString Pack = Model.PackObjectPath(One);
+			UAnimSequence* const Better = Pack.IsEmpty() ? nullptr : LoadObject<UAnimSequence>(nullptr, *Pack, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Better) { return Better; }
 			if (UAnimSequence* Found = LoadObject<UAnimSequence>(nullptr, *Model.ClipObjectPath(One), nullptr, LOAD_NoWarn | LOAD_Quiet))
 			{
 				return Found;
@@ -78,7 +81,15 @@ void UBSHeroEntranceComponent::BeginPlay()
 		return;
 	}
 	Lean.Load(Feedback);
-	if (Config.Load(HeroJson)) { Show.Setup(Config, Feedback); }
+	if (Config.Load(HeroJson))
+	{
+		const UBSModelPresenter* Presenter = Hero->FindComponentByClass<UBSModelPresenter>();
+		const FBSModelEntry* Model = Presenter ? FBSPresentationData::Get().FindModel(Presenter->ModelId) : nullptr;
+		const FString FallClip = HeroJson.TextOr(TEXT("entrance.pack.clip"), FString());
+		const FString Fall = Model && !FallClip.IsEmpty() ? Model->PackObjectPath(FallClip) : FString();
+		if (!Fall.IsEmpty() && LoadObject<UAnimSequence>(nullptr, *Fall, nullptr, LOAD_NoWarn | LOAD_Quiet)) { Config.UsePack(HeroJson); }
+		Show.Setup(Config, Feedback);
+	}
 	SeatAnimation();
 }
 

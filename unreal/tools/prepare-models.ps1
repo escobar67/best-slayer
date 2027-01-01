@@ -1,6 +1,7 @@
 ﻿# Prépare les GLB du jeu pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
-# - Modèles « godot_export » (Fantassin, Sévère, Demain-9, Brèche tels qu'en jeu) : exportés depuis Godot par
-#   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
+# - Fantassin : pris tel quel dans unreal\tools\props (corps sans cape, heros\fantassin_sans_cape.py), avec son .clips.json.
+# - Modèles « godot_export » (Sévère, Demain-9, Brèche tels qu'en jeu) : exportés depuis Godot par le godot_script du
+#   modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # - Tank, Tireur, Pétard refaits pour Unreal : pris tels quels dans unreal\tools\props (enemy_trio.py, contrôle check_trio.py).
@@ -54,7 +55,7 @@ foreach ($m in $Models) {
                 & $godot --headless --path $Root --import | Out-Null
             }
             Remove-Item $dst -ErrorAction SilentlyContinue
-            # Fantassin : export_fantassin_glb.gd ; héros du roster : godot_script (export_roster_glb.gd) + godot_args (id).
+            # Héros du roster : godot_script (export_roster_glb.gd) + godot_args (id).
             $script = if ($m.godot_script) { $m.godot_script } else { "unreal/tools/export_fantassin_glb.gd" }
             $scriptArgs = @()
             if ($m.godot_args) { $scriptArgs += $m.godot_args }
@@ -65,6 +66,9 @@ foreach ($m in $Models) {
             $src = if ($m.source -eq "unreal_props") { Join-Path $PSScriptRoot ("props\" + (Split-Path $m.path -Leaf) + ".glb") } else { Join-Path $Root ("assets\models\" + $m.path + ".glb") }
             & $Python (Join-Path $PSScriptRoot "glb_webp_to_png.py") $src $dst
             if ($LASTEXITCODE -ne 0) { throw "Conversion en échec : $src" }
+            # Table des gestes, à côté du modèle : durées, boucles, instant d'impact (presentation.json > clips_sidecar).
+            $clips = $src -replace '\.glb$', '.clips.json'
+            if (Test-Path $clips) { Copy-Item $clips ($dst -replace '\.glb$', '.clips.json') -Force }
         }
         # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
         & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
@@ -104,7 +108,8 @@ foreach ($m in $Models) {
             if ($LASTEXITCODE -ne 0) { throw "Lissage des normales en échec : $dst" }
         }
         # Étoffes : chaînes d'os de la cape, de la robe ou du voile. Sans elles la simulation n'a rien à bouger (V3).
-        if ($Cloth.PSObject.Properties.Name -contains $m.id) {
+        # waiting : le corps n'a pas encore sa cape, rien à poser.
+        if (($Cloth.PSObject.Properties.Name -contains $m.id) -and -not $Cloth.($m.id).waiting) {
             & $Python (Join-Path $PSScriptRoot "glb_cloth.py") $m.id $dst
             if ($LASTEXITCODE -ne 0) { throw "Os d'étoffe non posés : $dst" }
             & $Python (Join-Path $PSScriptRoot "check_models.py") "--etoffes" $m.id $dst

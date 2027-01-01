@@ -16,6 +16,7 @@ namespace BSTransformationRules
 			D.Id = Json.TextOr(Root + TEXT("id"), FString());
 			D.Name = Json.TextOr(Root + TEXT("name"), D.Id);
 			D.Sub = Json.TextOr(Root + TEXT("sub"), FString());
+			D.Look = Json.TextOr(Root + TEXT("look"), FString());
 			D.Color = Json.TextOr(Root + TEXT("color"), TEXT("#ffffff"));
 			D.Stats = BSItemsJson::Numbers(Json, Root + TEXT("stats"));
 			D.Special = Json.TextOr(Root + TEXT("special"), FString());
@@ -139,6 +140,7 @@ FBSTransformationProgress FBSTransformations::CardProgress(const TArray<FBSItemD
 			return Have >= Threshold ? BS_PACK("%s ✓", Label) : BS_PACK("%s %d/%d", Label, Have + 1, Threshold);
 		};
 		Out.Text = BS_PACK("%s  +  %s", Short(Item.Family), Short(Item.With));
+		Out.Look = A.Look; // les deux comptes d'abord, puis la première des deux promesses
 		Out.Color = A.Color;
 		return Out;
 	}
@@ -166,6 +168,7 @@ FBSTransformationProgress FBSTransformations::CardProgress(const TArray<FBSItemD
 	const int32 After = bAlreadyCounted ? Have : Have + 1;
 	Out.bCompletes = After >= Need;
 	Out.Gain = Def->Name;
+	Out.Look = Def->Look;
 	Out.Text = Out.bCompletes ? BS_PACK("%s %d/%d → TRANSFORMATION : %s !", Label, After, Need, Def->Name) : BS_PACK("%s %d/%d → %s", Label, After, Need, Def->Name);
 	return Out;
 }

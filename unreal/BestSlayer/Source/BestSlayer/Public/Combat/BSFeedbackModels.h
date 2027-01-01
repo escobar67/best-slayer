@@ -135,5 +135,9 @@ namespace BSHitstopReturn
 	 */
 	BESTSLAYER_API double Recoil(double Clock, double Elapsed, float PunchM, float ShakeM, float ShakeHz);
 	/** Décalage restant (m) entre corps affiché et position simulée, Elapsed secondes après la fin du gel. */
+	/** Place (cm) d'un corps figé : là où le gel l'a pris, mais le héros qui file ne traîne jamais à plus de OwnLeadCm de sa
+	 * capsule, que la caméra suit ; la cible, elle, reste où elle a pris le coup. */
+	constexpr double OwnLeadCm = 40.0;
+	BESTSLAYER_API FVector Held(const FVector& FrozenCm, const FVector& SimCm, bool bOwnBody);
 	BESTSLAYER_API FVector Remaining(const FVector& GapAtRelease, float Elapsed, float ReturnS, float MaxM);
 }

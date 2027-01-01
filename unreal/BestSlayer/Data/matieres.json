@@ -1286,10 +1286,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.609,
+						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 0.999,
-						"metal": 0.765
+						"compense": 1.046,
+						"metal": 0.766
 					}
 				},
 				"C": {
@@ -1311,9 +1311,9 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.521,
-						"rugosite_decalage": 0.447,
-						"compense": 1.039,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.279,
+						"compense": 1.032,
 						"metal": 0
 					}
 				}

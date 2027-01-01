@@ -1,0 +1,14 @@
+{
+ "_doc": "Prise h1 du 2027-01-01 en zone dégagée, poses et effets corrigés (mesurer_gestes.py, 30 images/s). Seuils : 60° entre deux images, 10 cm de glisse. Reprise j1 du 2027-01-01, après les corrections de caméra et de gestes : attaque après dash.",
+ "prise": "scène complète ['kit__dash'] ['zone dégagée : 900 cm libres autour de (-1500, -1500)', \"jauge d'ultime au moment de l'appui : 1.00\"]",
+ "mesures": [
+  "plongée sauts 0.17 jump_start>jump_start LeftArm 61° ; 0.53 plunge>plunge_land LeftArm 63° ; 0.53 plunge>plunge_land LeftFoot 83° ; 0.53 plunge>plunge_land LeftForeArm 74° ; 0.53 plunge>plunge_land LeftUpLeg 106° ; 0.53 plunge>plunge_land RightArm 61° ; 0.53 plunge>plunge_land RightForeArm 73° ; 0.53 plunge>plunge_land Spine2 64°",
+  "ultime dégagé sauts 0.33 ult_windup>ult_windup LeftForeArm 66° ; 0.37 ult_windup>ult_windup LeftArm 62° ; 0.37 ult_windup>ult_windup LeftForeArm 68° ; 0.37 ult_windup>ult_windup RightArm 63° ; 0.37 ult_windup>ult_windup RightForeArm 61° ; 0.63 ultimate>ultimate Hips 65° ; 0.63 ultimate>ultimate LeftForeArm 68° ; 0.63 ultimate>ultimate RightArm 108° ; 0.63 ultimate>ultimate RightForeArm 166° ; 0.63 ultimate>ultimate RightLeg 80° ; 0.63 ultimate>ultimate RightUpLeg 68° ; 0.63 ultimate>ultimate Spine2 101°",
+  "ultime dégagé figé 0.77 à 0.93 ultimate (arrêt)",
+  "mort sauts 3.10 Death01>Idle_Shield_Loop LeftFoot 141° ; 3.10 Death01>Idle_Shield_Loop LeftForeArm 82° ; 3.10 Death01>Idle_Shield_Loop LeftLeg 66° ; 3.10 Death01>Idle_Shield_Loop LeftUpLeg 125° ; 3.10 Death01>Idle_Shield_Loop RightArm 160° ; 3.10 Death01>Idle_Shield_Loop RightForeArm 155° ; 3.10 Death01>Idle_Shield_Loop RightUpLeg 113° ; 3.57 Idle_Shield_Loop>Idle_Shield_Loop LeftForeArm 84° ; 3.57 Idle_Shield_Loop>Idle_Shield_Loop RightForeArm 66°",
+  "mort vrille 3.10 Idle_Shield_Loop LeftForeArm 102°",
+  "mort figé 1.80 à 3.07 Death01 (arrêt)",
+  "attaque après dash sauts 0.17 dash_attack>dash_attack LeftForeArm 113° ; 0.17 dash_attack>dash_attack LeftLeg 86° ; 0.17 dash_attack>dash_attack RightArm 72° ; 0.17 dash_attack>dash_attack RightUpLeg 61° ; 0.23 dash_attack>dash_attack LeftFoot 62° ; 0.23 dash_attack>dash_attack LeftForeArm 68°",
+  "attaque après dash vrille 0.17 dash_attack LeftLeg 129° ; 0.17 dash_attack LeftFoot 113°"
+ ]
+}

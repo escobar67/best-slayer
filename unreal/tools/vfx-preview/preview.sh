@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Planches d'aperçu des effets, sans moteur :
 #   bash unreal/tools/vfx-preview/preview.sh <dossier de sortie> [filtre] [effets par planche]
+# BS_DENSITE=0.45 : densité de particules de la qualité basse. BS_COMPTE=1 (aaa) : sommets de chaque image.
 # Rendu logiciel approché (pas une capture Unreal) : sert à juger formes, tailles, couleurs et rythme avant le PC.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

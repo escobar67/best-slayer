@@ -1,0 +1,127 @@
+{
+ "_doc": "Impacts (s) et boucles des gestes de pack du Fantassin, écrits par tools/heros/recibler_packs.py. Des chiffres seulement : les gestes restent sur le PC.",
+ "clips": {
+  "ual__Sword_Idle": {
+   "meta": {},
+   "loop": true
+  },
+  "run": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__run_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__run_stop": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__combo_1": {
+   "meta": {
+    "impact": 0.134
+   },
+   "loop": false
+  },
+  "kit__combo_2": {
+   "meta": {
+    "impact": 0.216
+   },
+   "loop": false
+  },
+  "kit__combo_3": {
+   "meta": {
+    "impact": 0.37
+   },
+   "loop": false
+  },
+  "kit__charge_hold": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__charge_release": {
+   "meta": {
+    "impact": 0.21
+   },
+   "loop": false
+  },
+  "kit__spin": {
+   "meta": {
+    "impact": 0.37
+   },
+   "loop": false
+  },
+  "kit__rising": {
+   "meta": {
+    "impact": 0.05
+   },
+   "loop": false
+  },
+  "kit__dash_attack": {
+   "meta": {
+    "impact": 0.136
+   },
+   "loop": false
+  },
+  "kit__skill_throw": {
+   "meta": {
+    "impact": 0.05
+   },
+   "loop": false
+  },
+  "quaternius__ultimate": {
+   "meta": {
+    "impact": 0.3
+   },
+   "loop": false
+  },
+  "proc__plunge_dive": {
+   "meta": {},
+   "loop": false
+  },
+  "proc__plunge_plant": {
+   "meta": {
+    "impact": 0.07
+   },
+   "loop": false
+  },
+  "kit__dash": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_front": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_heavy": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__jump_start": {
+   "meta": {},
+   "loop": false
+  },
+  "ual__Jump_Loop": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__land": {
+   "meta": {},
+   "loop": false
+  },
+  "death": {
+   "meta": {},
+   "loop": false
+  },
+  "quaternius__ultimate_greystone": {
+   "meta": {
+    "impact": 0.3
+   },
+   "loop": false
+  },
+  "death_greystone": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}

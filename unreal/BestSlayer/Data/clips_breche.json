@@ -1,0 +1,111 @@
+{
+ "_doc": "Gestes de Brèche repris de Steel (tools/heros/gestes_breche.py) : boucles et instants d'impact (s). Coup 3 : 0,25 s, là où les poings touchent (0,0996 dans le modèle, avant le coup vu). Les clips restent sur le PC (licence).",
+ "clips": {
+  "Idle_Shield_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "Walk_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__run_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__run_stop": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__combo_1": {
+   "meta": {
+    "impact": 0.2
+   },
+   "loop": false
+  },
+  "kit__combo_2": {
+   "meta": {
+    "impact": 0.167
+   },
+   "loop": false
+  },
+  "kit__combo_3": {
+   "meta": {
+    "impact": 0.25
+   },
+   "loop": false
+  },
+  "kit__charge_hold": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__charge_release": {
+   "meta": {
+    "impact": 0.1
+   },
+   "loop": false
+  },
+  "kit__dash_attack": {
+   "meta": {
+    "impact": 0.267
+   },
+   "loop": false
+  },
+  "Jump_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__jump_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__leap": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__plunge": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__guard_hold": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__guard_up": {
+   "meta": {},
+   "loop": false
+  },
+  "Walk_Carry_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__ult_windup": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__ultimate": {
+   "meta": {
+    "impact": 0.3
+   },
+   "loop": false
+  },
+  "kit__plunge_land": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "kit__hit_front": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_heavy": {
+   "meta": {},
+   "loop": false
+  },
+  "Death01": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}

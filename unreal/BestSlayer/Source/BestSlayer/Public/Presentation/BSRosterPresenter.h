@@ -53,6 +53,15 @@ private:
 	/** Remparts de Brèche : part de l'élan suivie, et part tenue (0 en vol) de chaque côté. */
 	float PropCarry = 0.f;
 	float PropHeld[2] = {1.f, 1.f};
+	/** Brèche : secondes pendant lesquelles ses remparts s'écartent pour laisser voir les poings, et leur ouverture (0 à 1). */
+	float PropOpenS = 0.f;
+	float PropOpen = 0.f;
+	/** Ultime de Brèche : les remparts montent avec les poings (secondes restantes, part levée), puis se plantent avec eux. */
+	float PropRaiseS = 0.f;
+	float PropSlamS = 0.f;
+	float PropRaise = 0.f;
+	/** Chute des croissants de Sévère à sa mort : 0 en l'air, 1 au sol. */
+	float ShardFall = 0.f;
 
 	bool IsBodyFrozen() const;
 	bool IsBodyDead() const;

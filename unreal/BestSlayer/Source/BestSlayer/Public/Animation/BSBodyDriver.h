@@ -45,11 +45,14 @@ public:
 	bool IsConfigured() const { return Setup.IsValid(); }
 
 	void ClipChanged(const FString& Name, float BlendS);
-	/** Nom demandé par l'animateur, quand une préparation emprunte le clip d'un autre geste : c'est lui qui dit le rôle. bBorrowed : ce n'est pas son clip à l'écran, son geste écrit ne se joue pas. */
+	/** Le clip qui vient de partir remplace l'ancien sans transition (jusqu'au prochain changement). */
+	void Cut() { Input.bCut = true; }
+	/** Nom demandé par l'animateur, quand une préparation emprunte le clip d'un autre geste : c'est lui qui dit le rôle. bBorrowed : ce n'est pas son clip à l'écran (emprunt, ou geste d'un pack), son geste écrit ne se joue pas. */
 	void Named(const FString& Name, bool bBorrowed = false);
 	/** Coup reçu : sens (monde) et force, 1 = léger. */
 	void Strike(const FVector& PushWorld, bool bHeavy);
 	const FString& GetClipName() const { return Clip; }
+	bool OwnsClip() const { return bOwnClip; }
 	/** Un geste de riposte est posé, parfois sur le clip d'attente : les appuis sont gardés, le regard et le souffle s'effacent comme pour une attaque. */
 	void SetGesturing(bool bIn) { Input.bStance = bIn; }
 	/** Pieds que ce geste lève (noms d'os). */
@@ -58,7 +61,7 @@ public:
 	/** Acteur regardé ; nul : la visée du joueur, sinon le héros local. */
 	void SetLookTarget(AActor* Target) { Look = Target; }
 
-	/** Ennemi : sa marche voulue (monde, cm/s), sans la poussée d'un coup, et son état du moment. */
+	/** Ennemi ou boss : sa marche voulue (monde, cm/s), sans la poussée d'un coup, et son état du moment. */
 	void SetMood(const FBSFoeMood& Mood, const FVector& Walk);
 	void Tick(USkeletalMeshComponent* Mesh, float Dt);
 	/** Sens de lecture d'un cycle sans jambes articulées : −1 quand le corps recule. */
@@ -79,6 +82,8 @@ private:
 	bool bReverse = false;
 	/** Marche donnée par SetMood ; sinon celle de l'acteur. */
 	bool bWalkKnown = false;
+	/** Faux : il ne regarde personne (boss étourdi). */
+	bool bLooks = true;
 	FVector OwnWalk = FVector::ZeroVector;
 	bool bRefused = false;
 	float ProbeIn = 0.f;

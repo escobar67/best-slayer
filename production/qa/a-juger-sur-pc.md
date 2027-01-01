@@ -137,11 +137,23 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
+| P120 | Fantassin sans cape. Avant : `prepare-models.ps1`, `import_models.py`, `setup_play_materials.py`, `setup_materials.py`, compiler. Puis hub, course, trois coups, dash, ultime, mort | import sans erreur, aucun reste de cape ; poing fermé sur l'épée ; traînée au fil de la lame ; lames contre le dos ; fissures qui luisent sans brûler ; bottes au sol | Q-120 |
 | P101 | Play dans l'éditeur, Échap pendant un combat, puis Maj+Échap | le menu de pause s'ouvre et le Play continue ; Maj+Échap l'arrête. Sinon : Préférences de l'éditeur, Raccourcis, « Stop » | S-35 |
 | P102 | Play, Options : luminosité à 70 puis 140 %, qualité Basse puis Haute, finesse 50 %, netteté 100 %, textures Basses, flou ; puis arrêter le Play | chaque réglage se voit derrière le menu ; la luminosité ne change pas la couleur du menu lui-même ; après l'arrêt, l'éditeur a son image d'avant ; noter la durée du premier changement de qualité (shaders) | S-34 |
 | P103 | Options, Écran : témoins de luminosité sur l'écran réel ; compteur d'images pendant une vague et un boss | à 100 %, Faucheur deviné, Pétard invisible ; le compteur ne couvre rien du HUD et suit `stat fps` | S-36 |
 | P104 | Souris à 50 puis 200 %, vitesse verticale, deux axes inversés, zone morte des sticks à 5 puis 40 % ; Alt+Tab avec et sans son | chaque ligne se sent aussitôt, cible verrouillée comprise ; valeurs gardées au lancement suivant | — |
 | P121 | Vulcain : finir une partie, revenir au hub, attendre sa phrase ; en 1080p, puis en écran large | le buste touche le bas de l'écran, ne couvre pas le héros ; la lueur respire, des éclats montent du cristal ; aucun carré gris | Q-121 |
+| P130 | Une partie rapide et le début d'une complète, avec chaque héros si possible | 15 ennemis au départ restent lisibles ; pas de creux vers 20-25 s ; une pause de 3,5 à 4 s suffit ; FPS tenables à 40-60 ennemis | Q-130 |
+| P131 | Étourdir chacun des quatre boss, souris puis manette, une fois dos à un mur, une fois à deux joueurs | le signe se voit sans être expliqué ; le bond, l'arrêt et le ralenti se suivent sans saut ; la caméra ne traverse rien ; 2 à 3 étourdissements par combat rapide | Q-131 |
+| P132 | Les quatre ultimes, puis une mêlée de vingt ennemis avec des dangers au sol, dans la Cour et au Radôme | on distingue coup léger, lourd et fin de combo ; les dangers restent lisibles ; ivoire de Brèche distinct de l'or ; cadran de l'Astrarique distinct du Fantassin | Q-132, Q-133 |
+| P133 | Chaque éveil et l'Arcaniste, pour soi et chez un allié | la forme se reconnaît en une seconde ; la lame de l'Aube tient dans la main du nouveau Fantassin ; cornes de Sévère à leur place pendant les coups | Q-134 |
+| P134 | Cartes après le niveau 9, puis bilan de fin | la phrase se lit sans s'arrêter ; les chiffres du bilan paraissent justes | Q-135 |
+| P135 | Boss au contact, puis étourdi et exécuté | son corps reste plein, ouvert seulement autour du héros ; héros entier, peu de ciel ; l'image ne saute pas quand il se relève | Q-136, Q-137 |
+| P137 | Contremaître étourdi, puis exécuté | on voit tout de suite qu'il est à terre ; le marteau ne cache ni le héros ni le coup ; le morceau de vie perdu se remarque | Q-138 |
+| P138 | Combat du Contremaître : chaîne lancée, pilon, puis exécution | il ne disparaît jamais pendant ses attaques à la chaîne ; le héros se voit dans la poussière du pilon et pendant tout son bond, pieds compris | Q-139 |
+| P139 | Exécution du Contremaître et pilon de près | le héros reste en couleurs, sans points ni gris sur lui ; sa lame se distingue de lui ; le crochet touche le sol quand le boss tombe | Q-140 |
+| P140 | Contremaître étourdi jusqu'au bout, puis tué | il se relève avant de frapper ; mort, il tombe lourd, dans la poussière ; on lit son corps, pas une masse noire ; aucune lumière rouge sur le héros | Q-141 |
+| P136 | Ciel de la Fonderie, caméra levée | aucune cassure droite dans les nuages ; la lune garde sa place | |
 
 ## Ensuite
 

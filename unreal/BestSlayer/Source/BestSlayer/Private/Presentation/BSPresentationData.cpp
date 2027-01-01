@@ -4,6 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -17,6 +18,20 @@ FString FBSModelEntry::MeshObjectPath() const
 FString FBSModelEntry::ClipObjectPath(const FString& Clip) const
 {
 	return FString::Printf(TEXT("/Game/BestSlayer/Models/%s/Animations/%s.%s"), *Path, *Clip, *Clip);
+}
+
+namespace
+{
+	TAutoConsoleVariable<int32> CVarBSAnimPack(TEXT("bs.Anim.Pack"),
+		1,
+		TEXT("1 (défaut) : les gestes du pack passent devant ceux du modèle (presentation.json > clip_pack). 0 : gestes du modèle. Pris en compte à l'apparition."),
+		ECVF_Default);
+}
+
+FString FBSModelEntry::PackObjectPath(const FString& Clip) const
+{
+	if (PackPath.IsEmpty() || CVarBSAnimPack.GetValueOnAnyThread() <= 0) { return FString(); }
+	return FString::Printf(TEXT("/Game/BestSlayer/%s/%s.%s"), *PackPath, *Clip, *Clip);
 }
 
 FString FBSModelEntry::PartObjectPath(const FString& Part) const
@@ -166,6 +181,27 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 			Num(*Obj, TEXT("scale"), E.Scale);
 			Str(*Obj, TEXT("scale_from"), E.ScaleFrom);
 			Str(*Obj, TEXT("clips_sidecar"), E.ClipsSidecar);
+			if (const TSharedPtr<FJsonObject> Pack = Child(*Obj, TEXT("clip_pack")))
+			{
+				Str(Pack, TEXT("path"), E.PackPath);
+				Str(Pack, TEXT("sidecar"), E.PackSidecar);
+				if (const TSharedPtr<FJsonObject> Pose = Child(Pack, TEXT("charge_pose")))
+				{
+					Num(Pose, TEXT("release_lead_s"), E.PackReleaseLeadS);
+					Num(Pose, TEXT("release_blend_s"), E.PackReleaseBlendS);
+				}
+				if (const TSharedPtr<FJsonObject> Slashes = Child(Pack, TEXT("slashes")))
+				{
+					for (const auto& Cut : Slashes->Values)
+					{
+						const TArray<TSharedPtr<FJsonValue>>* Swing = nullptr;
+						if (Cut.Value.IsValid() && Cut.Value->TryGetArray(Swing) && Swing->Num() == 2)
+						{
+							E.PackSlashes.Add(FString(Cut.Key), FVector2D((*Swing)[0]->AsNumber(), (*Swing)[1]->AsNumber()));
+						}
+					}
+				}
+			}
 			if (const TSharedPtr<FJsonObject> Body = Child(*Obj, TEXT("body")))
 			{
 				Num(Body, TEXT("radius"), E.RadiusM);

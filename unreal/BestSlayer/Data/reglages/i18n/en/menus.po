@@ -1060,6 +1060,9 @@ msgstr "Retargeted animations for the Fantassin's and Brèche's ultimates, postu
 msgid "Squelette des héros et animations d'origine"
 msgstr "Hero skeleton and original animations"
 
+msgid "Mort de Brèche (version Unreal)"
+msgstr "Brèche's death (Unreal version)"
+
 msgid "Corps, têtes et mains de base des héros"
 msgstr "Base bodies, heads and hands for the heroes"
 
@@ -1176,6 +1179,9 @@ msgstr "Source Sans 3 © 2010-2020 Adobe, with Reserved Font Name “Source”"
 
 msgid "\"Oculus Audio Pack 01\" by Oculus VR, LLC, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sons découpés, transposés, filtrés et superposés pour le jeu."
 msgstr "\"Oculus Audio Pack 01\" by Oculus VR, LLC, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sounds cut, pitched, filtered and layered for the game."
+
+msgid "\"FREE Dramatic Death\" by Darkania Works, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Extraits découpés et adaptés au squelette du héros."
+msgstr "\"FREE Dramatic Death\" by Darkania Works, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Excerpts cut and adapted to the hero's skeleton."
 
 msgid "Fireball by qubodup (freesound.org/s/442827), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Son découpé, filtré et superposé pour le jeu."
 msgstr "Fireball by qubodup (freesound.org/s/442827), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sound cut, filtered and layered for the game."

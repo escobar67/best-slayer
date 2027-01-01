@@ -16,35 +16,43 @@
 			"scale_from": "hero_stature",
 			"body": { "radius": 0.38, "height": 1.8 },
 			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json",
+			"clip_pack": { "_doc": "Gestes repris de packs sous licence (tools/heros/recibler_packs.py), jamais dans le dépôt : un clip du même nom passe devant celui du modèle, sinon le modèle garde le sien. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/fantassin", "sidecar": "Data/clips_fantassin.json",
+				"slashes_doc": "Traînée de chaque coup, calée sur le trajet de la lame : [sens (1 = vers la droite, -1 = vers la gauche), pente en degrés].",
+				"slashes": { "combo_1": [-1, 5], "combo_2": [1, -43], "combo_3": [1, -84], "dash": [-1, -5], "charge": [-1, 0], "spin": [1, 4] } },
 			"props": { "lames": "fantassin_lames" },
-			"weapon": { "_doc": "Épée dans l'os de la main (chr_fantassin_tripo.tscn > Epee), garde et pointe en m, axes d'Unreal.", "bone": "RightHand", "guard_m": [0.058, 0.002, 0.184], "tip_m": [0.71, 0.153, 0.886] }
+			"weapon": { "_doc": "Épée dans l'os de la main (tools/heros/fantassin_sans_cape.py > SWORD_SHIFT), garde et pointe en m, axes d'Unreal.", "bone": "RightHand", "guard_m": [0.084, 0.061, 0.178], "tip_m": [0.736, 0.212, 0.88] }
 		},
 		"faucheur": {
 			"path": "enemies/enm_faucheur_tripo_rig",
+			"clip_pack": { "_doc": "Gestes repris de Countess et Greystone (Paragon, licence Unreal) : tools/heros/gestes_faucheur.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/faucheur", "sidecar": "Data/clips_faucheur.json" },
 			"tag": "Faucheur",
 			"scale": 1.0,
 			"body": { "radius": 0.45, "height": 1.6 }
 		},
 		"tireur": {
 			"path": "enemies/enm_tireur_tripo_rig",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_petits.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/tireur", "sidecar": "Data/clips_tireur.json" },
 			"tag": "Tireur",
 			"scale": 1.0,
 			"body": { "radius": 0.4, "height": 1.5 }
 		},
 		"tank": {
 			"path": "enemies/enm_tank_tripo_rig",
+			"clip_pack": { "_doc": "Gestes repris de Steel (Paragon, licence Unreal) : tools/heros/gestes_tank.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/tank", "sidecar": "Data/clips_tank.json" },
 			"tag": "Tank",
 			"scale": 1.0,
 			"body": { "radius": 0.65, "height": 1.9 }
 		},
 		"petard": {
 			"path": "enemies/enm_petard_tripo_rig",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_petits.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/petard", "sidecar": "Data/clips_petard.json" },
 			"tag": "Petard",
 			"scale": 1.0,
 			"body": { "radius": 0.42, "height": 0.84 }
 		},
 		"fissureur": {
 			"path": "enemies/enm_fissureur_tripo_rig",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_fissureur.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/fissureur", "sidecar": "Data/clips_fissureur.json" },
 			"tag": "Fissureur",
 			"scale": 1.0,
 			"body": { "radius": 0.6, "height": 1.2, "shape": { "type": "cylinder", "radius": 0.75, "height": 1.2, "center_y": 0.6, "from": "src/gameplay/enemies/fissureur.tscn" } }
@@ -63,24 +71,28 @@
 		},
 		"arpenteur": {
 			"path": "enemies/enm_arpenteur",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_rebuts.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/arpenteur", "sidecar": "Data/clips_arpenteur.json" },
 			"tag": "Arpenteur",
 			"scale": 1.0,
 			"body": { "radius": 0.42, "height": 2.2 }
 		},
 		"bourdon": {
 			"path": "enemies/enm_bourdon",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_rebuts.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/bourdon", "sidecar": "Data/clips_bourdon.json" },
 			"tag": "Bourdon",
 			"scale": 1.0,
 			"body": { "radius": 0.72, "height": 2.1 }
 		},
 		"glaneur": {
 			"path": "enemies/enm_glaneur",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_rebuts.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/glaneur", "sidecar": "Data/clips_glaneur.json" },
 			"tag": "Glaneur",
 			"scale": 1.0,
 			"body": { "radius": 0.45, "height": 1.8 }
 		},
 		"contremaitre": {
 			"path": "bosses/bos_contremaitre_robot",
+			"clip_pack": { "_doc": "Gestes repris de Riktor et Steel (Paragon, licence Unreal) : tools/heros/gestes_contremaitre.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/contremaitre", "sidecar": "Data/clips_contremaitre.json" },
 			"tag": "Contremaitre",
 			"scale_from": "boss_model",
 			"body": { "radius": 2.55, "height": 7.8, "shape": { "type": "capsule", "radius": 2.55, "height": 7.8, "center_y": 3.9, "from": "src/gameplay/bosses/contremaitre.tscn" } },
@@ -97,6 +109,8 @@
 				"height": 1.8
 			},
 			"clips_sidecar": "SourceArt/characters/chr_severe_tripo_jeu.clips.json",
+			"clip_pack": { "_doc": "Gestes repris de Gideon, pack sous licence (tools/heros/gestes_severe.py), jamais dans le dépôt : un clip du même nom passe devant celui du modèle, sinon le modèle garde le sien. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/severe", "sidecar": "Data/clips_severe.json",
+				"charge_pose": { "_doc": "Comme Brèche : le relâché du pack s'ouvre sur sa pose d'impact, le feu part avec le bras projeté.", "release_lead_s": 0.0, "release_blend_s": 0.0 } },
 			"hero_clips": {
 				"idle": "banque__Spell_Simple_Idle_Loop",
 				"run": "Float",
@@ -155,6 +169,11 @@
 				"height": 1.8
 			},
 			"clips_sidecar": "SourceArt/characters/chr_demain_9_tripo_jeu.clips.json",
+			"clip_pack": {
+				"_doc": "Gestes repris de Greystone, Gideon, Kwang et Steel (Paragon, licence Unreal) : tools/heros/gestes_demain9.py. Absents du dépôt ; sans eux, les gestes du modèle jouent.",
+				"path": "AnimationsParagon/demain_9",
+				"sidecar": "Data/clips_demain_9.json"
+			},
 			"hero_clips": {
 				"idle": "Idle_Loop",
 				"run": "Sprint_Loop",
@@ -209,6 +228,15 @@
 				"height": 1.8
 			},
 			"clips_sidecar": "SourceArt/characters/chr_breche_tripo_jeu.clips.json",
+			"clip_pack": {
+				"_doc": "Gestes repris de Steel (Paragon, licence Unreal) : tools/heros/gestes_breche.py. Absents du dépôt ; sans eux, les gestes du modèle jouent (kit__guard_hold manque alors : la garde reprend l'attente) et la course vient de Data/gaits.",
+				"path": "AnimationsParagon/breche",
+				"charge_pose": {
+					"_doc": "L'onde et l'arrêt sur image partent avec le signal : le relâché du pack s'ouvre sur sa pose d'impact, sans fondu, sinon l'arrêt fige le poing encore armé. Le clip du modèle garde son avance.",
+					"release_lead_s": 0.0,
+					"release_blend_s": 0.0
+				}, "sidecar": "Data/clips_breche.json"
+			},
 			"hero_clips": {
 				"idle": "Idle_Shield_Loop",
 				"run": "Walk_Loop",
@@ -236,7 +264,7 @@
 				"jump_cancel": "kit__leap",
 				"ult_windup": "kit__ult_windup",
 				"ultimate": "kit__ultimate",
-				"guard_idle": "Idle_Shield_Loop",
+				"guard_idle": "kit__guard_hold",
 				"guard_run": "Walk_Carry_Loop",
 				"run_speed_ref_ms": 3.5,
 				"hold_from": "heroes/breche.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)",
@@ -256,6 +284,7 @@
 		},
 		"mere_crachat": {
 			"path": "bosses/bos_mere_crachat_tripo",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_geants.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/mere_crachat", "sidecar": "Data/clips_mere_crachat.json" },
 			"clip_alias": { "windup_pustules": "windup_gulp", "attack_pustules": "attack_brood", "windup_glands": "windup_brood", "attack_glands": "attack_mortar", "windup_pounce": "windup_mortar", "attack_pounce": "hop" },
 			"tag": "MereCrachat",
 			"scale_from": "boss_model",
@@ -277,6 +306,7 @@
 		},
 		"grand_recycleur": {
 			"path": "bosses/bos_grand_recycleur_tripo",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_grand_recycleur.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/grand_recycleur", "sidecar": "Data/clips_grand_recycleur.json" },
 			"clip_alias": { "windup_scrap": "windup_meltdown", "attack_scrap": "attack_cubes", "windup_rebuild": "windup_magnet", "attack_rebuild": "attack_claws" },
 			"tag": "GrandRecycleur",
 			"scale_from": "boss_model",
@@ -302,6 +332,7 @@
 		},
 		"astrarique": {
 			"path": "bosses/bos_astrarique_tripo",
+			"clip_pack": { "_doc": "Gestes animés à la main : tools/heros/gestes_geants.py. Absents du dépôt ; sans eux, les gestes du modèle jouent. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/astrarique", "sidecar": "Data/clips_astrarique.json" },
 			"clip_alias": { "windup_perigee": "windup_orbits", "attack_perigee": "attack_dial", "windup_dark_side": "windup_alignment", "attack_dark_side": "attack_alignment" },
 			"tag": "Astrarique",
 			"scale_from": "boss_model",
@@ -527,6 +558,8 @@
 		"sound": "impact_feu",
 		"_doc_forme": "Ces valeurs passent devant celles de feedback.json : avec le bruit 3D d'Unreal, celles de Godot faisaient un simple trait qui descend. edge_energy : à 0,8 le liseré devenait un trait blanc sous le contour des personnages.",
 		"noise_scale": 4.0,
+		"_doc_debut": "start_frac : part de la chute avant que la matière parte. À 0,3 (Godot), le Tank se défaisait debout ; ses gestes neufs touchent le sol vers les deux tiers.",
+		"start_frac": 0.55,
 		"height_bias": 0.5,
 		"edge_width": 0.025,
 		"char_width": 0.16,

@@ -52,6 +52,9 @@ struct BESTSLAYER_API FBSHeroAnimConfig
 	float LandBlend = 0.05f;
 	float RunBlend = 0.08f;
 	float ChargeBlend = 0.15f;
+	/** Coup reçu : ni fondu ni élan. L'arrêt sur image du coup fige la première pose ; elle doit déjà montrer le corps qui recule. */
+	float HitBlend = 0.f;
+	float HitFromS = 0.05f;
 
 	/** KIT_HOLD : durée tenue (s) des gestes sans impact ; la fin du clip s'efface si le héros se déplace. */
 	float HoldSkill = 0.45f;
@@ -97,6 +100,8 @@ struct BESTSLAYER_API FBSHeroAnimConfig
 
 	/** Moulinet : tour complet du modèle (s) après un délai (hero_animator.gd > _spin_model). */
 	float SpinDelayS = 0.12f;
+	/** Avance du tour sur la frappe quand l'armement est plus long que SpinDelayS (s). */
+	float SpinLeadS = 0.07f;
 	float SpinTurnS = 0.3f;
 
 	FBSHeroAnimConfig();

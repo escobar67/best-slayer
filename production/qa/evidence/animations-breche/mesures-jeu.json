@@ -1,0 +1,28 @@
+{
+ "_doc": "Prise du 2027-01-01 dans le jeu (mesurer_gestes.py) : sauts de plus de 60 degrés entre deux images à 30 par seconde, pieds posés qui glissent de plus de 10 cm.",
+ "prise": "scène complète ['kit__dash', 'kit__land'] ['touché léger : PV avant le coup 168', 'touché lourd : PV avant le coup 168', \"jauge d'ultime au moment de l'appui : 1.00\", \"mort 3.10 s : partie en pause, ['BSSaveNoticeWidget', 'BSOfferScreenWidget', 'BSMatchHudWidget', 'BSRunHudWidget', 'BSMenuWidget', 'BSForgeNoticeWidget', 'BSDamageNumbersWidget']\"]",
+ "mesures": [
+  "== g1-breche",
+  "  course             glisse  droit 0.00 à 0.07 run_start 17 cm",
+  "  arrêt              glisse  droit 0.20 à 0.30 run_stop 14 cm",
+  "  combo              sauts   0.17 combo_1>combo_1 LeftForeArm 90° ; 0.83 combo_3>combo_3 LeftArm 61° ; 0.83 combo_3>combo_3 LeftForeArm 74° ; 0.87 combo_3>combo_3 LeftArm 82° ; 0.87 combo_3>combo_3 LeftForeArm 106° ; 1.03 combo_3>combo_3 LeftForeArm 91° ; 1.03 combo_3>combo_3 RightForeArm 88°",
+  "  combo              glisse  gauche 0.47 à 0.53 combo_2 18 cm ; gauche 0.80 à 0.87 combo_3 37 cm",
+  "  charge             sauts   0.17 combo_1>combo_1 LeftForeArm 92° ; 1.93 charge_hold>charge_release RightArm 78° ; 1.93 charge_hold>charge_release RightFoot 63° ; 1.93 charge_hold>charge_release RightForeArm 101° ; 1.93 charge_hold>charge_release RightLeg 100° ; 2.10 charge_release>charge_release LeftArm 60°",
+  "  charge             vrille  1.93 charge_release RightLeg 97°",
+  "  dash               sauts   0.13 dash>dash RightForeArm 62° ; 0.40 Walk_Loop>Walk_Loop LeftFoot 62° ; 0.40 Walk_Loop>Walk_Loop LeftUpLeg 61°",
+  "  attaque après dash sauts   0.30 dash_attack>dash_attack LeftUpLeg 78° ; 0.30 dash_attack>dash_attack RightUpLeg 65° ; 0.37 dash_attack>dash_attack LeftUpLeg 79° ; 0.40 dash_attack>dash_attack LeftFoot 86° ; 0.40 dash_attack>dash_attack RightFoot 66° ; 0.43 dash_attack>dash_attack LeftLeg 71° ; 0.43 dash_attack>dash_attack LeftUpLeg 90°",
+  "  attaque après dash glisse  droit 0.53 à 0.60 dash_attack 40 cm",
+  "  saut               sauts   0.17 jump_start>jump_start LeftArm 61°",
+  "  saut               glisse  droit 0.87 à 0.97 land 18 cm",
+  "  plongée            sauts   0.17 jump_start>jump_start LeftArm 61° ; 0.53 plunge>plunge_land Hips 63° ; 0.53 plunge>plunge_land LeftArm 77° ; 0.53 plunge>plunge_land LeftFoot 118° ; 0.53 plunge>plunge_land LeftForeArm 103° ; 0.53 plunge>plunge_land LeftUpLeg 65° ; 0.53 plunge>plunge_land RightArm 73° ; 0.53 plunge>plunge_land RightForeArm 105° ; 0.53 plunge>plunge_land Spine2 91°",
+  "  touché léger       sauts   0.10 Idle_Shield_Loop>hit_front LeftArm 66° ; 0.10 Idle_Shield_Loop>hit_front LeftForeArm 105° ; 0.10 Idle_Shield_Loop>hit_front RightForeArm 61°",
+  "  touché léger       vrille  0.10 hit_front LeftForeArm 95° ; 0.10 hit_front RightForeArm 100°",
+  "  touché lourd       sauts   0.10 Idle_Shield_Loop>hit_heavy RightForeArm 88° ; 0.10 Idle_Shield_Loop>hit_heavy Spine2 87°",
+  "  touché lourd       glisse  droit 0.40 à 0.47 hit_heavy 13 cm",
+  "  ultime dégagé      sauts   0.33 ult_windup>ult_windup LeftForeArm 66° ; 0.37 ult_windup>ult_windup LeftArm 62° ; 0.37 ult_windup>ult_windup LeftForeArm 68° ; 0.37 ult_windup>ult_windup RightArm 63° ; 0.37 ult_windup>ult_windup RightForeArm 61° ; 0.63 ultimate>ultimate Hips 64° ; 0.63 ultimate>ultimate LeftArm 133° ; 0.63 ultimate>ultimate LeftForeArm 163° ; 0.63 ultimate>ultimate RightArm 120° ; 0.63 ultimate>ultimate RightForeArm 158° ; 0.63 ultimate>ultimate RightLeg 76° ; 0.63 ultimate>ultimate RightUpLeg 68° ; 0.63 ultimate>ultimate Spine2 98°",
+  "  ultime dégagé      figé    0.77 à 0.93 ultimate (arrêt)",
+  "  mort               sauts   3.10 Death01>Idle_Shield_Loop LeftFoot 141° ; 3.10 Death01>Idle_Shield_Loop LeftForeArm 82° ; 3.10 Death01>Idle_Shield_Loop LeftLeg 66° ; 3.10 Death01>Idle_Shield_Loop LeftUpLeg 125° ; 3.10 Death01>Idle_Shield_Loop RightArm 160° ; 3.10 Death01>Idle_Shield_Loop RightForeArm 155° ; 3.10 Death01>Idle_Shield_Loop RightUpLeg 113°",
+  "  mort               vrille  3.10 Idle_Shield_Loop LeftForeArm 102°",
+  "  mort               figé    1.80 à 3.07 Death01 (arrêt) ; 3.10 à 3.57 Idle_Shield_Loop (arrêt)"
+ ]
+}

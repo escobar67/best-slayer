@@ -449,7 +449,13 @@ def sky_image(w=4096, h=2048):
     def nz(p):
         i, f = np.floor(p), fr(p)
         f = f * f * (3 - 2 * f)
-        hh = lambda a, b: fr(np.sin((i[..., 0] + a) * 41.37 + (i[..., 1] + b) * 289.13) * 16743.17)
+
+        def hh(a, b):   # même hachage entier que FFonderieCiel::hash
+            u = lambda v: v.astype(np.int64).astype(np.uint32)
+            n = (u(i[..., 0] + a) * np.uint32(1597334673)) ^ (u(i[..., 1] + b) * np.uint32(3812015801))
+            n = (n ^ (n >> np.uint32(15))) * np.uint32(2654435769)
+            n = n ^ (n >> np.uint32(13))
+            return (n >> np.uint32(8)) / 16777216.0
         return (hh(0, 0) * (1 - f[..., 0]) + hh(1, 0) * f[..., 0]) * (1 - f[..., 1]) + (hh(0, 1) * (1 - f[..., 0]) + hh(1, 1) * f[..., 0]) * f[..., 1]
 
     def fbm(p):

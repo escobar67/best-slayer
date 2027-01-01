@@ -191,7 +191,8 @@ void FBSHeroAnimator::OnSwing(int32 Step, bool bMoulinet, float WindupS, float T
 		// Moulinet : tour complet du modèle, avec ou sans clip dédié (comme Godot)
 		FBSHeroAnimCue Cue;
 		Cue.bSpinModel = true;
-		Cue.SpinDelayS = Config.SpinDelayS;
+		// Le tour porte la frappe : après un long armement, il attend et part juste avant elle, avec sa traînée
+		Cue.SpinDelayS = FMath::Max(Config.SpinDelayS, WindupS - Config.SpinLeadS);
 		Cue.SpinTurnS = Config.SpinTurnS;
 		Cues.Add(Cue);
 	}
@@ -345,10 +346,10 @@ void FBSHeroAnimator::OnHurt(const FVector& PushWorld, float Knockback)
 	bHitPending = false;
 	if (Knockback >= Config.HeavyKnockback && Config.Get(EBSHeroAnim::HitHeavy).IsValid())
 	{
-		KitAction(EBSHeroAnim::HitHeavy, Config.HoldHitHeavy);
+		KitPlay(EBSHeroAnim::HitHeavy, Config.HoldHitHeavy, Config.HitFromS, Config.HitBlend);
 		return;
 	}
-	KitAction(EBSHeroAnim::Hit, Config.HoldHit);
+	KitPlay(EBSHeroAnim::Hit, Config.HoldHit, Config.HitFromS, Config.HitBlend);
 	Flinch.Push(PushWorld, 1.f);
 }
 
@@ -444,7 +445,7 @@ bool FBSHeroAnimator::Tick(const FBSHeroAnimInput& In, FBSClipCommand& Out)
 	{
 		// Vie perdue sans direction (dégâts doux, réseau) : coup de face, réaction atténuée
 		bHitPending = false;
-		KitAction(EBSHeroAnim::Hit, Config.HoldHit);
+		KitPlay(EBSHeroAnim::Hit, Config.HoldHit, Config.HitFromS, Config.HitBlend);
 		Flinch.Push(FVector::ZeroVector, Config.SoftFlinchStrength);
 	}
 	if (!In.bOnFloor)

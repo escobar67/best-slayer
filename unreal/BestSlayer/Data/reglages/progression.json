@@ -1,5 +1,6 @@
 {
-	"_doc": "Coop : un joueur à terre garde xp_downed_share des gemmes que ramassent ses alliés, où qu'il soit tombé ; à la relève il n'a pas décroché.",
-	"_nouveau": ["xp_downed_share"],
-	"xp_downed_share": 0.5
+	"_doc": "Coop : un joueur à terre garde xp_downed_share des gemmes que ramassent ses alliés, où qu'il soit tombé ; à la relève il n'a pas décroché. turning_from_level : dès ce niveau, chaque offre a au moins une carte à effet (BSLootOffer::EnsureTurning).",
+	"_nouveau": ["xp_downed_share", "turning_from_level"],
+	"xp_downed_share": 0.5,
+	"turning_from_level": 9
 }

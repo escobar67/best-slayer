@@ -56,6 +56,8 @@
 	},
 	"heroes": {
 		"fantassin": {
+			"_doc_waiting": "waiting true : le corps en place (unreal/tools/heros/fantassin_sans_cape.py) n'a pas encore de cape. Rien n'est posé ni simulé, le bras gauche est libre ; les réglages ci-dessous sont ceux de l'ancienne cape, base de la nouvelle. Une fois la cape modelée sur ce corps : refaire points, zones et couleurs, retirer waiting, relancer cloth-preview/bake_clips.py puis prepare-models.ps1.",
+			"waiting": true,
 			"_doc": "Pan de laine lourde pendu à la seule épaule cuirassée : il garde sa largeur et ses grands plis, bouge en bloc et s'ouvre du côté de l'épaulière, sans couvrir les lames ni la ceinture. cape_d, _m, _g dans le dos ; cape_v et _w devant l'épaule.",
 			"enabled": true,
 			"gravity": 9.8,

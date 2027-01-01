@@ -13,7 +13,7 @@ void FBSDissolveLook::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Prese
 		return BSVfxMath::HexToLinear(Feedback.TextOr(FBSFlatJson::Key(Block, FString(Field)), FString(Default)), FLinearColor(1.f, 1.f, 1.f));
 	};
 	bEnabled = Feedback.BoolOr(TEXT("enemy_dissolve.enabled"), bEnabled);
-	StartFrac = Num(TEXT("start_frac"), StartFrac);
+	StartFrac = Shape(TEXT("start_frac"), StartFrac);
 	DurationS = Num(TEXT("duration_s"), DurationS);
 	EdgeWidth = Shape(TEXT("edge_width"), EdgeWidth);
 	CharWidth = Shape(TEXT("char_width"), CharWidth);

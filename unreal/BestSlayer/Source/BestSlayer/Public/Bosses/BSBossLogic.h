@@ -186,14 +186,33 @@ public:
 	bool Tick(bool bAllowDecay = true);
 
 	/** L'équipe change : seuil × Ratio, jauge à la même part. */
-	void Rescale(float Ratio) { Threshold *= Ratio; Value *= Ratio; }
+	void Rescale(float Ratio) { Threshold *= Ratio; FirstThreshold *= Ratio; Value *= Ratio; }
+
+	/**
+	 * Étourdissement mérité (stagger > rare_threshold, rare_growth, rare_cap) : un premier seuil plus haut, relevé de
+	 * rare_growth fois ce premier seuil à chaque étourdissement, sans dépasser rare_cap fois (CapMost fois si la difficulté en donne un, plus bas). À appeler avant le premier
+	 * coup ; sans ces clés (données de Godot), rien ne change.
+	 */
+	void MakeRare(const FBSBossCommonData& Common, float CapMost = 0.f);
+	/** Étourdissements déjà pris. */
+	int32 GetStuns() const { return Stuns; }
+	/** L'étourdissement en cours dure encore exactement Ticks pas (exécution). Rien hors étourdissement. */
+	void HoldStun(int32 Ticks) { StunLeft = IsStunned() ? FMath::Max(Ticks, 1) : 0; }
 
 	float GetValue() const { return Value; }
+	/** Jauge montrée : elle monte avec les coups puis, étourdi, se vide avec le temps qu'il reste à en profiter. */
+	float GetShown() const { return IsStunned() ? Threshold * FMath::Clamp(static_cast<float>(StunLeft) / static_cast<float>(FMath::Max(StunTicks, 1)), 0.f, 1.f) : Value; }
 	float GetThreshold() const { return Threshold; }
 	float GetBackAngleDeg() const { return BackAngleDeg; }
 
 private:
+	bool Fill();
+
 	float Threshold = 100.f;
+	float FirstThreshold = 100.f;
+	float RareGrowth = 0.f;
+	float RareCap = 1.f;
+	int32 Stuns = 0;
 	float Value = 0.f;
 	float DecayPerTick = 5.f / 60.f;
 	int32 DecayDelayTicks = 60;

@@ -176,8 +176,6 @@ def rim_estimate(block, look, px):
 def model_texture(mid):
     model = models()[mid]
     path = game_glb(model)
-    if mid == "fantassin":
-        path = os.path.join(ROOT, "assets", "models", "characters", "chr_fantassin_tripo.glb")
     if not os.path.exists(path):
         return None
     return glb_image(path, "base")

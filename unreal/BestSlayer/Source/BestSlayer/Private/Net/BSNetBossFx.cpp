@@ -1,5 +1,7 @@
 #include "Net/BSNetBossFx.h"
 
+#include "Bosses/BSBossExecution.h"
+
 namespace BSNetBossFxImpl
 {
 	constexpr int32 ZoneFields = 12;
@@ -208,6 +210,25 @@ bool FBSNetStagger::FromEvent(const FBSNetEvent& Event, FBSNetStagger& Out)
 	Out.Boss = Event.IntAt(1);
 	Out.Share = BSNetBossFxImpl::Clamp01(Event.NumAt(2));
 	return Out.Boss > 0 && Out.Boss <= BSNetBossFxImpl::LastEntity;
+}
+
+FBSNetEvent FBSNetExecution::ToEvent() const
+{
+	return FBSNetEvent(EBSNetEvent::Fx).Text(TEXT("execute")).Int(Boss).Int(Step).Int(Slot);
+}
+
+bool FBSNetExecution::FromEvent(const FBSNetEvent& Event, FBSNetExecution& Out)
+{
+	if (!BSNetBossFxImpl::Kinds(Event, TEXT("tiii"), 4) || Event.TextAt(0) != FString(TEXT("execute")))
+	{
+		return false;
+	}
+	Out.Boss = Event.IntAt(1);
+	Out.Step = Event.IntAt(2);
+	Out.Slot = Event.IntAt(3);
+	const bool bPlays = Out.Step == static_cast<int32>(EBSExecutionStep::Rush) || Out.Step == static_cast<int32>(EBSExecutionStep::Struck);
+	return Out.Boss > 0 && Out.Boss <= BSNetBossFxImpl::LastEntity && Out.Step >= 0 && Out.Step < static_cast<int32>(EBSExecutionStep::Count)
+		&& Out.Slot >= (bPlays ? 0 : -1) && Out.Slot < 64;
 }
 
 bool FBSNetGaugeFeed::Due(float Share, int64 Tick)

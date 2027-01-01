@@ -44,5 +44,5 @@ struct BESTSLAYER_API FBSMatchTwist
 	static FBSMatchTwist From(const FBSMutatorSet& Set);
 	void Apply(FBSWaveTables& Tables) const;
 	/** Expérience d'une élimination une fois Xp appliqué ; Carry garde les restes, rien ne se perd à l'arrondi. */
-	int32 KillXp(int32 Base, double& Carry) const;
+	int32 KillXp(int32 Base, double& Carry, double Share = 1.0) const;
 };

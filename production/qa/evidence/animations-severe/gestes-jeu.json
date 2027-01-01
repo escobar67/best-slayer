@@ -1,0 +1,487 @@
+{
+ "gestes": {
+  "banque__Spell_Simple_Idle_Loop": {
+   "source": "Gideon TravelMode_Hover_Idle, corps suspendu, une main basse, l'autre ouverte",
+   "images_par_s": 60,
+   "duree_s": 4.0,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 4.37,
+   "secousse_main_cm": 0.0,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    34.4,
+    55.2
+   ],
+   "bassin_course_cm": [
+    5.4,
+    4.8,
+    4.4
+   ]
+  },
+  "Float": {
+   "source": "Gideon TravelMode_Hover_Fwd, penché de 9°, bras en sillage",
+   "images_par_s": 60,
+   "duree_s": 4.0,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -2.01,
+   "secousse_main_cm": 0.1,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    55.8,
+    60.2
+   ],
+   "bassin_course_cm": [
+    6.1,
+    5.1,
+    8.2
+   ]
+  },
+  "kit__combo_1": {
+   "source": "Gideon Primary_Attack_C, revers de la main droite",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 2.72,
+   "secousse_main_cm": 22.2,
+   "impact_s": 0.102,
+   "mains_ecart_cm": [
+    18.2,
+    87.0
+   ],
+   "bassin_course_cm": [
+    4.7,
+    3.9,
+    12.3
+   ]
+  },
+  "kit__combo_2": {
+   "source": "Gideon Cast, revers de la main gauche, du bas à droite vers le haut à gauche",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 4.24,
+   "secousse_main_cm": 7.2,
+   "impact_s": 0.102,
+   "mains_ecart_cm": [
+    54.6,
+    23.9
+   ],
+   "bassin_course_cm": [
+    4.4,
+    4.0,
+    10.2
+   ]
+  },
+  "kit__combo_3": {
+   "source": "Gideon Cosmic_Rift, bras droit au ciel puis abattu, gauche en contrepoids",
+   "images_par_s": 60,
+   "duree_s": 0.8,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 7.77,
+   "secousse_main_cm": 24.0,
+   "impact_s": 0.333,
+   "mains_ecart_cm": [
+    67.9,
+    69.9
+   ],
+   "bassin_course_cm": [
+    3.7,
+    10.6,
+    17.8
+   ]
+  },
+  "banque__Incantation": {
+   "source": "Gideon RMB_Cast, 0,21 à 0,33 s, main gauche levée (bras échangés d'avance)",
+   "images_par_s": 60,
+   "duree_s": 2.0,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 5.34,
+   "secousse_main_cm": 0.1,
+   "raccord_boucle_cm": 0.0,
+   "mains_ecart_cm": [
+    61.1,
+    36.9
+   ],
+   "bassin_course_cm": [
+    2.8,
+    2.3,
+    2.5
+   ]
+  },
+  "kit__charge_release": {
+   "source": "Gideon RMB_Cast, la main levée s'abat",
+   "images_par_s": 60,
+   "duree_s": 0.6667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 8.67,
+   "secousse_main_cm": 9.3,
+   "impact_s": 0.301,
+   "mains_ecart_cm": [
+    59.3,
+    37.8
+   ],
+   "bassin_course_cm": [
+    8.7,
+    3.3,
+    9.6
+   ]
+  },
+  "kit__skill": {
+   "source": "Gideon Burden, fin du tour, bras ouverts d'un coup",
+   "images_par_s": 60,
+   "duree_s": 0.5333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 10.37,
+   "secousse_main_cm": 22.0,
+   "impact_s": 0.135,
+   "mains_ecart_cm": [
+    68.8,
+    67.3
+   ],
+   "bassin_course_cm": [
+    17.4,
+    2.5,
+    11.0
+   ]
+  },
+  "kit__dash_attack": {
+   "source": "Gideon Primary_Attack_B, lancé en avant",
+   "images_par_s": 60,
+   "duree_s": 0.4667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 2.6,
+   "secousse_main_cm": 15.1,
+   "impact_s": 0.164,
+   "mains_ecart_cm": [
+    62.4,
+    39.9
+   ],
+   "bassin_course_cm": [
+    2.9,
+    2.1,
+    11.5
+   ]
+  },
+  "kit__ember_rise": {
+   "source": "Gideon Torn_Space, envol, main gauche levée",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 6.75,
+   "secousse_main_cm": 3.9,
+   "impact_s": 0.2,
+   "mains_ecart_cm": [
+    54.3,
+    69.8
+   ],
+   "bassin_course_cm": [
+    4.5,
+    1.7,
+    21.0
+   ]
+  },
+  "kit__ult_windup": {
+   "source": "Gideon Blackhole_Start, ramassé puis montée en vrille",
+   "images_par_s": 60,
+   "duree_s": 0.8,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 9.34,
+   "secousse_main_cm": 17.6,
+   "mains_ecart_cm": [
+    50.3,
+    49.3
+   ],
+   "bassin_course_cm": [
+    13.2,
+    10.6,
+    50.1
+   ]
+  },
+  "kit__ultimate": {
+   "source": "Comtesse Ability_RMB, bras du ciel au sol, corps replié, puis remontée",
+   "images_par_s": 60,
+   "duree_s": 0.8,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 4.33,
+   "secousse_main_cm": 12.9,
+   "mains_ecart_cm": [
+    65.2,
+    70.1
+   ],
+   "bassin_course_cm": [
+    0.7,
+    28.0,
+    60.6
+   ]
+  },
+  "kit__plunge": {
+   "source": "Gideon portal_blast_fast, main gauche jetée vers le sol",
+   "images_par_s": 60,
+   "duree_s": 0.6667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 7.83,
+   "secousse_main_cm": 29.8,
+   "impact_s": 0.301,
+   "mains_ecart_cm": [
+    68.6,
+    59.3
+   ],
+   "bassin_course_cm": [
+    3.7,
+    1.4,
+    27.0
+   ]
+  },
+  "kit__dash": {
+   "source": "Gideon TravelMode_Hover_Fwd, lancé en avant, bras en arrière",
+   "images_par_s": 60,
+   "duree_s": 0.4,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 6.72,
+   "secousse_main_cm": 3.5,
+   "mains_ecart_cm": [
+    51.9,
+    58.2
+   ],
+   "bassin_course_cm": [
+    0.9,
+    2.3,
+    13.3
+   ]
+  },
+  "kit__run_start": {
+   "source": "de l'attente au vol, buste jeté en avant",
+   "images_par_s": 60,
+   "duree_s": 0.3,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 7.73,
+   "secousse_main_cm": 1.5,
+   "mains_ecart_cm": [
+    54.7,
+    59.7
+   ],
+   "bassin_course_cm": [
+    0.9,
+    2.2,
+    2.3
+   ]
+  },
+  "kit__run_stop": {
+   "source": "du vol à l'attente, buste retenu, jambes tenues sous le corps",
+   "images_par_s": 60,
+   "duree_s": 0.3667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 6.03,
+   "secousse_main_cm": 0.6,
+   "mains_ecart_cm": [
+    52.3,
+    60.2
+   ],
+   "bassin_course_cm": [
+    0.4,
+    1.0,
+    1.9
+   ]
+  },
+  "kit__jump_start": {
+   "source": "Gideon : montée en flèche (TravelMode_Hover_Fwd), puis sommet ramassé bras ouverts (CosmicRift)",
+   "images_par_s": 60,
+   "duree_s": 0.5333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 2.37,
+   "secousse_main_cm": 7.7,
+   "mains_ecart_cm": [
+    34.0,
+    58.3
+   ],
+   "bassin_course_cm": [
+    0.1,
+    0.6,
+    11.9
+   ]
+  },
+  "Hover": {
+   "source": "Gideon CosmicRift, chute un bras en voilure, l'autre vers le sol",
+   "images_par_s": 60,
+   "duree_s": 6.0,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 8.95,
+   "secousse_main_cm": 1.1,
+   "mains_ecart_cm": [
+    66.9,
+    64.2
+   ],
+   "bassin_course_cm": [
+    4.8,
+    3.2,
+    3.6
+   ]
+  },
+  "kit__land": {
+   "source": "Gideon Torn_Space_Outro, genoux et bassin qui amortissent",
+   "images_par_s": 60,
+   "duree_s": 0.5333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 9.51,
+   "secousse_main_cm": 14.7,
+   "mains_ecart_cm": [
+    65.1,
+    62.7
+   ],
+   "bassin_course_cm": [
+    4.3,
+    1.9,
+    24.8
+   ]
+  },
+  "kit__hit_front": {
+   "source": "Gideon HitReact_Front, recul dès 0,05 s, puis petit dépassement vers l'avant",
+   "images_par_s": 60,
+   "duree_s": 0.3333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 9.38,
+   "secousse_main_cm": 12.6,
+   "mains_ecart_cm": [
+    67.1,
+    60.3
+   ],
+   "bassin_course_cm": [
+    2.6,
+    14.8,
+    2.0
+   ]
+  },
+  "kit__hit_heavy": {
+   "source": "Gideon Stun_Start, corps plié en arrière dès 0,05 s",
+   "images_par_s": 60,
+   "duree_s": 0.4333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 7.15,
+   "secousse_main_cm": 13.6,
+   "mains_ecart_cm": [
+    71.2,
+    44.2
+   ],
+   "bassin_course_cm": [
+    6.5,
+    24.8,
+    10.0
+   ]
+  },
+  "banque__Death01": {
+   "source": "Gideon Death_Back et Death_Fwd, tournoie, tombe à genoux, puis sur le dos",
+   "images_par_s": 60,
+   "duree_s": 2.4,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 5.3,
+   "mains_ecart_cm": [
+    36.1,
+    59.7
+   ],
+   "bassin_course_cm": [
+    18.7,
+    24.3,
+    109.4
+   ]
+  }
+ },
+ "raccords_cm": {
+  "élan de l'ultime vers ultime": {
+   "LeftFoot": 0.2,
+   "RightFoot": 0.2,
+   "LeftHand": 0.1,
+   "RightHand": 0.1
+  },
+  "départ (0,27) vers vol": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "envol (fin) vers en l'air": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__combo_1 (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__combo_2 (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__combo_3 (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__charge_release (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__skill (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__dash_attack (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__ember_rise (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__ultimate (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__plunge (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__run_stop (fin) vers attente": {
+   "LeftFoot": 0.1,
+   "RightFoot": 0.1,
+   "LeftHand": 0.1,
+   "RightHand": 0.1
+  },
+  "kit__land (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_front (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_heavy (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  }
+ }
+}

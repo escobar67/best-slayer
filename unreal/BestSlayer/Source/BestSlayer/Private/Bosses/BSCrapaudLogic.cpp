@@ -186,6 +186,33 @@ FVector BSCrapaudMath::HopPosition(const FVector& From, const FVector& To, float
 	return From + (To - From) * C + FVector(0.0, 0.0, FMath::Sin(static_cast<float>(C) * CrapaudPi) * Height);
 }
 
+float BSCrapaudMath::FallSeconds(float HeightCm)
+{
+	constexpr float HeavyFallCmS2 = 4000.f; // quatre fois la pesanteur : deux mètres et demi en 0,35 s
+	return FMath::Clamp(FMath::Sqrt(2.f * FMath::Max(HeightCm, 0.f) / HeavyFallCmS2), 0.12f, 0.45f);
+}
+
+FVector BSCrapaudMath::FallPosition(const FVector& From, const FVector& To, float K)
+{
+	const double C = FMath::Clamp(K, 0.f, 1.f);
+	const FVector Flat = From + (To - From) * C;
+	return FVector(Flat.X, Flat.Y, From.Z + (To.Z - From.Z) * C * C);
+}
+
+FVector BSCrapaudMath::FallSpot(const FVector& At, const FVector& Hero, float GapCm, const FVector& Away, const FVector& ArenaCenter, float LimitCm)
+{
+	FVector Spot = At;
+	const FVector Apart(At.X - Hero.X, At.Y - Hero.Y, 0.0);
+	if (Apart.Size() < GapCm)
+	{
+		const FVector Side = Apart.Size() > 1.0 ? Apart : FVector(Away.X, Away.Y, 0.0);
+		Spot = FVector(Hero.X, Hero.Y, At.Z) + (Side.IsNearlyZero() ? FVector(1.0, 0.0, 0.0) : Side.GetSafeNormal()) * GapCm;
+	}
+	Spot.X = FMath::Clamp(Spot.X, ArenaCenter.X - LimitCm, ArenaCenter.X + LimitCm);
+	Spot.Y = FMath::Clamp(Spot.Y, ArenaCenter.Y - LimitCm, ArenaCenter.Y + LimitCm);
+	return Spot;
+}
+
 // --- Sol acide ------------------------------------------------------------------------------------------------------
 
 int32 FBSCrapaudAcid::Mark(const FVector& At, int32 Order, float Total)

@@ -76,6 +76,8 @@ private:
 	void TickDebris(float Dt);
 	void BuildShellLattice();
 	void BuildMoonTails();
+	/** Traînées d'un anneau : créées pleines, puis affinées une à une devant l'objectif. */
+	void ShapeMoonTails(int32 r, bool bCreate);
 	void DrawDebris(int32 Section, const FBSAstrariqueDebris& Source, UMaterialInterface* Material);
 	void ThrowDebris(const FVector& At, float Power, int32 Seed);
 
@@ -97,6 +99,8 @@ private:
 	/** Temps depuis l'ouverture : la coque gonfle en éclatant. */
 	float ShellOpenAge = 0.f;
 	float ShellYaw = 0.f;
+	/** Part de l'éclat de la coque fermée, plus faible quand elle prépare ou frappe. */
+	float ShellCalm = 0.6f;
 	/** Reste du gonflement d'un changement de phase (1 → 0). */
 	float PhaseSwell = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ShellLattice;
@@ -106,7 +110,10 @@ private:
 
 	// Orbites : deux formes par lune (corps, halo) ; une sculpture de traînées par anneau, qui tourne avec lui
 	TArray<FVector> Moons;
-	TArray<float> TailSpeeds;
+	TArray<FBSAstrariqueRing> TailRings;
+	/** Anneau dont aucune traînée n'est affinée : rien à retoucher. */
+	TArray<bool> TailClear;
+	float TailOrbCm = 70.f;
 	float TailGrow = 0.f;
 	float TailClock = 0.f;
 	float MoonGrow = 0.f;
