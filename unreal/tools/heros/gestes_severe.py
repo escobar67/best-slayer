@@ -51,6 +51,11 @@ def bake(folder, out_json, notes):
                 tracks = carry(pack, tracks, side, dst[M + "Spine2"][:, :3] + np.asarray(goal, float) * [sign, 1, 1], (sign * 0.6, -0.5, -0.8), np.broadcast_to(w, count(tracks)))
         return tracks
 
+    def shift_y(tracks, y):
+        tracks = {b: v.copy() for b, v in tracks.items()}
+        tracks[HIPS][:, 1] += y
+        return tracks
+
     hover = take("TravelMode_Hover_Idle")
     t = np.arange(4 * FPS + 1) / FPS
     a = 2 * np.pi * t / 4.0
@@ -67,7 +72,9 @@ def bake(folder, out_json, notes):
 
     run = sample(take("TravelMode_Hover_Fwd"), t, True)
     run[HIPS][:, :2] -= run[HIPS][:, :2].mean(0)
-    run = life(run, 4.0, 1.1, 1.3)
+    run = life(run, 4.0, 1.1, 0.6)
+    for side, deg in (("Left", 9), ("Right", 12)):      # jambes ramenées sous le corps : la robe ne s'ouvre plus sur elles
+        run = bend(run, side + "UpLeg", SIDE, -deg)
     run = bend(run, "Hips", SIDE, 9.0)
     run = bend(run, "Head", SIDE, -8.0)
     run = hands(run, np.stack([56 + 2 * np.sin(a), -16 + 4 * np.sin(a + 1), -30 + 4 * np.sin(a)], 1), np.stack([56 + 2 * np.sin(a + 2), -10 + 4 * np.sin(a), -22 + 4 * np.sin(a + 2)], 1))
@@ -109,25 +116,25 @@ def bake(folder, out_json, notes):
     # --- combos : droite, gauche, puis les deux bras ---
     one = cut("Primary_Attack_C_Medium", [(0, 0.055), (0.05, 0.105), (0.102, 0.165), (0.20, 0.23), (0.42, 0.36), (0.68, 0.70)])
     n = count(one)
-    # le geste traverse : bassin, puis épaule, puis poignet, jamais deux images dans la même pose
-    one = bend(one, "Hips", SPIN, ramp(n, (0, 0), (0.09, 4), (0.20, 14), (0.48, 0)))
-    one = bend(one, "Hips", ROLL, ramp(n, (0.04, 0), (0.20, 6), (0.45, 0)))
-    one = bend(one, "Spine1", SPIN, ramp(n, (0, 0), (0.10, 10), (0.24, 24), (0.52, 0)))
-    path = np.stack([ramp(n, (0.05, 52), (0.17, 66), (0.30, 58)), ramp(n, (0.05, 52), (0.28, -14)), ramp(n, (0.05, 4), (0.15, 26), (0.32, -14))], 1)
-    one = hands(one, right=path, w=ramp(n, (0.03, 0), (0.10, 1), (0.28, 1), (0.52, 0)))
+    # deux diagonales opposées : ici d'en haut à gauche vers le bas à droite, tout le corps tourne à droite ; bassin, épaule, puis poignet
+    def sweep(tracks, way, x, y, z):
+        tracks = bend(tracks, "Hips", SPIN, way * ramp(n, (0, -6), (0.10, 10), (0.19, 26), (0.28, 22), (0.54, 0)))
+        tracks = bend(tracks, "Hips", ROLL, -way * ramp(n, (0.04, 0), (0.18, 9), (0.28, 8), (0.52, 0)))
+        tracks = bend(tracks, "Spine1", SPIN, way * ramp(n, (0, -10), (0.10, 14), (0.20, 36), (0.29, 30), (0.56, 0)))
+        tracks = bend(tracks, "Spine1", ROLL, -way * ramp(n, (0.05, 0), (0.20, 12), (0.29, 10), (0.54, 0)))
+        tracks = bend(tracks, "Head", SPIN, -way * ramp(n, (0.05, 0), (0.20, 30), (0.29, 26), (0.56, 0)))
+        keys = lambda v: ramp(n, *zip((0.04, 0.10, 0.18, 0.32), v))
+        tracks = hands(tracks, right=np.stack([keys(x), keys(y), keys(z)], 1), w=ramp(n, (0.02, 0), (0.08, 1), (0.27, 1), (0.54, 0)))
+        return hands(tracks, left=np.stack([0 * clock(tracks) + 58, ramp(n, (0.05, 6), (0.20, -32)), ramp(n, (0.05, -14), (0.20, way * 12 - 16))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.54, 0)))
+    one = sweep(one, 1, (-22, 38, 70, 62), (42, 58, 12, -14), (46, 20, -20, -36))
     one = bend(one, "RightHand", SPIN, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
-    one = hands(one, left=np.stack([0 * path[:, 0] + 56, ramp(n, (0.05, -10), (0.26, -30)), ramp(n, (0.05, -22), (0.26, -4))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.52, 0)))
-    k.keep("kit__combo_1", "Gideon Primary_Attack_C, revers de la main droite", settle(one, 0.24), impact=0.102, how="fixe", feet=False)
+    k.keep("kit__combo_1", "Gideon Primary_Attack_C, revers de la main droite", settle(one, 0.26), impact=0.102, how="fixe", feet=False)
 
     two = cut("Cast", [(0, 0.04), (0.05, 0.10), (0.102, 0.165), (0.20, 0.22), (0.40, 0.40), (0.68, 0.70)])
     n = count(two)
-    two = bend(two, "Hips", SPIN, -ramp(n, (0, 0), (0.09, 4), (0.20, 14), (0.48, 0)))
-    two = bend(two, "Hips", ROLL, -ramp(n, (0.04, 0), (0.20, 6), (0.45, 0)))
-    two = bend(two, "Spine1", SPIN, -ramp(n, (0.05, 0), (0.24, 14), (0.52, 0)))
-    two = bend(two, "RightArm", ROLL, ramp(n, (0.10, 0), (0.28, 30), (0.52, 0)))      # le bras retombe derrière le coup
+    two = sweep(two, -1, (66, 26, -46, -50), (16, 60, 32, 10), (-34, 4, 46, 54))
     two = bend(two, "RightHand", ROLL, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
-    two = hands(two, left=np.stack([0 * clock(two) + 56, ramp(n, (0.05, 0), (0.26, -34)), ramp(n, (0.05, -26), (0.26, -4))], 1), w=ramp(n, (0.05, 0), (0.13, 0.9), (0.27, 0.9), (0.52, 0)))
-    k.keep("kit__combo_2", "Gideon Cast, revers de la main droite vers le haut à gauche", settle(two, 0.24), impact=0.102, how="fixe", feet=False)
+    k.keep("kit__combo_2", "Gideon Cast, revers de la main droite vers le haut à gauche", settle(two, 0.26), impact=0.102, how="fixe", feet=False)
 
     three = cut("Cosmic_Rift", [(0, 0.34), (0.12, 0.44), (0.24, 0.575), (0.333, 0.69), (0.46, 0.78), (0.80, 1.15)], legs=0.45)
     n = count(three)
@@ -188,9 +195,14 @@ def bake(folder, out_json, notes):
     top = {b: v[-1:] for b, v in gather.items()}
     fall = {b: between(np.repeat(top[b], n, 0), v, ramp(n, (0, 0), (0.09, 1))) for b, v in fall.items()}
     fall = calm_hips(fall, ramp(n, (0, 0), (0.12, 0.7)))
-    fall = upright(fall, ramp(n, (0, 0), (0.09, 1.35), (0.40, 1.35), (0.70, 0)))
-    fall = hands(fall, left=(68, 12, 16), right=(68, 12, 16), w=ramp(n, (0.02, 0), (0.09, 1), (0.42, 1), (0.72, 0)))
-    k.keep("kit__ultimate", "Gideon Cosmic_Rift, bras abattus de chaque côté", settle(fall, 0.42), feet=False)
+    fall = upright(fall, ramp(n, (0, 0), (0.09, 1.35), (0.22, 1.1), (0.40, 1.1), (0.70, 0)))
+    # bras ouverts, poussée des deux mains vers l'avant, buste qui recule du contrecoup, puis retour
+    for bone, deg in (("Hips", 6), ("Spine1", 16)):
+        fall = bend(fall, bone, SIDE, deg * ramp(n, (0.08, -0.5), (0.20, 1.2), (0.26, 1), (0.40, -1), (0.72, 0)))
+    fall = shift_y(fall, ramp(n, (0.08, 0), (0.20, 16), (0.26, 14), (0.40, -10), (0.75, 0)))
+    push = np.stack([ramp(n, (0.09, 68), (0.19, 44), (0.26, 46), (0.40, 62), (0.70, 56)), ramp(n, (0.09, 8), (0.19, 58), (0.26, 54), (0.40, 20), (0.70, 14)), ramp(n, (0.09, 22), (0.19, 24), (0.26, 20), (0.40, 2), (0.70, -12))], 1)
+    fall = hands(fall, left=push, right=push, w=ramp(n, (0.02, 0), (0.09, 1), (0.42, 1), (0.74, 0)))
+    k.keep("kit__ultimate", "Gideon Cosmic_Rift, bras ouverts, poussée vers l'avant, contrecoup", settle(fall, 0.42), feet=False)
     joins["élan de l'ultime vers ultime"] = gaps(k.at("kit__ult_windup", 0.80)[1], 0, k.at("kit__ultimate", 0)[1], 0)
 
     # --- plongée : elle reste en l'air et jette le coup vers le sol ---
@@ -260,14 +272,19 @@ def bake(folder, out_json, notes):
     k.keep("kit__hit_front", "Gideon HitReact_Front, recul dès 0,05 s, puis petit dépassement vers l'avant", settle(hit, 0.09), feet=False)
     big = cut("Stun_Start", [(0, 0.08), (0.05, 0.22), (0.18, 0.34), (0.42, 0.46)], legs=0.2)
     n = count(big)
-    big = bend(big, "Hips", SIDE, -ramp(n, (0, 6), (0.05, 14), (0.18, 15), (0.42, 0)))
-    big = bend(big, "Spine1", SIDE, -ramp(n, (0, 4), (0.05, 8), (0.18, 7), (0.42, 0)))
-    big = hands(big, left=(62, 24, 16), right=(62, 30, 4), w=ramp(n, (0, 0.3), (0.05, 1), (0.20, 1), (0.38, 0)))
-    big[HIPS][:, 1] -= ramp(n, (0, 5), (0.05, 18), (0.18, 22), (0.42, 0))
-    k.keep("kit__hit_heavy", "Gideon Stun_Start, corps plié en arrière dès 0,05 s", settle(big, 0.22), feet=False)
+    for bone, axis, deg in (("Hips", SIDE, -22), ("Spine", SIDE, -12), ("Spine1", SIDE, -18), ("Neck", SIDE, -16), ("Hips", ROLL, 12), ("Spine1", ROLL, 10), ("Hips", SPIN, 14), ("Spine1", SPIN, 24)):
+        big = bend(big, bone, axis, deg * ramp(n, (0, 0.35), (0.05, 1), (0.17, 1), (0.33, -0.25 if axis == SIDE else 0), (0.43, 0)))
+    for side, deg in (("Left", 34), ("Right", 20)):      # les jambes restent en arrière du coup : le corps se casse
+        big = bend(big, side + "UpLeg", SIDE, -deg * ramp(n, (0, 0.2), (0.06, 1), (0.18, 1), (0.40, 0)))
+    big = hands(big, left=(66, 20, 30), right=(66, 34, -6), w=ramp(n, (0, 0.3), (0.05, 1), (0.18, 1), (0.36, 0)))
+    big[HIPS][:, 1] -= ramp(n, (0, 8), (0.05, 30), (0.17, 36), (0.43, 0))
+    k.keep("kit__hit_heavy", "Gideon Stun_Start, corps plié en arrière dès 0,05 s", settle(big, 0.24), feet=False)
 
-    over = part(take("Death_Back"), [(0, 0.06), (0.30, 0.44), (0.62, 0.95), (0.92, 1.36), (1.22, 1.75), (1.60, 2.20), (2.375, 3.06)])
+    over = part(take("Death_Back"), [(0, 0.06), (0.25, 0.50), (0.52, 1.00), (0.80, 1.38), (0.98, 1.62), (1.25, 2.20), (1.55, 2.60), (2.375, 3.06)])
     n = count(over)
+    flat = ramp(n, (0.84, 0), (1.08, 1))       # les jambes suivent le corps au sol au lieu de rester levées
+    for bone in LEGS:
+        over[bone] = between(over[bone], np.repeat(over[bone][-1:], n, 0), flat)
     begin = sample(rest, clock(over), True)
     over = {b: between(begin[b], v, ramp(n, (0, 0), (0.16, 1))) for b, v in over.items()}
     k.keep("banque__Death01", "Gideon Death_Back, tournoie puis tombe sur le dos", over, feet=False)
