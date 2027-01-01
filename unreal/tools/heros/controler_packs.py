@@ -1186,7 +1186,7 @@ def bake(folder, out_json, notes):
     loose[M + "Hips"][:, :3] += over * (ahead * [0.45, 0.45, 0] + [0, 0, -4])
     feet["Right"] += over * [9, 14, 0] + ramp(n, (0.16, 0), (0.25, 1), (0.34, 0))[:, None] * [0, 0, 5]
     loose = pack.reach(loose, feet)
-    keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, élan qui continue, puis garde", loose, impact=0.108)
+    keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, élan qui continue, puis garde", loose, impact=0.21, how="fixe")      # le jeu entre 0,05 s avant : la lame traverse (0,153) avec la traînée
     joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
     turnip = take("Ability_E")
     # armement jusqu'à 0,30 s (buste enroulé à gauche, bassin qui descend), coup de fouet vers la droite, bras tendu pendant le tour du jeu (0,30 à 0,60 s)
@@ -1300,6 +1300,11 @@ def bake(folder, out_json, notes):
     w = ramp(n, (0, 1), (0.20, 1), (0.34, 0))
     jolt = carry(pack, jolt, "Right", (-34, -62, 72), (-0.4, -1.0, 0.1), 0.8 * w)                            # épaule d'épée tirée en arrière, main basse
     jolt = aim(pack, jolt, HAND, "lame", (-0.70, 0.45, -0.52), w)                                            # l'épée ne monte pas
+    clear = ramp(len(jolt[HAND]), (0, 0.7), (0.05, 0.7), (0.22, 0.7), (0.40, 0))      # même correction que le coup lourd : la tête reste visible de dos
+    steps = {side: pack.world(jolt, jolt)[M + side + "Foot"][:, :3].copy() for side in ("Left", "Right")}
+    for bone, deg in zip(("Hips", "Spine1", "Neck", "Head"), HEAVY):
+        jolt = lean(pack, jolt, M + bone, (-1, 0, 0), deg * clear)
+    jolt = pack.reach(jolt, steps)
     keep("kit__hit_front", "Greystone HitReact_Front, choc dès la première image, épée basse", jolt)
     slow = part(flinch, [(0, 0.07), (0.05, 0.18), (0.30, 0.33), (0.8, flinch[0])])        # le jeu le prend à 0,05 s : le recul y est déjà net
     base = {b: np.repeat(k, len(slow[HAND]), 0) for b, k in sample(flinch, [0.0]).items()}

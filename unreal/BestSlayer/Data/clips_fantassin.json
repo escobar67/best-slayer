@@ -41,7 +41,7 @@
   },
   "kit__charge_release": {
    "meta": {
-    "impact": 0.153
+    "impact": 0.21
    },
    "loop": false
   },

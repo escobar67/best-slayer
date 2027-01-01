@@ -43,6 +43,15 @@
    "secousse_main_cm": 77.4,
    "tour_source_deg": 306
   },
+  "kit__combo_3": {
+   "source": "coup 3 du modèle, bassin ouvert de 38° du côté de la jambe qui frappe",
+   "images_par_s": 60,
+   "duree_s": 0.4667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 0.0,
+   "secousse_main_cm": 3.9,
+   "impact_s": 0.179
+  },
   "kit__hit_front": {
    "source": "Greystone HitReact_Front sur les pieds de l'attente, épaule arrachée en arrière",
    "images_par_s": 60,

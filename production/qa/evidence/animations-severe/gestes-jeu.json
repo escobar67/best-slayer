@@ -81,7 +81,7 @@
    "secousse_main_cm": 22.9,
    "impact_s": 0.333,
    "mains_ecart_cm": [
-    66.0,
+    70.3,
     52.1
    ],
    "bassin_course_cm": [
@@ -117,12 +117,12 @@
    "secousse_main_cm": 9.1,
    "impact_s": 0.301,
    "mains_ecart_cm": [
-    46.2,
-    39.7
+    55.8,
+    41.5
    ],
    "bassin_course_cm": [
-    8.2,
-    3.1,
+    8.7,
+    3.3,
     9.6
    ]
   },

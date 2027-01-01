@@ -21,6 +21,12 @@
    "meta": {},
    "loop": false
   },
+  "kit__combo_3": {
+   "meta": {
+    "impact": 0.179
+   },
+   "loop": false
+  },
   "kit__hit_front": {
    "meta": {},
    "loop": false

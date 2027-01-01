@@ -147,7 +147,7 @@
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 44.4,
+   "secousse_main_cm": 44.7,
    "impact_s": 0.1,
    "mains_ecart_cm": [
     51.1,
@@ -156,7 +156,7 @@
    "bassin_course_cm": [
     5.3,
     58.0,
-    25.9
+    32.0
    ]
   },
   "kit__dash_attack": {
@@ -375,7 +375,7 @@
    "duree_s": 2.4,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 2.5,
+   "secousse_main_cm": 1.7,
    "mains_ecart_cm": [
     13.0,
     37.8
@@ -383,7 +383,7 @@
    "bassin_course_cm": [
     0.6,
     40.0,
-    79.8
+    79.7
    ]
   }
  },
@@ -395,8 +395,8 @@
    "RightHand": 0.1
   },
   "charge vers relâché": {
-   "LeftFoot": 20.4,
-   "RightFoot": 6.5,
+   "LeftFoot": 22.7,
+   "RightFoot": 6.6,
    "LeftHand": 7.2,
    "RightHand": 7.2
   },

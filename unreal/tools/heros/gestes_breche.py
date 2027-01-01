@@ -166,7 +166,16 @@ def bake(folder, out_json, notes):
         return np.stack([ramp(n, (0.04 + late, 30), (0.10 + late, out), (0.26 + late, out + 5)), ramp(n, (0.04 + late, 16), (0.10 + late, front), (0.26 + late, front - 6)), ramp(n, (0.04 + late, -10), (0.10 + late, up), (0.26 + late, up + 5))], 1)
     push = hands(push, left=drive(0, 44, 54, 30), w=ramp(n, (0.03, 0), (0.09, 1), (0.32, 1), (0.60, 0)))
     push = hands(push, right=drive(0.035, 46, 50, 16), w=ramp(n, (0.03, 0), (0.11, 1), (0.36, 1), (0.62, 0)))
-    k.keep("kit__charge_release", "charge puis Steel Ability_Bash, les deux bras poussent et s'écartent", settle(push, 0.28), impact=0.10, how="fixe")
+    push = settle(push, 0.28)
+    n = count(push)
+    push = shift(push, z=-ramp(n, (0.03, 0), (0.09, 9), (0.32, 6), (0.55, 0)))
+    steps, high, w = feet(push), k.soles(pack.world(push, push)), ramp(n, (0.02, 0), (0.08, 1))
+    there = steps["Left"][int(0.10 * FPS)]
+    steps["Left"][:, :2] += (there[:2] - steps["Left"][:, :2]) * ramp(n, (0.02, 0), (0.08, 1), (0.40, 1), (0.62, 0))[:, None]      # pied gauche planté
+    for side in steps:
+        steps[side][:, 2] -= np.maximum(high[side], 0) * w
+    push = pack.reach(push, steps)
+    k.keep("kit__charge_release", "charge puis Steel Ability_Bash, les deux bras poussent et s'écartent", push, impact=0.10, how="fixe")
     joins["charge vers relâché"] = gaps(k.at("kit__charge_release", 0)[1], 0, pack.world(first, first), 0)
 
     ram = part(take("Ability_CowCatcher_Charge"), [(0, 0.12), (0.2167, 0.30), (0.2667, 0.36), (0.70, 0.86)])
@@ -321,7 +330,7 @@ def bake(folder, out_json, notes):
     big = bend(big, "Hips", SPIN, ramp(n, (0, 4), (0.06, 16), (0.20, 16), (0.42, 0)))
     k.keep("kit__hit_heavy", "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant", settle(pack.reach(big, ground), 0.50))
 
-    # --- mort : genou à 0,47 s, bassin à 0,82 s, dos à 1,17 s (le jeu le joue environ 1,35 fois plus vite) ; à chaque image, le point le plus bas du corps touche le sol ---
+    # --- mort : genou à 0,47 s, bassin à 0,82 s, dos à 1,28 s (le jeu le joue environ 1,35 fois plus vite) ; à chaque image, le point le plus bas du corps touche le sol ---
     n = int(2.4 * FPS) + 1
     up = still(n)
     here = feet(up)
@@ -338,9 +347,9 @@ def bake(folder, out_json, notes):
     down = pack.model_clip("Death01", FPS)
     lie = sample(down, np.linspace(1.9, down[0], n))
     lie[HIPS][:, :2] += -lie[HIPS][:1, :2] + [0, -48]
-    fall = {b: between(between(between(up[b], knee[b], ramp(n, (0.04, 0), (0.47, 1))), sit[b], ramp(n, (0.54, 0), (0.82, 1))), lie[b], ramp(n, (0.86, 0), (1.17, 1))) for b in up if b in lie}
+    fall = {b: between(between(between(up[b], knee[b], ramp(n, (0.04, 0), (0.47, 1))), sit[b], ramp(n, (0.54, 0), (0.82, 1))), lie[b], ramp(n, (0.84, 0), (1.28, 1))) for b in up if b in lie}
     fall = bend(fall, "Spine1", SIDE, -ramp(n, (0, 0), (0.09, 20), (0.32, 0)))      # le choc d'abord
-    fall = bend(fall, "Head", SIDE, -ramp(n, (1.11, 0), (1.19, 14), (1.32, 0)))
+    fall = bend(fall, "Head", SIDE, -ramp(n, (1.22, 0), (1.30, 14), (1.43, 0)))
 
     def touch(tracks):
         dst = pack.world(tracks, tracks)
@@ -348,9 +357,9 @@ def bake(folder, out_json, notes):
         return np.min(low, axis=0)
     fall = shift(fall, z=-touch(fall))
     steps, high = feet(fall), k.soles(pack.world(fall, fall))
-    for side, w in (("Left", ramp(n, (0.10, 0), (0.30, 1), (0.90, 1), (1.12, 0))), ("Right", ramp(n, (0.60, 0), (0.82, 1), (0.90, 1), (1.12, 0)))):
+    for side, w in (("Left", ramp(n, (0.10, 0), (0.30, 1), (0.95, 1), (1.22, 0))), ("Right", ramp(n, (0.60, 0), (0.82, 1), (0.95, 1), (1.22, 0)))):
         steps[side][:, 2] -= np.maximum(high[side], 0) * w      # talon posé tant que le corps n'est pas couché
-    fall = shift(fall, z=ramp(n, (0.82, 0), (0.88, 4), (0.95, 0), (1.19, 0), (1.27, 4), (1.36, 0)))      # le bassin rebondit, les pieds restent au sol
+    fall = shift(fall, z=ramp(n, (0.82, 0), (0.88, 4), (0.95, 0), (1.30, 0), (1.38, 4), (1.47, 0)))      # le bassin rebondit, les pieds restent au sol
     k.keep("Death01", "attente de Steel : genou à terre, assis, puis le dos du modèle ; rebond du bassin", pack.reach(fall, steps))
 
     for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__ultimate", "kit__dash_attack", "kit__run_stop", "kit__hit_front", "kit__hit_heavy"):

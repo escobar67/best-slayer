@@ -100,9 +100,9 @@
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
    "secousse_main_cm": 12.3,
-   "impact_s": 0.153,
+   "impact_s": 0.21,
    "impact_vitesse_max_s": 0.117,
-   "coup": "de côté",
+   "coup": "donné",
    "pointe_max_m_s": 58.3
   },
   "kit__spin": {
@@ -239,9 +239,9 @@
    "images_par_s": 60,
    "duree_s": 0.5,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.06,
+   "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 3.6
+   "secousse_main_cm": 3.5
   },
   "kit__hit_heavy": {
    "source": "Greystone HitReact_Front, 1,3 fois plus ample, ralenti, un pied recule de 25 cm",
@@ -472,10 +472,10 @@
     "RightFoot": 4.1
    },
    "kit__hit_front": {
-    "RightHand": 35.2,
+    "RightHand": 34.7,
     "Hips": 25.8,
-    "LeftFoot": 0.4,
-    "RightFoot": 0.5
+    "LeftFoot": 1.6,
+    "RightFoot": 1.1
    },
    "kit__jump_start": {
     "RightHand": 35.5,

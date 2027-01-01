@@ -144,6 +144,19 @@ def bake(folder, out_json, notes):
     info = k.report["temps__incantation"]
     info["tour_source_deg"] = round(float(yaw[-1] - yaw[0]))
 
+    # --- coup 3 du modèle, bassin ouvert : de dos, la jambe qui frappe passait derrière le torse ---
+    three = pack.model_clip("kit__combo_3", FPS)[1]
+    n = count(three)
+    ground = feet(three)
+    dst = pack.world(three, three)
+    kick = max(("Left", "Right"), key=lambda s: dst[M + s + "Foot"][int(0.18 * FPS), 1])
+    out = (-1 if kick == "Left" else 1) * ramp(n, (0.02, 0), (0.14, 1), (0.34, 1), (0.46, 0))
+    three = bend(three, "Hips", SPIN, 38 * out)
+    three = bend(three, "Spine", SPIN, -26 * out)
+    stay = "Right" if kick == "Left" else "Left"
+    three = pack.reach(three, {stay: ground[stay]})
+    k.keep("kit__combo_3", "coup 3 du modèle, bassin ouvert de 38° du côté de la jambe qui frappe", three, impact=0.1794, how="fixe")
+
     # --- coups reçus : pieds de l'attente plantés ; le jeu entre à 0,05 s (léger) et 0,08 s (lourd) ---
     n = int(round(0.3333 * FPS)) + 1
     base = still(n)

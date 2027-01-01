@@ -142,7 +142,8 @@ def bake(folder, out_json, notes):
     three = calm_hips(three, 0.6)
     three = bend(three, "Hips", SIDE, ramp(n, (0, 0), (0.18, -10), (0.333, 2), (0.55, 0), (0.8, 0)))
     three = upright(three, ramp(n, (0.22, 0), (0.333, 1), (0.52, 1), (0.74, 0)))
-    three = hands(three, left=(64, 26, -12), right=(64, 26, -12), w=ramp(n, (0.28, 0), (0.35, 1), (0.52, 1), (0.74, 0)))
+    three = hands(three, left=(64, 26, -12), right=(64, 26, -12), w=ramp(n, (0.28, 0), (0.35, 1), (0.42, 1), (0.50, 0)))
+    three = hands(three, left=(84, -4, 26), w=ramp(n, (0.36, 0), (0.44, 1), (0.64, 1), (0.80, 0)))      # un bras sort de la silhouette après l'impact
     follow = ramp(n, (0.20, 0), (0.28, 12), (0.36, -10), (0.48, -26), (0.80, 0))       # le buste finit le geste, puis revient
     three = bend(bend(bend(three, "Hips", SPIN, 0.35 * follow), "Spine1", SPIN, 0.65 * follow), "Head", SPIN, -0.5 * follow)
     three = bend(three, "Spine1", SIDE, ramp(n, (0.30, 0), (0.40, 12), (0.80, 0)))
@@ -169,8 +170,9 @@ def bake(folder, out_json, notes):
     w = ramp(n, (0, 0), (0.20, 1))
     throw = {b: between(np.repeat(first[b], n, 0), v, w) for b, v in throw.items()}
     throw = bend(throw, "Spine", SIDE, ramp(n, (0, 0), (0.14, -10), (0.3015, 20), (0.45, 14), (0.67, 0)))
-    throw = hands(throw, left=(42, 54, 24), right=(54, -36, -6), w=ramp(n, (0.22, 0), (0.30, 1), (0.42, 1), (0.62, 0)))
-    k.keep("kit__charge_release", "Gideon RMB_Cast, la main levée s'abat", settle(throw, 0.42), impact=0.3015, how="fixe", feet=False)
+    # le jeu ouvre le clip sur l'impact : bras projeté vers la cible, assez loin du corps pour se lire de dos
+    throw = hands(throw, left=(68, 46, 30), right=(60, -30, -14), w=ramp(n, (0.22, 0), (0.29, 1), (0.48, 1), (0.66, 0)))
+    k.keep("kit__charge_release", "Gideon RMB_Cast, la main levée s'abat", settle(throw, 0.50), impact=0.3015, how="fixe", feet=False)
 
     # --- compétence, frappe de dash, saut annulé ---
     burst = cut("Burden", [(0, 0.855), (0.06, 0.92), (0.135, 0.985), (0.22, 1.03), (0.54, 1.033)], legs=0.0, rise=0.25)
