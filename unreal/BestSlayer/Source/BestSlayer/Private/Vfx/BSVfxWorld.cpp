@@ -9,6 +9,7 @@
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
+#include "Components/LocalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGamePaths.h"
@@ -20,6 +21,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
@@ -1155,7 +1157,7 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	{
 		// Un boss à genoux n'est plus dans sa capsule : ses fissures flottaient à côté de lui. Le signe d'exécution parle seul
 		const ABSBossBase* Chief = Cast<ABSBossBase>(Marked[I]);
-		if (Chief && Chief->GetBossState() == EBSBossState::Stunned)
+		if (Chief && (Chief->IsDead() || Chief->GetBossState() == EBSBossState::Stunned))
 		{
 			continue;
 		}
@@ -1773,8 +1775,32 @@ void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, F
 	}
 }
 
+/** Mise au point : `-ExecCmds="bs.Lumieres 1"` écrit au journal, deux fois par seconde, les lampes qui éclairent le héros. */
+static TAutoConsoleVariable<int32> CVarBSLights(TEXT("bs.Lumieres"), 0, TEXT("1 : lampes allumées à moins de 8 m du héros, avec leur propriétaire, au journal"));
+
+void ABSVfxWorld::TellLights() const
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (CVarBSLights.GetValueOnGameThread() == 0 || !HeroPawn.IsValid() || FMath::FloorToInt(Now * 2.0) == FMath::FloorToInt((Now - GetWorld()->GetDeltaSeconds()) * 2.0))
+	{
+		return;
+	}
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		It->ForEachComponent<ULocalLightComponent>(false, [this, &It, Now](const ULocalLightComponent* Lamp)
+		{
+			const double Away = FVector::Dist(Lamp->GetComponentLocation(), HeroPawn->GetActorLocation());
+			if (Lamp->IsVisible() && Lamp->Intensity > 0.1f && Away < FMath::Min(800.0, static_cast<double>(Lamp->AttenuationRadius)))
+			{
+				UE_LOG(LogBestSlayer, Display, TEXT("LUMIERE %.2f s : %s > %s, %.0f cm, %.1f cd, portée %.0f, %s"), Now, *It->GetName(), *Lamp->GetName(), Away, Lamp->Intensity, Lamp->AttenuationRadius, *Lamp->LightColor.ToString());
+			}
+		});
+	}
+}
+
 void ABSVfxWorld::PushLights()
 {
+	TellLights();
 	TArray<FBSVfxLight> Wanted;
 	for (const FBSVfxLight& L : Sim.GetLights())
 	{

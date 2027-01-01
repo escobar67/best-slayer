@@ -122,7 +122,7 @@ void UBSModelPresenter::InitializeComponent()
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
 	// Canal 2 : lumière de face en plus des corps sombres (ABSCharacterRim)
 	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Character);
-	SkMesh->SetLightingChannels(true, true, Foe && ABSCharacterRim::IsDark(Foe->EnemyId.ToString()));
+	SkMesh->SetLightingChannels(true, true, (Foe || Cast<ABSBossBase>(Character)) && ABSCharacterRim::IsDark(Foe ? Foe->EnemyId.ToString() : ModelId.ToString()));
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	// Tout corps de héros a sa cape ou sa robe vivante, joué ici ou reçu du réseau
 	if (Model->ScaleFrom == TEXT("hero_stature")) { BSHeroDress::Dress(*SkMesh, ModelId); }

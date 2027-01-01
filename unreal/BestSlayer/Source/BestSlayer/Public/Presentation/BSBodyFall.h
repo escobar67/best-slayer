@@ -78,6 +78,8 @@ private:
 	TArray<FBSFallWall> Walls;
 	TArray<float> Powers;
 	double FloorZ = 0.0, Age = 0.0, Still = 0.0, RootStill = 0.0, WatchS = 6.0, SinceCrash = 10.0;
+	/** Plus forte que la vraie pour un colosse : à sa taille, 9,8 m/s² le font flotter. */
+	double GravityCm = 980.0;
 	double DropCm = 0.0, ToppleCm = 0.0, PushCm = 0.0, SlumpHipsCm = 0.0, SlumpCm = 0.0;
 	double Friction = 0.9, Bounce = 0.05, Damp = 0.2, LimbDamp = 4.0, LandCm = 300.0;
 	int32 Slumps = 0, Crashes = 0;
