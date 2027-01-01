@@ -270,6 +270,8 @@ struct BESTSLAYER_API FBSVfxSignature
 	float EmberEnergy = 3.5f;
 	float LightEnergy = 3.f;
 	float HeightMult = 1.f;
+	/** Taille des bouffées d'un secteur : sous 1, la poussière rase le sol et laisse voir le corps qui frappe. */
+	float Haze = 1.f;
 	float Sparks = 0.f;
 	float Molten = 0.f;
 	/** Débris : debris, scrap, embers ou smoke. */

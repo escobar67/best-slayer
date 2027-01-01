@@ -639,8 +639,8 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		return;
 	}
 	const bool bFinal = Weight == EWeight::Finisher;
-	// L'entaille dit le poids : 95 cm pour un petit coup, 2,1 m pour un coup lourd, deux traits croisés pour un critique, 3,4 m pour un final
-	const float Lengths[4] = {95.f, 210.f, 235.f, 340.f};
+	// L'entaille dit le poids : 1,3 m pour un petit coup, 3,2 m et large pour un coup lourd, deux traits croisés pour un critique, 3,8 m pour un final
+	const float Lengths[4] = {128.f, 320.f, 255.f, 380.f};
 	// En foule, une seule entaille pleine par balayage ; et près d'un danger annoncé, toutes s'effacent un peu
 	float Loud = 1.f - 0.68f * Sim.GetBladeCalm();
 	for (const FBSVfxSpear& Same : Sim.GetSpears())
@@ -660,9 +660,12 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		const double Way = (Serial + I) % 2 == 0 ? 1.0 : -1.0;
 		FBSVfxSpear S;
 		S.Dir = (Side * (Way * FMath::Cos(Tilt)) + Up * static_cast<double>(FMath::Sin(Tilt))).GetSafeNormal();
+		// Le coup lourd enfonce : sa plaie file dans le sens du coup, courte devant la cible et longue derrière elle
+		const bool bDrives = Weight == EWeight::Heavy;
+		if (bDrives) { S.Dir = (F * 0.3 + Side * (Way * 0.9) + Up * static_cast<double>(0.15f + 0.3f * FMath::Sin(Tilt))).GetSafeNormal(); }
 		S.LengthCm = Lengths[W] * FMath::Lerp(0.45f, 1.f, Loud);
-		S.From = At - S.Dir * static_cast<double>(S.LengthCm * 0.5f) - F * 12.0;
-		S.WidthCm = bBig ? 7.f + 3.4f * static_cast<float>(W) : 5.f;
+		S.From = At - S.Dir * static_cast<double>(S.LengthCm * (bDrives ? 0.42f : 0.5f)) - F * (bDrives ? 45.0 : 12.0);
+		S.WidthCm = bDrives ? 20.f : 7.f + 3.4f * static_cast<float>(W);
 		S.Life = 0.17f + 0.025f * static_cast<float>(W);
 		S.Sweep = 0.3f;
 		S.Energy = (bBig ? 2.2f : 1.7f) * Loud;
@@ -675,7 +678,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	if (!bBig && Share > 0.9f)
 	{
 		// Le petit coup claque une image sur le premier corps touché ; les autres gardent l'entaille et leurs morceaux
-		Sim.Burst(Cfg.Bursts.Flare, Some(1, 0.6f, 0.4f * Loud), At, F, R.Core);
+		Sim.Burst(Cfg.Bursts.Flare, Some(1, 0.6f, 0.55f * Loud), At, F, R.Core);
 	}
 	if (Of)
 	{
@@ -699,7 +702,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		// La pierre s'écaille : peu de morceaux mais gros, et une bouffée pâle qui reste
 		Sim.Burst(Cfg.Bursts.Rock, Some(bBig ? 5 + 2 * W : 3, Push, bBig ? 1.5f : 0.8f, 0.9f), At, Spray, Cfg.Stone);
 		Sim.Burst(Cfg.Bursts.Debris, Some(bBig ? 10 : 4, Push * 1.2f, 0.6f, 0.7f), At, Spray, Cfg.Stone);
-		Sim.Burst(Cfg.Bursts.Smoke, Some(bBig ? 4 : 2, 0.8f, bBig ? 0.75f : 0.4f, 0.8f, 12.f, 0.55f), At, Spray, BSVfxMath::Mix(Cfg.Stone, FLinearColor(1.f, 1.f, 1.f), 0.2f));
+		if (Sim.GetBladeCalm() <= 0.5f) { Sim.Burst(Cfg.Bursts.Smoke, Some(bBig ? 4 : 2, 0.8f, bBig ? 0.75f : 0.4f, 0.8f, 12.f, 0.55f), At, Spray, BSVfxMath::Mix(Cfg.Stone, FLinearColor(1.f, 1.f, 1.f), 0.2f)); }
 		break;
 	default:
 		// La chair gicle dans le sens du coup : brume sombre étirée et lambeaux qui retombent, aucun débris anguleux
@@ -776,7 +779,8 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		const FLinearColor Bulk = Matter == EMatter::Metal ? Cfg.Metal : Matter == EMatter::Stone ? Cfg.Stone : Of ? Of->Spill : FLinearColor(0.1f, 0.015f, 0.013f);
 		Sim.Burst(Cfg.Bursts.Rock, Some(Of ? 4 : 9, 1.9f, 1.15f, 1.f, 14.f, 1.f), At + F * 25.0, Spray, Bulk);
 		Sim.Burst(Cfg.Bursts.Debris, Some(Of ? 8 : 14, 2.1f, 0.95f, 0.9f, 14.f), At + F * 25.0, Spray, Bulk);
-		for (int32 I = 0; I < 3; ++I)
+		// Près d'un danger annoncé, aucune fumée : elle masquait le torse de celui qui frappe
+		for (int32 I = 0; I < (Sim.GetBladeCalm() > 0.5f ? 0 : 3); ++I)
 		{
 			FBSVfxEmit Trail = Some(1, 3.6f + 1.4f * static_cast<float>(I), 0.55f, 0.5f, 10.f, 0.6f);
 			Trail.DelayS = 0.02f * static_cast<float>(I);

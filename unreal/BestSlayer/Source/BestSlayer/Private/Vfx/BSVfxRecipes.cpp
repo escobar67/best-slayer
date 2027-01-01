@@ -140,7 +140,7 @@ namespace BSVfxRecipesDetail
 		Sim.Burst(Cfg.Bursts.Rock, Emit(5.f * K, 1.15f, 2.6f, 1.2f, 1.f, RadiusCm * 0.35f), Center + UpZ * 20.0, UpZ, Look.Stone);
 		Sim.Burst(Cfg.Bursts.Rock, Emit(9.f * K, 1.f, 1.5f, 1.f, 1.f, RadiusCm * 0.5f), Center + UpZ * 12.0, UpZ, Mix(Look.Stone, Look.DebrisColor, 0.5f));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(14.f * K, 1.1f, 0.8f, 1.f, 1.f, RadiusCm * 0.6f), Center + UpZ * 10.0, UpZ, Look.DebrisColor);
-		for (int32 I = 0; I < 4; ++I)
+		for (int32 I = 0; I < (Look.Haze < 1.f ? 0 : 4); ++I) // poussière tenue basse : pas de colonne devant le corps
 		{
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 1.5f, 0.8f + 0.25f * static_cast<float>(I), 1.3f, 0.6f, RadiusCm * 0.22f, 0.04f * static_cast<float>(I)), Center + UpZ * (30.f + 55.f * static_cast<float>(I)), UpZ, Look.Dust);
 		}
@@ -242,6 +242,7 @@ namespace BSVfxRecipesDetail
 		for (int32 I = 0; I < 3; ++I)
 		{
 			const float Z = static_cast<float>(I);
+			if (Look.Haze < 1.f) { continue; }
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(3.f, 2.1f, (1.f + 0.35f * Z) * K, 1.5f, 0.7f, RadiusCm * 0.2f, 0.05f * Z), Center + UpZ * static_cast<double>(40.f + 90.f * Z), UpZ, Look.Dust);
 		}
 	}
@@ -824,7 +825,7 @@ namespace BSVfxRecipes
 		{
 			// Les éclats retombent vers la pointe : rien ne vole hors du secteur qui frappe
 			Sim.Burst(Bit, Emit(4.f, 0.6f, 1.1f, 1.f), At + UpZ * 10.0, Out * -0.7 + UpZ, Look.DebrisColor);
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.5f, 0.36f, 0.55f, 0.35f), At + UpZ * 15.0, Out * -0.3 + UpZ * 0.4, Look.Dust);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.5f, 0.36f * Look.Haze, 0.55f, 0.35f), At + UpZ * 15.0, Out * -0.3 + UpZ * 0.4, Look.Dust);
 		};
 		const int32 Edge = FMath::Max(FMath::CeilToInt(R / Step), 2);
 		for (int32 S = -1; S <= 1; S += 2)
@@ -900,7 +901,7 @@ namespace BSVfxRecipes
 			for (int32 K = 0; K < 3; ++K)
 			{
 				const float Far = 0.25f + 0.22f * static_cast<float>(K);
-				Sim.Burst(Cfg.Bursts.Smoke, Emit(3.f, 1.7f, 0.75f, 0.95f, 0.8f, RadiusCm * 0.14f, 0.03f * static_cast<float>(K)), Center + D * (RadiusCm * Far) + UpZ * 12.0, D + UpZ * 0.12, Look.Dust);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(Look.Haze < 1.f ? 1.f : 3.f, 1.7f, 0.75f * Look.Haze, 0.95f * Look.Haze, 0.8f * Look.Haze, RadiusCm * 0.14f, 0.03f * static_cast<float>(K)), Center + D * (RadiusCm * Far) + UpZ * 12.0, D + UpZ * 0.12, Look.Dust);
 			}
 		}
 		const FVector Heart = Center + F * (RadiusCm * 0.62f);
@@ -1229,6 +1230,7 @@ namespace BSVfxRecipes
 		FBSVfxSignature Iron = Look != nullptr ? *Look : Cfg.SignatureOf(FString());
 		Iron.Debris = TEXT("debris");
 		Iron.HeightMult = FMath::Max(Iron.HeightMult, 1.f);
+		Iron.Haze = 0.4f; // le torse du Tank reste visible au-dessus de son propre coup
 		Iron.Ember = T.Color(TEXT("light_color")); // corps à corps : le sol rougeoie, il ne brûle pas
 		BossSector(Sim, Cfg, Iron, Feet, Dir, ReachCm, HalfAngleDeg * 2.f);
 		const FVector Hit = Feet + Flat(Dir) * (ReachCm * 0.6f) + UpZ * 10.0;
@@ -1248,9 +1250,9 @@ namespace BSVfxRecipes
 			const FVector In = Yaw(Along, -90.f * static_cast<float>(Side)) * static_cast<double>(CutM * CmPerM * 0.5f);
 			Spear(Sim, Cut, Feet + Along * static_cast<double>(ReachCm * 0.22f) + In + UpZ * 46.0, Along, ReachCm * 0.76f, CutM, T.N(TEXT("side_life")), T.N(TEXT("side_energy")), 0.12f);
 		}
-		// Le poids : un éclat rouge de corps à corps et une bouffée rasante
+		// Le poids : un éclat rouge de corps à corps et une bouffée au ras des dalles
 		Flare(Sim, Cfg, Hit + UpZ * 35.0, T.Color(TEXT("light_color")), T.N(TEXT("flare")));
-		Sim.Burst(Cfg.Bursts.Smoke, Emit(T.N(TEXT("dust")), 0.9f, 0.4f, 0.55f, 0.45f, ReachCm * 0.3f), Hit, Flat(Dir) + UpZ * 0.1, Iron.Dust);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(T.N(TEXT("dust")), 0.9f, 0.22f, 0.45f, 0.35f, ReachCm * 0.3f), Hit, Flat(Dir) + UpZ * 0.1, Iron.Dust);
 		Light(Sim, Hit + UpZ * 70.0, T.Color(TEXT("light_color")), T.N(TEXT("light_energy")), ReachCm * 1.05f, 0.15f); // la lueur reste dans le secteur
 	}
 
@@ -3658,82 +3660,128 @@ namespace BSVfxRecipes
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(5.f, 1.6f, 1.2f, 1.1f, 0.6f, E.R * 0.4f, 0.2f), E.Chest + UpZ * static_cast<double>(E.H * 0.4f), UpZ, Cfg.Soot);
 		}
 
-		/** Brèche : un pan de rempart entier se dresse, percute le boss de plein fouet et vole en blocs autour de lui. */
+		/** Brèche : un bras de muraille brisée part du sol, sur son flanc gauche, et s'écrase au point touché ; il éclate dans le sens du choc. */
 		void ExecuteBreche(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
 		{
 			const FBSVfxRamp Edge = RampartEdge(Cfg);
-			constexpr float HitS = 0.1f;
-			// Le pan : trois assises jointives, merlons compris, couchées vers le boss
-			for (int32 I = 0; I < 5; ++I)
+			constexpr float HitS = 0.09f;
+			constexpr int32 Courses = 8;
+			const FVector Root = FVector(E.Face.X, E.Face.Y, E.Feet.Z) - E.Side * static_cast<double>(E.R * 1.75f) + UpZ * 10.0;
+			const FVector Way = (E.Face - Root).GetSafeNormal();
+			const FVector Across = FVector::CrossProduct(E.F, Way).GetSafeNormal();
+			const float Reach = static_cast<float>((E.Face - Root).Size());
+			// Le bras : des moellons inégaux calés les uns sur les autres, chacun de travers, de plus en plus gros vers la tête
+			for (int32 I = 0; I < Courses; ++I)
 			{
-				const float Off = static_cast<float>(I) - 2.f;
-				FBSVfxSpike Wall;
-				Wall.Base = E.Feet - E.F * static_cast<double>(E.R * 1.25f) + E.Side * static_cast<double>(Off * E.R * 0.52f);
-				Wall.Dir = (UpZ + E.F * 0.22).GetSafeNormal();
-				Wall.Face = E.F * -1.0;
-				Wall.HeightCm = E.H * (I % 2 == 0 ? 0.74f : 0.6f);
-				Wall.WidthCm = E.R * 0.53f;
-				Wall.ThickCm = E.R * 0.26f;
-				Wall.Rise = 0.07f;
-				Wall.Hold = HitS + 0.02f - 0.07f;
-				Wall.Fall = 0.09f;
-				Wall.bSolid = true;
-				Wall.bMonument = true;
-				Wall.Color = RampartStone(Cfg, 730 + I);
-				Wall.Seed = 730 + I;
-				Sim.Add(Wall);
-				if (I % 2 == 0) { RampartGlint(Sim, Edge, Wall, E.F * -1.0); }
+				const float K = static_cast<float>(I) / static_cast<float>(Courses - 1);
+				const int32 Row = I % 3 == 1 ? 3 : 2;
+				for (int32 J = 0; J < Row; ++J)
+				{
+					const int32 Pick = 730 + I * 4 + J;
+					const float Big = E.R * FMath::Lerp(0.26f, 0.44f, K) * FMath::Lerp(0.7f, 1.3f, Hash(Pick, 733)) * (Row == 3 ? 0.78f : 1.f);
+					FBSVfxSpike Stone;
+					Stone.Dir = (Way + Across * static_cast<double>(2.2f * (Hash(Pick, 734) - 0.5f)) + E.F * static_cast<double>(0.9f * (Hash(Pick, 735) - 0.5f))).GetSafeNormal();
+					Stone.HeightCm = Big * FMath::Lerp(0.8f, 1.2f, Hash(Pick, 736));
+					Stone.Base = Root + Way * static_cast<double>((Reach - Big) * K) + Across * static_cast<double>((static_cast<float>(J) - 0.5f * static_cast<float>(Row - 1)) * Big * 0.95f) - E.F * static_cast<double>(Big * 0.5f * Hash(Pick, 742));
+					if (Pick % 3 != 0) { Stone.Face = (E.F * -1.0 + Across * static_cast<double>(1.8f * (Hash(Pick, 737) - 0.5f))).GetSafeNormal(); } // un sur trois reste une pierre brute
+					Stone.WidthCm = Big;
+					Stone.ThickCm = Big * FMath::Lerp(0.7f, 1.1f, Hash(Pick, 738));
+					Stone.TopRatio = FMath::Lerp(0.6f, 0.95f, Hash(Pick, 739));
+					Stone.Rise = 0.03f;
+					Stone.DelayS = HitS * 0.65f * K; // la pierre court du sol jusqu'à lui
+					Stone.Hold = HitS + 0.05f - Stone.DelayS - Stone.Rise;
+					Stone.Fall = 0.07f;
+					Stone.bSolid = true;
+					Stone.bMonument = true;
+					Stone.Color = Mix(RampartStone(Cfg, Pick), Cfg.Stone, FMath::Lerp(0.25f, 1.f, Hash(Pick, 740))) * FMath::Lerp(0.55f, 1.05f, Hash(Pick, 741));
+					Stone.Seed = Pick;
+					Sim.Add(Stone);
+				}
 			}
-			// Le choc : une fente d'ivoire court en travers du torse, courte et large
-			for (int32 I = 0; I < 5; ++I)
+			// Le choc : un seul grand trait traverse dans le sens du coup, deux courts l'ouvrent
+			for (int32 I = -1; I <= 1; ++I)
 			{
-				const float Turn = 36.f * static_cast<float>(I) + 16.f * Hash(I, 731);
-				const FVector D = E.Side * static_cast<double>(FMath::Cos(FMath::DegreesToRadians(Turn))) + UpZ * static_cast<double>(FMath::Sin(FMath::DegreesToRadians(Turn)));
-				Spear(Sim, Edge, E.Face + D * static_cast<double>(E.R * 0.2f), D, E.H * FMath::Lerp(0.3f, 0.46f, Hash(I, 732)), E.R * 0.0022f, 0.24f, 1.7f, 0.25f, HitS);
+				const FVector D = (Way + Across * static_cast<double>(0.5f * static_cast<float>(I))).GetSafeNormal();
+				Spear(Sim, Edge, E.Face - E.F * 15.0 - D * static_cast<double>(I == 0 ? E.H * 0.12f : 0.f), D, E.H * (I == 0 ? 0.78f : 0.36f), E.R * (I == 0 ? 0.004f : 0.0024f), 0.32f, I == 0 ? 2.5f : 1.8f, 0.2f, HitS);
 			}
-			// Il éclate : de vrais blocs, gros, lancés de part et d'autre du boss et au-dessus de lui
-			for (int32 I = 0; I < 8; ++I)
+			// Il éclate : de vrais blocs, lancés en gerbe au-delà du boss, presque rien ne revient
+			for (int32 I = 0; I < 7; ++I)
 			{
-				const float Off = 2.f * (static_cast<float>(I) + 0.5f) / 8.f - 1.f;
-				const FVector Out = (E.Side * static_cast<double>(Off * 1.5f) + UpZ * static_cast<double>(0.35f + 0.7f * (1.f - FMath::Abs(Off))) + E.F * 0.45).GetSafeNormal();
-				const FVector At = E.Face + E.Side * static_cast<double>(Off * E.R) + UpZ * static_cast<double>(E.H * 0.12f * (Hash(I, 733) - 0.3f));
-				Sim.Burst(Cfg.Bursts.Rock, Emit(3.f, 1.9f, 3.1f, 1.35f, 1.f, 30.f, HitS), At, Out, RampartStone(Cfg, 740 + I));
-				Sim.Burst(Cfg.Bursts.Debris, Emit(3.f, 1.6f, 2.f, 1.2f, 1.f, 30.f, HitS), At, Out, RampartStone(Cfg, 750 + I));
+				const float Off = 2.f * (static_cast<float>(I) + 0.5f) / 7.f - 1.f;
+				const FVector Out = (Way + Across * static_cast<double>(0.75f * Off) - E.F * 0.15).GetSafeNormal();
+				const FVector At = E.Face + Across * static_cast<double>(Off * E.R * 0.35f) + Way * static_cast<double>(E.R * 0.25f);
+				Sim.Burst(Cfg.Bursts.Rock, Emit(3.f, 2.1f, 2.7f, 1.3f, 1.f, 20.f, HitS), At, Out, Mix(RampartStone(Cfg, 760 + I), Cfg.Stone, 0.5f));
+				Sim.Burst(Cfg.Bursts.Debris, Emit(3.f, 1.9f, 1.8f, 1.1f, 1.f, 20.f, HitS), At, Out, Mix(RampartStone(Cfg, 770 + I), Cfg.Stone, 0.5f));
 			}
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(7.f, 2.2f, 1.15f, 1.f, 0.6f, E.R * 0.8f, HitS), E.Chest - UpZ * 80.0, UpZ * 0.3 + E.F * 0.4, Cfg.BrecheRamp.Dust);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f, 2.6f, 0.6f, 0.7f, 0.5f, E.R * 0.3f, HitS), E.Face + Way * 60.0, Way, Cfg.BrecheRamp.Dust);
 		}
 
-		/** Demain-9 : le talon fend le boss de haut en bas ; un temps plus tard, son écho refait le geste à côté, et deux aiguilles marquent l'heure dans le torse. */
+		/** Demain-9 : l'aiguille des heures, pleine et massive, traverse le torse de part en part. Le verre casse à la sortie, puis l'écho rejoue le coup à côté. */
 		void ExecuteDemain(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
 		{
 			const FBSVfxRamp R = DemainGlow(Cfg.DemainRamp);
-			constexpr float EchoS = 0.14f;
-			// Le talon : un grand croissant vertical, lancé du crâne aux pieds
-			Sim.Add(ExecutionArc(R, E.Face + E.Side * static_cast<double>(E.R * 0.35f), E.Side, E.H * 0.66f, 66.f, E.H * 0.13f, 0.3f, 2.5f, -1.f));
-			// L'écho : même geste, plus mince, décalé de l'autre côté et en retard
-			FBSVfxBlade Echo = ExecutionArc(R, E.Face - E.Side * static_cast<double>(E.R * 0.55f) + UpZ * 30.0, E.Side, E.H * 0.6f, 60.f, E.H * 0.07f, 0.36f, 1.3f, -1.f);
-			Echo.DelayS = EchoS;
-			Sim.Add(Echo);
-			// Les deux aiguilles : la grande et la petite, plantées au cœur, elles tiennent seules à la fin
+			constexpr float OutS = 0.07f, EchoS = 0.17f;
+			const FVector Way = (E.F * 0.42 - E.Side * 0.85 + UpZ * 0.34).GetSafeNormal(); // entre par l'épaule droite côté caméra, ressort derrière le flanc gauche
+			const float Before = E.H * 0.52f, Length = E.H * 1.6f;
+			const FVector From = E.Face - Way * static_cast<double>(Before);
+			// Le corps : métal sombre en losange effilé, comme une aiguille d'horloge ; le talon court, la pointe longue
+			const auto Steel = [&](const FVector& Base, const FVector& Dir, float Long, int32 Seed)
+			{
+				FBSVfxSpike N;
+				N.Base = Base;
+				N.Dir = Dir;
+				N.Face = E.F * -1.0;
+				N.HeightCm = Long;
+				N.WidthCm = E.H * 0.12f;
+				N.ThickCm = E.H * 0.07f;
+				N.TopRatio = 0.12f;
+				N.Rise = 0.045f;
+				N.Hold = 0.32f;
+				N.Fall = 0.14f;
+				N.bSolid = true;
+				N.bMonument = true;
+				N.Color = Mix(R.Body, Cfg.Metal, 0.62f);
+				N.Seed = Seed;
+				Sim.Add(N);
+			};
+			const FVector Heel = From + Way * static_cast<double>(Length * 0.2f);
+			Steel(Heel, Way, Length * 0.8f, 780);
+			Steel(Heel, Way * -1.0, Length * 0.2f, 781);
+			// Sa lumière, collée au métal : une âme étroite et un halo large, qui percent le corps avec lui
 			for (int32 I = 0; I < 2; ++I)
 			{
-				FBSVfxSpear Hand;
-				Hand.Ramp = R;
-				Hand.From = E.Face - E.F * 20.0;
-				const float Turn = FMath::DegreesToRadians(I == 0 ? 62.f : 150.f);
-				Hand.Dir = (E.Side * static_cast<double>(FMath::Cos(Turn)) + UpZ * static_cast<double>(FMath::Sin(Turn))).GetSafeNormal();
-				Hand.LengthCm = E.H * (I == 0 ? 0.72f : 0.44f);
-				Hand.WidthCm = E.H * (I == 0 ? 0.055f : 0.07f);
-				Hand.Life = 0.62f;
-				Hand.Sweep = 0.1f;
-				Hand.Energy = 2.1f;
-				Hand.DelayS = EchoS + 0.05f + 0.06f * static_cast<float>(I);
-				Hand.bStays = true;
-				Sim.Add(Hand);
+				FBSVfxSpear Glow;
+				Glow.Ramp = R;
+				Glow.From = From - E.F * static_cast<double>(E.H * 0.05f);
+				Glow.Dir = Way;
+				Glow.LengthCm = Length;
+				Glow.WidthCm = E.H * (I == 0 ? 0.07f : 0.2f);
+				Glow.Life = I == 0 ? 0.62f : 0.4f;
+				Glow.Sweep = 0.12f;
+				Glow.Energy = I == 0 ? 2.5f : 0.7f;
+				Glow.bStays = true;
+				Sim.Add(Glow);
 			}
-			Sim.TimeShards(E.Face, 14, 7.f, 0.4f, R.Body, &Cfg.DemainSilk);
-			Sim.Burst(Cfg.Bursts.Scrap, Emit(12.f, 1.5f, 2.2f, 1.2f, 1.f, E.R * 0.4f, 0.05f), E.Chest, UpZ * -0.2 + E.Side + E.F * 0.3, Cfg.Metal);
-			Sim.Burst(Cfg.Bursts.Scrap, Emit(8.f, 1.3f, 1.8f, 1.2f, 1.f, E.R * 0.4f, EchoS), E.Chest, UpZ * 0.5 - E.Side + E.F * 0.3, Cfg.Metal);
+			// Elle ressort : verre et ferraille giclent par l'autre flanc, dans son sens
+			const FVector Exit = E.Face + Way * static_cast<double>(E.R * 1.35f);
+			Sim.TimeShards(Exit, 14, 7.f, 0.4f, R.Body, &Cfg.DemainSilk);
+			Sim.Burst(Cfg.Bursts.Scrap, Emit(14.f, 1.7f, 2.4f, 1.2f, 1.f, E.R * 0.2f, OutS), Exit, Way, Cfg.Metal);
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(14.f, 1.9f, 1.3f, 1.f, 1.f, 10.f, OutS), Exit, Way, R.Core);
+			// L'écho : la même aiguille, sans matière, un temps plus tard et plus bas ; puis une petite, plus haut
+			for (int32 I = 0; I < 2; ++I)
+			{
+				FBSVfxSpear Echo;
+				Echo.Ramp = R;
+				Echo.Dir = (Way + UpZ * (I == 0 ? -0.12 : 0.2)).GetSafeNormal();
+				Echo.LengthCm = Length * (I == 0 ? 0.8f : 0.5f);
+				Echo.From = E.Face + UpZ * static_cast<double>(E.H * (I == 0 ? -0.17f : 0.18f)) - Echo.Dir * static_cast<double>(Echo.LengthCm * 0.42f) - E.F * 20.0;
+				Echo.WidthCm = E.H * (I == 0 ? 0.05f : 0.035f);
+				Echo.Life = 0.3f;
+				Echo.Sweep = 0.25f;
+				Echo.Energy = I == 0 ? 1.3f : 0.9f;
+				Echo.DelayS = EchoS + 0.07f * static_cast<float>(I);
+				Sim.Add(Echo);
+			}
 		}
 	}
 
