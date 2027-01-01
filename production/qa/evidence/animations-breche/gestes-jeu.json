@@ -388,20 +388,20 @@
    ]
   },
   "Death01": {
-   "source": "attente de Steel : genou à terre, assis, puis le dos du modèle ; rebond du bassin",
+   "source": "attente de Steel : genou à terre, puis DramaticDeath_10 : mains au sol, flanc, dernier bras qui retombe",
    "images_par_s": 60,
    "duree_s": 2.4,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 1.7,
+   "secousse_main_cm": 5.4,
    "mains_ecart_cm": [
-    13.0,
-    37.8
+    20.1,
+    34.3
    ],
    "bassin_course_cm": [
-    0.6,
-    40.0,
-    79.7
+    61.3,
+    25.1,
+    81.7
    ]
   }
  },

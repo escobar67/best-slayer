@@ -1,8 +1,8 @@
-"""Gestes de Brèche, pris à Steel (Paragon) : composition et cuisson, en Python ordinaire.
+"""Gestes de Brèche, pris à Steel (Paragon) et, pour la mort, à Dramatic Death (Darkania Works, CC-BY) : composition et cuisson, en Python ordinaire.
 
   BS_HEROS_GLB=<chr_breche_tripo_jeu.glb> python gestes_breche.py <BS_Packs/Saved/reciblage/breche> <clips_breche.json> <chiffres.json>
 Écrit cuit/<geste>.json (repris par recibler_packs.py > cuire). Mêmes noms et durées que les gestes du modèle.
-Restent ceux du modèle : esquive, lancer, réception du saut. Jambes de la marche en garde et fin de la mort : du modèle aussi.
+Restent ceux du modèle : esquive, lancer, réception du saut. Jambes de la marche en garde : du modèle aussi.
 Repère : composant d'Unreal, cm, face à +Y, gauche +X. Aucun geste de pack n'entre dans le dépôt (licence Unreal).
 """
 import json
@@ -365,37 +365,23 @@ def bake(folder, out_json, notes):
     big = bend(big, "Hips", SPIN, ramp(n, (0, 4), (0.06, 16), (0.20, 16), (0.42, 0)))
     k.keep("kit__hit_heavy", "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant", settle(pack.reach(big, ground), 0.50))
 
-    # --- mort : genou à 0,47 s, bassin à 0,82 s, dos à 1,28 s (le jeu le joue environ 1,35 fois plus vite) ; à chaque image, le point le plus bas du corps touche le sol ---
+    # --- mort : touchée de dos, genou à 0,45 s, mains au sol à 0,75 s, puis le corps se couche sur le flanc et un dernier bras retombe (le jeu le joue environ 1,35 fois plus vite) ---
     n = int(2.4 * FPS) + 1
     up = still(n)
-    here = feet(up)
-    knee = shift(up, y=-4, z=47 - up[HIPS][:, 2])
-    for bone, axis, deg in (("Hips", SIDE, 8), ("Hips", ROLL, -8), ("Spine1", SIDE, 16), ("Head", SIDE, 24), ("RightFoot", SIDE, 48)):
-        knee = bend(knee, bone, axis, deg)
-    knee = pack.reach(knee, {"Left": here["Left"] + [6, 8, 0], "Right": here["Right"] * [1, 0, 0] + [-4, -46, 16]})
-    knee = place(hands(knee, left=(10, 24, -38)), right=(40, 8, 8))
-    sit = shift(up, y=-40, z=15 - up[HIPS][:, 2])
-    for bone, axis, deg in (("Hips", SIDE, -38), ("Spine1", SIDE, 12), ("Head", SIDE, 22)):
-        sit = bend(sit, bone, axis, deg)
-    sit = pack.reach(sit, {"Left": here["Left"] + [8, 10, 0], "Right": here["Right"] * [1, 0, 1] + [-10, 12, 0]})
-    sit = place(sit, left=(50, -26, 9), right=(50, -26, 9))
-    down = pack.model_clip("Death01", FPS)
-    lie = sample(down, np.linspace(1.9, down[0], n))
-    lie[HIPS][:, :2] += -lie[HIPS][:1, :2] + [0, -48]
-    fall = {b: between(between(between(up[b], knee[b], ramp(n, (0.04, 0), (0.47, 1))), sit[b], ramp(n, (0.54, 0), (0.82, 1))), lie[b], ramp(n, (0.84, 0), (1.28, 1))) for b in up if b in lie}
+    dead = k.take("SK_DramaticDeath_10", "dramatic")      # Darkania Works (CC-BY) : seulement la chute, 21,3 à 23,1 s, puis le relâchement, 25,5 à 26,7 s
+    fell = join([(part(dead, [(0, 21.35), (0.14, 21.62), (0.36, 22.05), (0.48, 22.35), (0.78, 23.15)]), 0), (part(dead, [(0, 25.45), (0.50, 26.25), (0.72, 26.6), (1.32, 26.77)]), 0.40)])
+    late = n - count(fell)
+    fell = {b: np.concatenate([np.repeat(v[:1], late, 0), v]) for b, v in fell.items()}
+    fell[HIPS][:, :2] += up[HIPS][0, :2] + [0, -4] - fell[HIPS][0, :2]
+    fall = {b: between(up[b], fell[b], ramp(n, (0.04, 0), (0.44, 1))) for b in up if b in fell}
     fall = bend(fall, "Spine1", SIDE, -ramp(n, (0, 0), (0.09, 20), (0.32, 0)))      # le choc d'abord
-    fall = bend(fall, "Head", SIDE, -ramp(n, (1.22, 0), (1.30, 14), (1.43, 0)))
 
     def touch(tracks):
         dst = pack.world(tracks, tracks)
         low = [v for v in k.soles(dst).values()] + [dst[M + b][:, 2] - r for b, r in (("Hips", 13), ("LeftLeg", 7), ("RightLeg", 7), ("Spine2", 12), ("Head", 9), ("LeftHand", 4), ("RightHand", 4))]
         return np.min(low, axis=0)
     fall = shift(fall, z=-touch(fall))
-    steps, high = feet(fall), k.soles(pack.world(fall, fall))
-    for side, w in (("Left", ramp(n, (0.10, 0), (0.30, 1), (0.95, 1), (1.22, 0))), ("Right", ramp(n, (0.60, 0), (0.82, 1), (0.95, 1), (1.22, 0)))):
-        steps[side][:, 2] -= np.maximum(high[side], 0) * w      # talon posé tant que le corps n'est pas couché
-    fall = shift(fall, z=ramp(n, (0.82, 0), (0.88, 4), (0.95, 0), (1.30, 0), (1.38, 4), (1.47, 0)))      # le bassin rebondit, les pieds restent au sol
-    k.keep("Death01", "attente de Steel : genou à terre, assis, puis le dos du modèle ; rebond du bassin", pack.reach(fall, steps))
+    k.keep("Death01", "attente de Steel : genou à terre, puis DramaticDeath_10 : mains au sol, flanc, dernier bras qui retombe", fall)
 
     for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__ultimate", "kit__plunge_land", "kit__dash_attack", "kit__run_stop", "kit__hit_front", "kit__hit_heavy"):
         joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, k.at("Idle_Shield_Loop", 0)[1], 0)

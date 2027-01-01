@@ -198,20 +198,20 @@
    ]
   },
   "kit__ultimate": {
-   "source": "Gideon Cosmic_Rift, bras ouverts, poussée vers l'avant, contrecoup",
+   "source": "Comtesse Ability_RMB, bras du ciel au sol, corps replié, puis remontée",
    "images_par_s": 60,
    "duree_s": 0.8,
    "boucle": false,
-   "pied_le_plus_bas_cm": 9.84,
-   "secousse_main_cm": 8.8,
+   "pied_le_plus_bas_cm": 4.33,
+   "secousse_main_cm": 12.9,
    "mains_ecart_cm": [
-    69.1,
-    66.9
+    65.2,
+    70.1
    ],
    "bassin_course_cm": [
-    1.4,
-    30.6,
-    34.4
+    0.7,
+    28.0,
+    60.6
    ]
   },
   "kit__plunge": {
@@ -388,10 +388,10 @@
  },
  "raccords_cm": {
   "élan de l'ultime vers ultime": {
-   "LeftFoot": 4.5,
-   "RightFoot": 4.8,
-   "LeftHand": 4.5,
-   "RightHand": 4.8
+   "LeftFoot": 0.2,
+   "RightFoot": 0.2,
+   "LeftHand": 0.1,
+   "RightHand": 0.1
   },
   "départ (0,27) vers vol": {
    "LeftFoot": 0.0,

@@ -30,8 +30,12 @@ ALL_PACKS = {
     "kwang": {"root": "/Game/ParagonKwang/Characters/Heroes/Kwang", "mesh": "Meshes/Kwang_GDC"},
     "gideon": {"root": "/Game/ParagonGideon/Characters/Heroes/Gideon", "mesh": "Meshes/Gideon"},
     "steel": {"root": "/Game/ParagonSteel/Characters/Heroes/Steel", "mesh": "Meshes/Steel"},
+    "countess": {"root": "/Game/ParagonCountess/Characters/Heroes/Countess", "mesh": "Meshes/SM_Countess"},
+    "dramatic": {"root": "/Game/DramaticDeath", "mesh": "Demo/ControlRig/Characters/Mannequins/Meshes/SKM_Manny"},      # Darkania Works, CC-BY : à citer dans les crédits
 }
 PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",), "demain_9": ("greystone", "kwang", "gideon", "steel")}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
+if os.environ.get("BS_PACKS"):      # essai d'un pack de plus, sans refaire les autres
+    PACKS = {k: ALL_PACKS[k] for k in os.environ["BS_PACKS"].split(",")}
 LIB = unreal.EditorAssetLibrary
 
 
@@ -70,7 +74,10 @@ def bones(mesh):
 
 
 def releve():
-    data = {}
+    data, known = {}, os.path.join(OUT, "releve.json")
+    if os.environ.get("BS_PACKS") and os.path.exists(known):
+        with open(known, encoding="utf-8") as handle:
+            data = json.load(handle)
     for name, mesh in [(WHO, HERO + "/" + MESH)] + [(k, "{}/{}".format(p["root"], p["mesh"])) for k, p in PACKS.items()]:
         asset = unreal.load_asset(mesh)
         b = asset.get_bounds()
@@ -89,7 +96,7 @@ SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTa
 
 
 SUFFIX = "_" + WHO if OTHER else ""
-OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (("IK_steel",) if WHO == "breche" else () if OTHER else ("IK_greystone", "IK_kwang"))
+OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (("IK_steel", "IK_dramatic") if WHO == "breche" else ("IK_countess",) if WHO == "severe" else () if OTHER else ("IK_greystone", "IK_kwang"))
 
 
 def fresh(name, factory, kind):
@@ -119,7 +126,7 @@ def chain_table(hero):
     """Chaînes : (nom, premier os, dernier os, but IK). La définition automatique d'Unreal ne reconnaît pas les os
     « mixamorig_ » du Fantassin ; les mêmes noms des deux côtés suffisent à les apparier."""
     m = "mixamorig_"
-    rows = [("Spine", m + "Spine", m + "Spine2", "") if hero else ("Spine", "spine_01", "spine_03", ""),
+    rows = [("Spine", m + "Spine", m + "Spine2", "") if hero else ("Spine", "spine_01", "spine_05", ""),
             ("Neck", m + "Neck", m + "Neck", "") if hero else ("Neck", "neck_01", "neck_02", ""),
             ("Head", m + "Head", m + "Head", "") if hero else ("Head", "head", "head", "")]
     for side, s in (("Left", "l"), ("Right", "r")):
@@ -199,6 +206,9 @@ def rigs():
 
 
 GESTES = {
+    "countess": """Primary_Attack_A_Normal Primary_Attack_B_Normal Primary_Attack_Normal Primary_Attack_A_Slow Primary_Attack_B_Slow Primary_Attack_Slow
+        Ability_E Ability_Q Ability_RMB Ability_R_target_transition Ability_Ultimate Attack_Melee_Air Cast Death Hitreact_Fwd Knock_Bwd LevelStart Jump_Start Jump_Land TravelMode_Start""".split(),
+    "dramatic": ["SK_DramaticDeath_06", "SK_DramaticDeath_10"],
     "greystone": """Idle Jog_Fwd Jog_Fwd_Start Jog_Fwd_Stop TravelMode_Fwd TravelMode_Fwd_Start TravelMode_Fwd_Stop
         Attack_A_Fast Attack_A_Med Attack_A_Slow Attack_A_Slow_Recovery Attack_B_Fast Attack_B_Med Attack_B_Slow Attack_B_Slow_Recovery
         Attack_C_Fast Attack_C_Med Attack_C_Slow Attack_C_Slow_Recovery Attack_D_Fast Attack_D_Med Attack_D_Slow Attack_D_Slow_Recovery

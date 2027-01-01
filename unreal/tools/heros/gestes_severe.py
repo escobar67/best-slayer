@@ -1,4 +1,4 @@
-"""Gestes de Sévère, pris à Gideon (Paragon) : composition et cuisson, en Python ordinaire.
+"""Gestes de Sévère, pris à Gideon et, pour l’ultime, à la Comtesse (Paragon) : composition et cuisson, en Python ordinaire.
 
   BS_HEROS_GLB=<chr_severe_tripo_jeu.glb> python gestes_severe.py <BS_Packs/Saved/reciblage/severe> <clips_severe.json> <chiffres.json>
 Écrit cuit/<geste>.json (repris par recibler_packs.py > cuire). Mêmes noms, durées et instants d'impact que les gestes du modèle.
@@ -81,9 +81,9 @@ def bake(folder, out_json, notes):
     run = hands(run, np.stack([62 + 5 * np.sin(2 * a - 1.2), -16 + 6 * np.sin(a + 1), -22 + 9 * np.sin(2 * a - 1.2)], 1), np.stack([62 - 5 * np.sin(2 * a - 1.2), -10 + 6 * np.sin(a), -14 - 9 * np.sin(2 * a - 1.2)], 1))
     k.keep("Float", "Gideon TravelMode_Hover_Fwd, penché de 9°, bras en sillage", run, loop=True, feet=False)
 
-    def cut(name, stops, legs=0.55, rise=0.6, low=-24, high=26):
+    def cut(name, stops, legs=0.55, rise=0.6, low=-24, high=26, hero=None):
         """Morceau de Gideon remis en vol : bassin ramené au-dessus du point du héros, jambes rendues au vide pour la part `legs`."""
-        tracks = part(take(name), stops)
+        tracks = part(k.take(name, hero) if hero else take(name), stops)
         hang = sample(rest, clock(tracks), True)
         w = np.broadcast_to(legs, count(tracks))
         for bone in LEGS:
@@ -206,22 +206,20 @@ def bake(folder, out_json, notes):
     gather = bend(gather, "Hips", SPIN, sense * ramp(n, (0, 0), (0.16, -30), (0.58, 360)) - yaw)
     gather = hands(gather, left=np.stack([ramp(n, (0.40, 50), (0.60, 84)), ramp(n, (0.40, 20), (0.60, -2)), ramp(n, (0.40, 0), (0.60, 50))], 1), right=np.stack([ramp(n, (0.40, 50), (0.62, 84)), ramp(n, (0.40, 20), (0.62, -2)), ramp(n, (0.40, 0), (0.62, 50))], 1), w=ramp(n, (0.36, 0), (0.52, 1)))
     k.keep("kit__ult_windup", "Gideon Blackhole_Start, ramassé puis montée en vrille", gather, feet=False)
-    fall = cut("Cosmic_Rift", [(0, 0.60), (0.05, 0.69), (0.20, 0.80), (0.79, 1.15)], legs=0.3)
+    # Ability_RMB de la Comtesse : bras au ciel, puis tout le corps s'abat et se replie ; il remonte ensuite en s'ouvrant
+    fall = cut("Ability_RMB", [(0, 0.42), (0.09, 0.56), (0.20, 0.66), (0.34, 0.78), (0.79, 1.20)], legs=0.3, rise=0.8, low=-46, hero="countess")
     n = count(fall)
     top = {b: v[int(0.67 * FPS)][None] for b, v in gather.items()}
     fall = {b: between(np.repeat(top[b], n, 0), v, ramp(n, (0, 0), (0.09, 1))) for b, v in fall.items()}
-    fall = calm_hips(fall, ramp(n, (0, 0), (0.12, 0.7)))
-    fall = upright(fall, ramp(n, (0, 0), (0.09, 1.35), (0.22, 1.1), (0.40, 1.1), (0.70, 0)))
-    # bras ouverts, poussée des deux mains vers l'avant, buste qui recule du contrecoup, puis retour
-    for bone, deg in (("Hips", 6), ("Spine1", 16)):
-        fall = bend(fall, bone, SIDE, deg * ramp(n, (0.08, -0.5), (0.20, 1.2), (0.26, 1), (0.40, -1), (0.72, 0)))
-    fall = shift_y(fall, ramp(n, (0.08, 0), (0.20, 16), (0.26, 14), (0.40, -10), (0.75, 0)))
+    fall = calm_hips(fall, ramp(n, (0, 0), (0.12, 0.5)))
+    fall = bend(fall, "Neck", SIDE, -ramp(n, (0.05, 0), (0.12, 14), (0.40, 10), (0.70, 0)))      # le visage reste vers la cible
+    fall = shift_y(fall, ramp(n, (0.04, 0), (0.12, 18), (0.28, 12), (0.45, -6), (0.75, 0)))
     def spread(late):
-        """Bras grands ouverts : ils s'abattent, dépassent, remontent, redescendent ; jamais deux images pareilles."""
-        keys = lambda *v: ramp(n, *zip((0, 0.08 + late, 0.18 + late, 0.32 + late, 0.46 + late, 0.70), v))
-        return np.stack([keys(84, 88, 84, 88, 82, 66), keys(-2, 22, 6, -12, 2, 12), keys(50, 30, 46, 64, 44, 4)], 1)      # mains au-dessus des épaules : la robe les cacherait plus bas
-    fall = hands(fall, left=spread(0.0), right=spread(0.035), w=ramp(n, (0, 1), (0.50, 1), (0.76, 0)))
-    k.keep("kit__ultimate", "Gideon Cosmic_Rift, bras ouverts, poussée vers l'avant, contrecoup", settle(fall, 0.50), feet=False)
+        """Bras du ciel jusqu'en bas, loin du corps (la robe les cacherait), puis ils remontent à moitié."""
+        keys = lambda *v: ramp(n, *zip((0, 0.05 + late, 0.10 + late, 0.20 + late, 0.36 + late, 0.70), v))
+        return np.stack([keys(84, 96, 88, 78, 82, 66), keys(-2, 24, 26, 2, -8, 12), keys(50, 34, -18, -34, -6, 4)], 1)
+    fall = hands(fall, left=spread(0.0), right=spread(0.025), w=ramp(n, (0, 1), (0.42, 1), (0.72, 0)))
+    k.keep("kit__ultimate", "Comtesse Ability_RMB, bras du ciel au sol, corps replié, puis remontée", settle(fall, 0.50), feet=False)
     joins["élan de l'ultime vers ultime"] = gaps(k.at("kit__ult_windup", 0.67)[1], 0, k.at("kit__ultimate", 0)[1], 0)
 
     # --- plongée : elle reste en l'air et jette le coup vers le sol ---
