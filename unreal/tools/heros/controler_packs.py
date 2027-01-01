@@ -1093,7 +1093,16 @@ def bake(folder, out_json, notes):
     idle, run = take("Idle"), take("TravelMode_Fwd")
     still = sample(idle, [0.0])
     home = lambda span: sample(idle, np.arange(int(round(span * FPS)) + 1) / FPS - span, True)      # retour : finit sur l'image 0 de l'attente
-    keep("ual__Sword_Idle", "Greystone Idle", idle[1], 30, True)
+    turn = 2 * np.pi * np.arange(len(idle[1][HAND])) / (len(idle[1][HAND]) - 1)      # respiration et balancement ajoutés, nuls sur l'image 0 : les retours des gestes finissent dessus
+    waves = max(1, int(round(idle[0] / 2.4)))
+    breath, sway = 0.5 - 0.5 * np.cos(waves * turn), np.sin(waves * turn)
+    planted = {s: pack.world(idle[1], idle[1])[M + s + "Foot"][:, :3].copy() for s in ("Left", "Right")}
+    alive = {b: v.copy() for b, v in idle[1].items()}
+    alive[M + "Hips"][:, :3] += np.stack([1.6 * sway, 0 * sway, -2.6 * breath], 1)
+    for bone, axis, deg in (("Spine", (1, 0, 0), -2.0 * breath), ("Spine2", (1, 0, 0), 3.5 * breath), ("Spine1", (0, 0, 1), 2.5 * sway), ("RightArm", (0, 1, 0), 4.0 * breath), ("LeftArm", (0, 1, 0), -4.0 * breath)):
+        alive = lean(pack, alive, M + bone, axis, deg)
+    idle = (idle[0], pack.reach(alive, planted))
+    keep("ual__Sword_Idle", "Greystone Idle, respiration et balancement amplifiés", idle[1], 30, True)
 
     # --- course ---
     span = 28 / FPS
@@ -1355,6 +1364,14 @@ def bake(folder, out_json, notes):
     fall = (fall[0], airy)
     spring = part(leap, [(0, 0), (leap[0], leap[0])])
     first = sample(fall, [0.0])
+    n = len(spring[HAND])
+    stance = {b: np.repeat(v, n, 0) for b, v in still.items()}                                               # départ de la garde, pieds au sol : le pack commence genoux sous le sol
+    soil = {s: pack.world(stance, stance)[M + s + "Foot"][:, :3].copy() for s in ("Left", "Right")}
+    stance[M + "Hips"][:, 2] -= ramp(n, (0, 20), (0.035, 24), (0.09, 0))
+    stance = pack.reach(stance, soil)
+    w = ramp(n, (0.05, 0), (0.17, 1))
+    for bone in [M + "Hips"] + [M + s + b for s in ("Left", "Right") for b in ("UpLeg", "Leg", "Foot", "ToeBase")]:
+        spring[bone] = between(stance[bone], spring[bone], w)
     w = ramp(len(spring[HAND]), (0.20, 0), (leap[0], 0.8))                                                   # le bras d'épée commence à redescendre en haut du saut
     for bone in (M + "RightArm", M + "RightForeArm", HAND):
         spring[bone] = between(spring[bone], np.repeat(first[bone], len(w), 0), w)

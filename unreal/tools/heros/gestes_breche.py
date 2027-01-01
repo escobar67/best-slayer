@@ -65,6 +65,15 @@ def bake(folder, out_json, notes):
         calm, w = sample(rest, clock(tracks) - end, True), ramp(count(tracks), (begin, 0), (end, 1))
         return {b: between(v, calm[b], w) for b, v in tracks.items()}
 
+    def stand(tracks, plant, begin, lift=11):
+        """Pieds plantés depuis `plant`, puis deux pas levés, l'un après l'autre, vers leur place de fin : aucun pied ne glisse."""
+        now, goals, f = feet(tracks), {}, int(round(plant * FPS))
+        for side, late in (("Left", 0.0), ("Right", 0.13)):
+            s = ramp(count(tracks), (begin + late, 0), (begin + late + 0.17, 1))[:, None]
+            held = now[side][f] + s * (now[side][-1] - now[side][f]) + np.array([0, 0, lift]) * np.sin(np.pi * s)
+            goals[side] = np.where(np.arange(count(tracks))[:, None] < f, now[side], held)
+        return pack.reach(tracks, goals)
+
     def enter(tracks, first, span):
         n = count(tracks)
         return {b: between(np.repeat(first[b][-1:], n, 0), v, ramp(n, (0, 0), (span, 1))) for b, v in tracks.items()}
@@ -309,7 +318,7 @@ def bake(folder, out_json, notes):
     fists = ramp(n, (0.25, 0), (0.275, 1), (0.48, 1), (0.70, 0))
     thud = ramp(n, (0.30, 0), (0.37, 5), (0.45, 0))
     ult = place(ult, left=np.stack([46 + 0 * thud, 42 + 0 * thud, 11 + thud], 1), right=np.stack([46 + 0 * thud, 42 + 0 * thud, 11 + thud], 1), w=fists)      # écartés : ils se voient de dos
-    k.keep("kit__ultimate", "Steel GroundSmash_End, les deux poings plantés au sol, tête levée, bassin qui rebondit, redressé dès 0,50 s", settle(pack.reach(ult, ground), 0.62), impact=0.30, how="fixe")
+    k.keep("kit__ultimate", "Steel GroundSmash_End, les deux poings plantés au sol, tête levée, bassin qui rebondit, redressé dès 0,50 s", stand(settle(pack.reach(ult, ground), 0.62), 0.30, 0.60), impact=0.30, how="fixe")
     joins["élan de l'ultime (0,48) vers ultime (0,25)"] = gaps(k.at("kit__ult_windup", 0.48)[1], 0, k.at("kit__ultimate", 0.25)[1], 0)
 
     # --- réception de la plongée : le jeu l'ouvre sur l'image 0, sans fondu ; poings à un souffle du sol, choc, rebond du poids, puis garde ---
@@ -324,7 +333,7 @@ def bake(folder, out_json, notes):
         pound = bend(pound, bone, SIDE, -deg * down)
     thud = ramp(n, (0, 12), (0.035, 0), (0.06, 0), (0.13, 7), (0.21, 0))
     pound = place(pound, left=np.stack([48 + 0 * thud, 40 + 0 * thud, 11 + thud], 1), right=np.stack([48 + 0 * thud, 40 + 0 * thud, 11 + thud], 1), w=ramp(n, (0, 1), (0.27, 1), (0.52, 0)))
-    k.keep("kit__plunge_land", "Steel GroundSmash_End, deux poings au sol de part et d'autre, genoux pliés, tête levée, poids qui rebondit", settle(pack.reach(pound, ground), 0.42), impact=0.0, how="fixe")
+    k.keep("kit__plunge_land", "Steel GroundSmash_End, deux poings au sol de part et d'autre, genoux pliés, tête levée, poids qui rebondit", stand(settle(pack.reach(pound, ground), 0.42), 0.035, 0.38), impact=0.0, how="fixe")
 
     # --- coups reçus : pieds plantés, le buste part en arrière dès 0,05 s, puis dépasse vers l'avant ---
     n = int(round(0.3333 * FPS)) + 1

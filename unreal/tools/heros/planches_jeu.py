@@ -53,7 +53,7 @@ def main(source, target):
 
 # planche d'une seule prise : [(moment, premier instant, nombre d'images, pas)], cadre
 WIDE = (60, 0, 1220, 720)
-SINGLE = [("course-arret", [("course", 0.4, 16, 2), ("arrêt", 0.0, 16, 1)], BOX), ("combo", [("combo", 0.13, 32, 1)], BOX), ("coup-montant", [("coup montant", 0.4, 32, 1)], BOX),
+SINGLE = [("attente", [("attente", 0.0, 16, 3)], BOX), ("saut", [("saut", 0.07, 32, 1)], BOX), ("lancer", [("lancer", 0.07, 24, 1)], BOX), ("dash", [("dash", 0.03, 16, 1)], BOX), ("course-arret", [("course", 0.4, 16, 2), ("arrêt", 0.0, 16, 1)], BOX), ("combo", [("combo", 0.13, 32, 1)], BOX), ("coup-montant", [("coup montant", 0.4, 32, 1)], BOX),
           ("charge", [("charge", 1.67, 24, 1)], BOX), ("dash-attaque", [("attaque après dash", 0.03, 24, 1)], BOX), ("vrille", [("vrille", 0.9, 32, 1)], WIDE),
           ("plongee", [("plongée", 0.4, 24, 1)], WIDE), ("ultime", [("ultime dégagé", 0.1, 32, 1)], WIDE),
           ("touche-mort", [("touché lourd", 0.07, 16, 1), ("mort", 0.07, 24, 2)], LATE_BOX), ("touche", [("touché léger", 0.07, 16, 1)], BOX)]
@@ -99,7 +99,7 @@ def single(source, target, take, prefix):
 
 # prise courte (filmer_heros.py > COURTE) : une ligne de 8 images par suite, partie du geste nommé quand il y en a un
 TIGHT = (290, 190, 750, 604)
-SHORT = [("attente-vol", [("attente", None, 0, 8, 7), ("course", None, 0.1, 16, 3), ("arrêt", None, 0.1, 8, 3)]), ("combo", [("combo", "kit__combo_1", 0, 32, 1)]),
+SHORT = [("attente", [("attente", None, 0, 16, 4)]), ("attente-vol", [("attente", None, 0, 8, 7), ("course", None, 0.1, 16, 3), ("arrêt", None, 0.1, 8, 3)]), ("combo", [("combo", "kit__combo_1", 0, 32, 1)]),
          ("charge", [("charge", None, 0.37, 8, 5), ("charge", "kit__charge_release", -0.1, 24, 1)]),
          ("competence-dash", [("compétence", None, 0.1, 16, 1), ("dash", None, 0.07, 16, 2), ("attaque après dash", None, 0.07, 24, 1)]),
          ("saut-plongee", [("saut", None, 0.1, 16, 3), ("plongée", None, 0.4, 24, 1)]), ("ultime", [("ultime dégagé", None, 0.1, 40, 1)]),

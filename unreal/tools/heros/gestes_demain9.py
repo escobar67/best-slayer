@@ -65,6 +65,21 @@ def bake(folder, out_json, notes):
     rest = ((n - 1) / FPS, closed(pack.reach(pose, planted)))
     still = lambda n: {b: np.repeat(v, n, 0) for b, v in sample(rest, [0.0]).items()}
 
+    # --- charge tenue : ramassée comme un ressort, le poids passe d'un pied à l'autre, les mains tremblent sous l'énergie ---
+    low = pack.model_clip("Crouch_Idle_Loop", FPS)[1]
+    m = count(low)
+    c = 2 * np.pi * np.arange(m) / (m - 1)
+    beat = max(1, int(round((m - 1) / FPS / 0.9)))
+    down = {s: np.repeat(v[:1], m, 0) for s, v in feet(low).items()}
+    low = shift(low, x=3.5 * np.sin(beat * c), y=2.0 * np.sin(beat * c + 1.2), z=-3 + 3.0 * np.sin(2 * beat * c))
+    low = bend(low, "Hips", ROLL, 3.0 * np.sin(beat * c))
+    low = bend(low, "Spine1", SPIN, 7.0 * np.sin(beat * c - 0.5))
+    low = bend(low, "Spine1", SIDE, 4.0 * np.sin(2 * beat * c - 0.8))
+    buzz = 1.2 * np.sin(9 * beat * c)
+    low = hand(low, "Left", np.stack([46 + 2 * np.sin(beat * c) + buzz, -8 + 3 * np.sin(beat * c - 0.6), -22 + 4 * np.sin(2 * beat * c - 0.9) + buzz], 1))
+    low = hand(low, "Right", np.stack([46 - 2 * np.sin(beat * c) - buzz, -8 - 3 * np.sin(beat * c - 0.6), -22 + 4 * np.sin(2 * beat * c - 1.3) - buzz], 1))
+    k.keep("Crouch_Idle_Loop", "accroupi du modèle, poids qui passe d'un pied à l'autre, bras ouverts qui tremblent", closed(pack.reach(low, down)), loop=True)
+
     def settle(tracks, begin):
         end = clock(tracks)[-1]
         calm, w = sample(rest, clock(tracks) - end, True), ramp(count(tracks), (begin, 0), (end, 1))
@@ -117,6 +132,23 @@ def bake(folder, out_json, notes):
     leap = {b: between(between(v, np.repeat(top[b], n, 0), ramp(n, (0.15, 0), (0.29, 1))), np.repeat(down[b], n, 0), ramp(n, (0.34, 0), (0.5, 1))) for b, v in leap.items()}
     k.keep("kit__jump_start", "Greystone Jump_Start puis Jump_Apex : étiré, ramassé au sommet, jambes qui descendent", leap, feet=False)
     joins["saut (fin) vers en l'air"] = gaps(k.at("kit__jump_start", 0.5)[1], 0, k.at("Jump_Loop", 0)[1], 0)
+
+    # --- compétence : salto avant groupé, un tour complet, reçu sur ses pieds (le clip du modèle s'arrêtait la tête en bas) ---
+    n = int(round(0.55 * FPS)) + 1
+    flip = still(n)
+    stood = feet(flip)
+    flip = shift(flip, z=ramp(n, (0, 0), (0.07, -20), (0.12, 2), (0.27, 46), (0.43, -6), (0.47, -24), (0.55, -8)))
+    flip = pack.reach(flip, {s: v + np.stack([0 * clock(flip), 0 * clock(flip), 60 * ramp(n, (0.10, 0), (0.18, 1), (0.36, 1), (0.43, 0))], 1) for s, v in stood.items()})
+    ball = ramp(n, (0.10, 0), (0.20, 1), (0.34, 1), (0.43, 0))
+    flip = {b: between(v, np.repeat(top[b], n, 0), ball) if b in LEGS else v for b, v in flip.items()}
+    for side, thigh, shin in (("Left", -42, 52), ("Right", -30, 48)):
+        flip = bend(bend(flip, side + "UpLeg", SIDE, thigh * ball), side + "Leg", SIDE, shin * ball)
+    flip = bend(flip, "Spine1", SIDE, ramp(n, (0, 0), (0.07, 16), (0.13, -8), (0.20, 34), (0.34, 34), (0.43, 10), (0.47, 18), (0.55, 4)))
+    flip = bend(flip, "Head", SIDE, 24 * ball)
+    flip = hand(flip, "Left", np.stack([ramp(n, (0.07, 46), (0.20, 24), (0.34, 24), (0.44, 62)), ramp(n, (0.07, -24), (0.13, 20), (0.20, 34), (0.34, 34), (0.44, -4)), ramp(n, (0.07, -30), (0.13, 50), (0.20, -22), (0.34, -22), (0.44, 6))], 1), ramp(n, (0, 0), (0.05, 1), (0.46, 1), (0.55, 0.2)))
+    flip = hand(flip, "Right", np.stack([ramp(n, (0.07, 46), (0.20, 24), (0.34, 24), (0.45, 62)), ramp(n, (0.07, -24), (0.13, 20), (0.20, 34), (0.34, 34), (0.45, -10)), ramp(n, (0.07, -30), (0.13, 50), (0.20, -22), (0.34, -22), (0.45, -4))], 1), ramp(n, (0, 0), (0.05, 1), (0.46, 1), (0.55, 0.2)))
+    flip = bend(flip, "Hips", SIDE, ramp(n, (0.10, 0), (0.43, 360)))
+    k.keep("kit__skill_out", "salto avant groupé sur les pieds de l'attente, un tour complet, réception fléchie", flip)
 
     # --- piqué : coup de pied sauté en diagonale ; la ligne va de la main gauche (haut) au pied droit (bas, devant) ---
     n = int(0.5 * FPS) + 1

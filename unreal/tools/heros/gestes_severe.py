@@ -127,8 +127,8 @@ def bake(folder, out_json, notes):
         keys = lambda v: ramp(n, *zip(at, v))
         tracks = hands(tracks, right=np.stack([keys(x), keys(y), keys(z)], 1), w=ramp(n, (0.02, 0), (0.08, 1), (0.27, 1), (0.54, 0)))
         return hands(tracks, left=np.stack([0 * clock(tracks) + rear[0], ramp(n, (0.05, 6), (0.20, rear[1])), ramp(n, (0.05, -14), (0.20, way * 12 - 16))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.54, 0)))
-    one = hands(one, right=(-40, 40, 58), w=ramp(n, (0, 0.5), (0.03, 1), (0.07, 1), (0.10, 0)))      # armé tenu deux images de plus
-    one = sweep(one, 1, (-40, 30, 76, 66), (40, 60, 20, -10), (58, 24, -40, -58), tilt=1.6, rear=(74, -26), at=(0.07, 0.105, 0.18, 0.32))
+    one = hands(one, right=(-40, 40, 58), w=ramp(n, (0, 0.5), (0.03, 1), (0.045, 1), (0.08, 0)))      # armé, puis le bras est déjà dehors à l'impact
+    one = sweep(one, 1, (-40, 62, 84, 68), (40, 46, 8, -16), (58, 30, -24, -50), tilt=1.6, rear=(78, -26), at=(0.045, 0.102, 0.18, 0.32))
     one = bend(one, "RightHand", SPIN, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
     k.keep("kit__combo_1", "Gideon Primary_Attack_C, revers de la main droite", settle(one, 0.26), impact=0.102, how="fixe", feet=False)
 
@@ -219,7 +219,7 @@ def bake(folder, out_json, notes):
     def spread(late):
         """Bras grands ouverts : ils s'abattent, dépassent, remontent, redescendent ; jamais deux images pareilles."""
         keys = lambda *v: ramp(n, *zip((0, 0.08 + late, 0.18 + late, 0.32 + late, 0.46 + late, 0.70), v))
-        return np.stack([keys(84, 88, 84, 88, 82, 66), keys(-2, 22, 6, -12, 2, 12), keys(50, 8, -12, 28, 10, -14)], 1)
+        return np.stack([keys(84, 88, 84, 88, 82, 66), keys(-2, 22, 6, -12, 2, 12), keys(50, 30, 46, 64, 44, 4)], 1)      # mains au-dessus des épaules : la robe les cacherait plus bas
     fall = hands(fall, left=spread(0.0), right=spread(0.035), w=ramp(n, (0, 1), (0.50, 1), (0.76, 0)))
     k.keep("kit__ultimate", "Gideon Cosmic_Rift, bras ouverts, poussée vers l'avant, contrecoup", settle(fall, 0.50), feet=False)
     joins["élan de l'ultime vers ultime"] = gaps(k.at("kit__ult_windup", 0.67)[1], 0, k.at("kit__ultimate", 0)[1], 0)

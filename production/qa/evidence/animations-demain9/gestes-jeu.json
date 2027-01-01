@@ -9,6 +9,15 @@
    "secousse_main_cm": 0.1,
    "raccord_boucle_cm": 0.0
   },
+  "Crouch_Idle_Loop": {
+   "source": "accroupi du modèle, poids qui passe d'un pied à l'autre, bras ouverts qui tremblent",
+   "images_par_s": 60,
+   "duree_s": 2.9333,
+   "boucle": true,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 1.6,
+   "raccord_boucle_cm": 0.0
+  },
   "Jump_Loop": {
    "source": "Greystone Jump_Fall : jambes vers le sol, bras hauts",
    "images_par_s": 60,
@@ -25,6 +34,14 @@
    "boucle": false,
    "pied_le_plus_bas_cm": -4.58,
    "secousse_main_cm": 14.6
+  },
+  "kit__skill_out": {
+   "source": "salto avant groupé sur les pieds de l'attente, un tour complet, réception fléchie",
+   "images_par_s": 60,
+   "duree_s": 0.5667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 30.1
   },
   "kit__dive": {
    "source": "Kwang Knockback_Bwd retourné en coup de pied sauté, jambe droite tendue en diagonale",

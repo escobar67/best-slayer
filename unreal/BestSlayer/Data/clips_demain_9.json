@@ -5,11 +5,19 @@
    "meta": {},
    "loop": true
   },
+  "Crouch_Idle_Loop": {
+   "meta": {},
+   "loop": true
+  },
   "Jump_Loop": {
    "meta": {},
    "loop": true
   },
   "kit__jump_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__skill_out": {
    "meta": {},
    "loop": false
   },
