@@ -17,6 +17,16 @@
   Builds : `BSBuildForms`, `BSFormMatter`, `UBSBuildFormComponent`, module `formes`, aperçu `unreal/tools/formes-preview`. Restent : les cinq transformations de famille sans forme, métal et cristal sans vrai reflet.
   Impact : `vfx.json > clear_view`, hiérarchie des coups dans `BSAaaExtra`. Restent violets : icônes, portraits et lueur des modèles de Brèche et de Demain-9.
   Protocole réseau 119 (118 pris par la PR 586).
+- 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
+  `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
+  Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.
+- 2026-12-31, soir (Claude, fil « Ajouter les réglages du menu Échap », PR posée sur la 582) : **options au complet, et qui agissent dans le Play de l'éditeur.**
+  Sensibilité et luminosité existaient, mais l'image ne changeait pas en jouant depuis l'éditeur, et Échap y arrêtait la partie. Décisions S-34 à S-37.
+  Nouveaux : textures, décor lointain, éclairage, reflets, netteté, flou, compteur d'images/s, témoins de luminosité, vitesse verticale, axe horizontal, zone morte, son en arrière-plan.
+  En partie, le panneau se range à gauche et laisse voir le jeu. Deux relecteurs neufs : 6/10 puis 6,5/10 ; corrections de la seconde pas renotées.
+  Images : `production/qa/evidence/unreal-options-2026-12-31/` (interface dessinée au cloud sur une vraie capture du jeu). Témoins refaits par `unreal/tools/temoins_luminosite.py`.
+  Restent : DLSS/FSR, HDR, choix du moniteur, « Garder cet affichage ? » après un changement de fenêtre, libellés trop petits à 150 %.
+  **Jamais compilé avec MSVC ni vu en jeu : P101 à P104.**
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,

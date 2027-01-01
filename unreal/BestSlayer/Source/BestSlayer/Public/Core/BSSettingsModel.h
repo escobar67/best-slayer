@@ -129,6 +129,16 @@ struct FBSGameSettings
 	int32 Shadows = -1;
 	/** −1 suit la qualité d'ensemble, 0 bas, 1 moyen, 2 haut. */
 	int32 Effects = -1;
+	/** Mêmes valeurs qu'Effects, pour chaque poste que les joueurs règlent à part. */
+	int32 Textures = -1;
+	int32 ViewDistance = -1;
+	int32 Reflections = -1;
+	int32 GlobalLight = -1;
+	/** Accentuation des contours, 0 à 1 ; 0 : l'image du jeu. */
+	double Sharpness = 0.0;
+	/** Coupé au départ : il effaçait les ennemis quand la caméra tourne (DefaultEngine.ini). */
+	bool bMotionBlur = false;
+	bool bShowFps = false;
 
 	// Volumes, 0 à 1
 	double Master = 1.0;
@@ -137,12 +147,19 @@ struct FBSGameSettings
 	double Ambience = 0.9;
 	double Voices = 1.0;
 	double Interface = 0.8;
+	/** Le jeu s'entend encore quand une autre fenêtre est devant. */
+	bool bBackgroundSound = false;
 
 	// Jeu
 	/** Multiplicateurs de la sensibilité de base. */
 	double MouseSensitivity = 1.0;
 	double PadSensitivity = 1.0;
+	/** Vitesse de haut en bas, par rapport à celle de gauche à droite. */
+	double VerticalLook = 1.0;
 	bool bInvertY = false;
+	bool bInvertX = false;
+	/** Part de la course d'un stick qui ne fait rien : un stick usé ne dérive pas. */
+	double StickDeadZone = 0.2;
 	double ScreenShake = 1.0;
 	double Vibration = 1.0;
 	bool bHitstop = true;
@@ -186,6 +203,15 @@ struct FBSGameSettings
 	int32 Language = 0;
 };
 
+/** Ce que les réglages font de la caméra : facteurs signés, à multiplier par la vitesse de base. Un seul calcul pour tous les modes de jeu. */
+struct FBSLookScale
+{
+	float MouseX = 1.f;
+	float MouseY = 1.f;
+	float PadX = 1.f;
+	float PadY = 1.f;
+};
+
 namespace BSSettingsModel
 {
 	constexpr int32 FileVersion = 1;
@@ -221,6 +247,13 @@ namespace BSSettingsModel
 		V.Flag("video", "glow", S.bGlow);
 		V.Whole("video", "shadows", S.Shadows, -1, 2);
 		V.Whole("video", "fx_quality", S.Effects, -1, 2);
+		V.Whole("video", "textures", S.Textures, -1, 2);
+		V.Whole("video", "view_distance", S.ViewDistance, -1, 2);
+		V.Whole("video", "reflections", S.Reflections, -1, 2);
+		V.Whole("video", "global_light", S.GlobalLight, -1, 2);
+		V.Number("video", "sharpness", S.Sharpness, 0.0, 1.0);
+		V.Flag("video", "motion_blur", S.bMotionBlur);
+		V.Flag("video", "show_fps", S.bShowFps);
 
 		V.Number("audio", "master", S.Master, 0.0, 1.0);
 		V.Number("audio", "music", S.Music, 0.0, 1.0);
@@ -230,10 +263,14 @@ namespace BSSettingsModel
 		V.Number("audio", "ui", S.Interface, 0.0, 1.0);
 		V.Flag("audio", "mono", S.bMono);
 		V.Flag("audio", "night_mode", S.bNight);
+		V.Flag("audio", "background", S.bBackgroundSound);
 
 		V.Number("gameplay", "mouse_sensitivity", S.MouseSensitivity, 0.1, 3.0);
 		V.Number("gameplay", "gamepad_sensitivity", S.PadSensitivity, 0.1, 3.0);
+		V.Number("gameplay", "vertical_look", S.VerticalLook, 0.3, 2.0);
 		V.Flag("gameplay", "invert_y", S.bInvertY);
+		V.Flag("gameplay", "invert_x", S.bInvertX);
+		V.Number("gameplay", "stick_dead_zone", S.StickDeadZone, 0.05, 0.5);
 		V.Number("gameplay", "screen_shake", S.ScreenShake, 0.0, 1.0);
 		V.Number("gameplay", "vibration", S.Vibration, 0.0, 1.0);
 		V.Flag("gameplay", "hitstop", S.bHitstop);
@@ -269,6 +306,8 @@ namespace BSSettingsModel
 	/** Accès par clé « section/nom ». Faux si la clé n'existe pas ou si la valeur est du mauvais type. */
 	BESTSLAYER_API bool Set(FBSGameSettings& S, const std::string& Key, const FBSSaveValue& Value);
 	BESTSLAYER_API FBSSaveValue Get(const FBSGameSettings& S, const std::string& Key);
+
+	BESTSLAYER_API FBSLookScale LookOf(const FBSGameSettings& S);
 
 	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser MaxLines lignes (4K en 1080 : 0,5). */
 	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines = RenderHeight);

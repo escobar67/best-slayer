@@ -49,6 +49,8 @@ namespace BSCoreMenuBridge
 
 	// --- Moteur (BSCoreMenuBridgeEngine.cpp) ----------------------------------------------------------------------------
 	BESTSLAYER_API FBSMenuSettings LoadSettings();
+	/** Caméra voulue par l'écran des options, avant même que ses choix soient écrits. */
+	BESTSLAYER_API FBSLookScale LookOf(const FBSMenuSettings& Menu);
 	/** Ce PC, vu par la page vidéo : fenêtres possibles, rayons, mesure et profils. */
 	BESTSLAYER_API FBSMenuMachine MachineFor(const UBSSettingsSubsystem& Owner);
 	/** Celles du moment. */

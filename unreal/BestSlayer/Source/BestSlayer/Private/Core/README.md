@@ -32,7 +32,7 @@ Fichiers du joueur : `Saved/Profil/` (`profile.json` et ses secours, `settings.j
 
 Un seul sens de stick mis sur un bouton : les autres passent par `UBSStickSideModifier`, posé après la zone morte ; ils restent progressifs.
 
-Libellés sans clé de traduction (« Confort », « Selon la qualité », « Échelle de rendu 3D… ») : à ajouter à `assets/i18n` avec les autres textes en
+Libellés sans clé de traduction (« Confort », « Échelle de rendu 3D… ») : à ajouter à `assets/i18n` avec les autres textes en
 dur des menus.
 
 Écran de fin : `GetStore().GetLastReport()` garde le bilan de maîtrise jusqu'à la partie suivante ; `BSCoreMenuBridge::ToMenu` le met en forme.
@@ -60,6 +60,13 @@ Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enferme
 ## Réglages gardés, sans ligne ni effet
 
 `UiScale` et `bDamageCap` : abandonnés sous Unreal, raisons dans `unreal/DECISIONS.md` (S-27). `Language` agit : `BSLangueLoader` applique la langue au lancement et à chaque changement.
+
+## Image : jeu et éditeur
+
+`OwnsImage()` : l'image suit le joueur, Play de l'éditeur compris. `OwnsWindow()` : en plus la fenêtre et `GameUserSettings.ini`, jamais dans l'éditeur.
+Dans le Play, les paliers passent par `Scalability::SetQualityLevels` et tout ce qui est touché est rendu à la fermeture du dernier Play (`BorrowEditorImage`, `ReturnEditorImage`).
+Une variable de console posée ailleurs que par `SetVariable` ne serait pas rendue.
+Souris et stick : `BSSettingsModel::LookOf` donne les quatre facteurs signés (vitesse, hauteur, axes inversés), à ne pas recalculer.
 
 ## Écritures et à-coups
 
