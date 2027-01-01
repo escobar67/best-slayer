@@ -45,6 +45,9 @@ struct BESTSLAYER_API FBSModelEntry
 	 */
 	FString PackPath;
 	FString PackSidecar;
+	/** Relâché de charge du pack (`clip_pack > charge_pose`) : avance et fondu propres à son clip ; négatif = ceux du modèle. */
+	float PackReleaseLeadS = -1.f;
+	float PackReleaseBlendS = -1.f;
 	/** Traînée de lumière de chaque coup du pack (`slashes`) : sens (1 = vers la droite, -1 = vers la gauche) et pente en degrés. */
 	TMap<FString, FVector2D> PackSlashes;
 	/** Héros du roster seulement (vide pour le Fantassin, qui a `hero_clips` à la racine). */

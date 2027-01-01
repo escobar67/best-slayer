@@ -220,7 +220,12 @@
 			"clips_sidecar": "SourceArt/characters/chr_breche_tripo_jeu.clips.json",
 			"clip_pack": {
 				"_doc": "Gestes repris de Steel (Paragon, licence Unreal) : tools/heros/gestes_breche.py. Absents du dépôt ; sans eux, les gestes du modèle jouent (kit__guard_hold manque alors : la garde reprend l'attente) et la course vient de Data/gaits.",
-				"path": "AnimationsParagon/breche", "sidecar": "Data/clips_breche.json"
+				"path": "AnimationsParagon/breche",
+				"charge_pose": {
+					"_doc": "L'onde et l'arrêt sur image partent avec le signal : le relâché du pack s'ouvre sur sa pose d'impact, sans fondu, sinon l'arrêt fige le poing encore armé. Le clip du modèle garde son avance.",
+					"release_lead_s": 0.0,
+					"release_blend_s": 0.0
+				}, "sidecar": "Data/clips_breche.json"
 			},
 			"hero_clips": {
 				"idle": "Idle_Shield_Loop",
@@ -244,11 +249,6 @@
 				"run_stop": "kit__run_stop",
 				"charge": "kit__charge_hold",
 				"charge_release": "kit__charge_release",
-				"charge_pose": {
-					"_doc": "L'onde et l'arrêt sur image partent avec le signal : le relâché s'ouvre sur sa pose d'impact, sans fondu, sinon l'arrêt fige le poing encore armé.",
-					"release_lead_s": 0.0,
-					"release_blend_s": 0.0
-				},
 				"skill": "kit__guard_up",
 				"skill_alt": "kit__skill_throw",
 				"jump_cancel": "kit__leap",

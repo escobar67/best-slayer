@@ -107,9 +107,10 @@ def hero(who):
         if clips.get("pause_finisher"):
             strike(who, who, scale, "retardement", before[:5] + swing(clips["pause_finisher"], phases[2]))
         led("elan", clips["dash_attack"], holds["dash_attack"], lead)
-        by = (clips.get("charge_pose") or {}).get("release_lead_s", lead)
+        pose = clips.get("charge_pose") or {}
+        by, blend = pose.get("release_lead_s", lead), pose.get("release_blend_s", 0.1)
         clip = clips["charge_release"]
-        strike(who, who, scale, "charge", [rest, ("A", clips["charge"], 0, 1, 0.5, 0.15, 1), ("C", clip, max(impact.get(clip, 0) - by, 0), 1, holds["charge_release"], 0.1)])
+        strike(who, who, scale, "charge", [rest, ("A", clips["charge"], 0, 1, 0.5, 0.15, 1), ("C", clip, max(impact.get(clip, 0) - by, 0), 1, holds["charge_release"], blend)])
         led("competence", clips["skill"], holds["skill"], lead)
         for key, name in (("skill_alt", "competence_2"), ("jump_cancel", "saut"), ("ult_step", "ultime_pas"), ("plunge", "plongeon")):
             if clips.get(key):

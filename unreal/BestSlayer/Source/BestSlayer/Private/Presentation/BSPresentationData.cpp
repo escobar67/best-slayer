@@ -185,6 +185,11 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 			{
 				Str(Pack, TEXT("path"), E.PackPath);
 				Str(Pack, TEXT("sidecar"), E.PackSidecar);
+				if (const TSharedPtr<FJsonObject> Pose = Child(Pack, TEXT("charge_pose")))
+				{
+					Num(Pose, TEXT("release_lead_s"), E.PackReleaseLeadS);
+					Num(Pose, TEXT("release_blend_s"), E.PackReleaseBlendS);
+				}
 				if (const TSharedPtr<FJsonObject> Slashes = Child(Pack, TEXT("slashes")))
 				{
 					for (const auto& Cut : Slashes->Values)

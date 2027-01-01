@@ -1,5 +1,6 @@
 #include "Presentation/BSRosterPresenter.h"
 
+#include "Animation/AnimSequence.h"
 #include "Animation/BSAnimationData.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossLogic.h"
@@ -57,6 +58,14 @@ void UBSRosterPresenter::Start(UBSModelPresenter& InPresenter)
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("%s : animateur : %s"), *GetNameSafe(Body), *Error);
+	}
+	// Le clip du pack a son propre calage : il ne vaut que si ce clip est bien là
+	const FString* Release = Model->Roster.Clips.Find(TEXT("charge_release"));
+	const FString PackRelease = Release && Model->PackReleaseLeadS >= 0.f ? Model->PackObjectPath(*Release) : FString();
+	if (!PackRelease.IsEmpty() && LoadObject<UAnimSequence>(nullptr, *PackRelease, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		Config.ReleaseLeadS = Model->PackReleaseLeadS;
+		if (Model->PackReleaseBlendS >= 0.f) { Config.ReleaseBlendS = Model->PackReleaseBlendS; }
 	}
 	Animator = MakeUnique<FBSRosterAnimator>(Config);
 	if (UBSClipAnimInstance* Instance = InPresenter.Anim())
