@@ -692,6 +692,8 @@ int main(int Argc, char** Argv)
 		{"jeu_demain_ultime", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); DemainUltimate(S, C, Z0, 0.f); }, {}},
 		{"jeu_demain_coup", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); DemainKick(S, C, Z0, F, 0, false); }, {}},
 		{"jeu_demain_coup_2", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); DemainKick(S, C, Z0, F, 1, false); }, {}},
+		{"jeu_severe_coup_2", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); const FVector Palm = FVector(0, 0, 135) + F * 45.0 + BSVfxMath::Yaw(F, -90.f) * 42.0; SevereCast(S, C, Z0, F, false, false, &Palm); }, {}},
+		{"jeu_breche_belier", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); BrecheRam(S, C, Z0, F); }, {}},
 		{"jeu_severe_onde", {.08f, .2f, .4f, .6f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); SevereWave(S, C, Z0, F, 1000.f, 40.f, .4f, false); }, {}},
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},

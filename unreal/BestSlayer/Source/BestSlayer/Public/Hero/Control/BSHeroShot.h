@@ -116,6 +116,9 @@ struct BESTSLAYER_API FBSHeroShotInput
 	FVector HeroPosM = FVector::ZeroVector;
 	/** Décalage du corps visuel pendant la séquence (monde, mètres). */
 	FVector BodyOffsetM = FVector::ZeroVector;
+	/** Bassin du mort par rapport à ses pieds simulés (monde, mètres) : le plan de mort cadre le corps où il est tombé. */
+	bool bHasPelvis = false;
+	FVector PelvisOffsetM = FVector::ZeroVector;
 	float HeroYawDeg = 0.f;
 	float CameraYawDeg = 0.f;
 	/** Temps de la séquence du héros ; négatif : elle ne joue plus, la caméra compte seule. */

@@ -563,6 +563,16 @@ bool ABSVfxWorld::BrecheFistPose(int32 Hand, FVector& Out) const
 	return true;
 }
 
+bool ABSVfxWorld::HeroHand(bool bLeft, FVector& Out) const
+{
+	const ACharacter* Body = Cast<ACharacter>(HeroPawn.Get());
+	const USkeletalMeshComponent* Skin = Body ? Body->GetMesh() : nullptr;
+	const FName Bone = bLeft ? FName(TEXT("mixamorig_LeftHand")) : FName(TEXT("mixamorig_RightHand"));
+	if (!Skin || Skin->GetBoneIndex(Bone) == INDEX_NONE) { return false; }
+	Out = Skin->GetBoneLocation(Bone);
+	return true;
+}
+
 FVector ABSVfxWorld::SevereHand() const
 {
 	const UBSSevereKitComponent* Kit = Severe.Get();
@@ -1222,8 +1232,13 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	{
 	case EBSSevereEventKind::CrescentThrown:
 		// Coup 1 du bras droit, coup 2 du gauche : la flamme naît de la main qui frappe
-		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet() + BSVfxMath::Yaw(Event.Direction.GetSafeNormal2D(), 90.f) * (Event.Step == 0 ? 38.0 : Event.Step == 1 ? -38.0 : 0.0), Event.Direction, Event.Step >= 2, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
+	{
+		FVector Palm;
+		const bool bPalm = Event.Step <= 1 && HeroHand(Event.Step == 1, Palm);
+		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet() + BSVfxMath::Yaw(Event.Direction.GetSafeNormal2D(), 90.f) * (Event.Step == 0 ? 38.0 : Event.Step == 1 ? -38.0 : 0.0), Event.Direction,
+			Event.Step >= 2, UBSBuildFormComponent::Replaces(HeroPawn.Get()), bPalm ? &Palm : nullptr);
 		break;
+	}
 	case EBSSevereEventKind::CrescentSplit:
 		BSVfxRecipes::SevereSplit(Sim, Config, At, Event.Direction);
 		break;

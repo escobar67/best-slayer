@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01, après-midi (Claude, PR 595) : **défauts vus dans les films des héros corrigés.** Pendant l'arrêt sur image, le héros qui file reste à 40 cm au plus de sa capsule (`BSHitstopReturn::Held`, charge de Demain-9 qui sortait de l'image). La caméra de mort vise le bassin (`FBSHeroShotInput::PelvisOffsetM`), car les nouvelles morts tombent en arrière.
+  Coup 2 de Sévère : flamme née de la vraie main gauche. Bélier de Brèche : deux fois moins de débris, dalles sous la hanche. Aiguilles d'Élan de Demain-9 plus courtes et plus écartées (`vfx.json > demain_9 > charge`). Ultimes : recul de caméra en 0,28 s (Sévère) et 0,22 s (Demain-9) au lieu de 0,08.
+  Cloud : 12 modules verts. Restent à voir en jeu sur le PC. Connu : pose de plongée de Brèche visible deux images seulement quand elle plonge de bas ; pieds qui glissent (Sévère après sa compétence, Fantassin à l'atterrissage).
 - 2027-01-01, nuit (Claude, PR 595) : **gestes des quatre héros refaits** avec les packs gratuits d'Epic : Fantassin 25, Sévère 22, Brèche 16, Demain-9 7. Fichiers sur le PC seulement ; sans eux, chaque héros garde ses anciens gestes.
   Outils : `unreal/tools/heros/gestes_severe.py`, `gestes_breche.py`, `gestes_demain9.py`. Calage d'un relâché propre au pack : `presentation.json > clip_pack > charge_pose`. Arrêt sur image : un clip lancé sans fondu prend sa pose tout de suite (`BSModelPresenter`).
   **Gel corrigé** : une montée de niveau pendant la mort du héros mettait la partie en pause en pleine chute ; les cartes attendent son retour (`UBSProgressionSubsystem::SendQueued`).

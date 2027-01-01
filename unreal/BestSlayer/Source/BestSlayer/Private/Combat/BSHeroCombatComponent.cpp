@@ -979,6 +979,7 @@ void UBSHeroCombatComponent::UpdateFrozen()
 			continue;
 		}
 		const FVector SimWorld = Mesh->GetAttachParent()->GetComponentTransform().TransformPosition(F.RelativeLocation);
+		const FVector HeldAt = BSHitstopReturn::Held(F.FrozenWorld, SimWorld, Mesh->GetOwner() == GetOwner());
 		if (bFrozenNow && !F.bReleased)
 		{
 			// La cible encaisse : elle tremble dans l'axe du coup (feedback.json > hitstop_freeze)
@@ -988,14 +989,14 @@ void UBSHeroCombatComponent::UpdateFrozen()
 				Offset = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Config.Impact.PunchM, Config.FreezeShakeM, Config.FreezeShakeHz) * Cm);
 			}
 			// Position ET orientation figées : un coup enchaîné qui tourne l'acteur ne fait pas pivoter le corps gelé
-			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Offset, F.FrozenRotation);
+			Mesh->SetWorldLocationAndRotation(HeldAt + Offset, F.FrozenRotation);
 			continue;
 		}
 		if (!F.bReleased)
 		{
 			F.bReleased = true;
 			F.ReleasedAt = Now;
-			F.GapAtRelease = (F.FrozenWorld - SimWorld) / Cm;
+			F.GapAtRelease = (HeldAt - SimWorld) / Cm;
 			Mesh->bPauseAnims = false;
 			Mesh->SetRelativeRotation(F.RelativeRotation); // l'orientation reprend tout de suite, le corps glisse en place
 		}

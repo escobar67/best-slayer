@@ -243,6 +243,13 @@ FBSHeroShotInput UBSHeroLensComponent::Read(const APlayerController& Player) con
 	const UBSHeroEntranceComponent* Show = Entrance.Get();
 	In.HeroPosM = HeroLensFeetM(*Hero);
 	In.BodyOffsetM = Show->GetBodyOffsetM();
+	const USkeletalMeshComponent* Body = Hero->GetMesh();
+	const FName Pelvis(TEXT("mixamorig_Hips"));
+	if (Body && Body->GetBoneIndex(Pelvis) != INDEX_NONE)
+	{
+		In.bHasPelvis = true;
+		In.PelvisOffsetM = Body->GetBoneLocation(Pelvis) * (1.0 / HeroLensCm) - In.HeroPosM;
+	}
 	In.HeroYawDeg = static_cast<float>(Hero->GetActorRotation().Yaw);
 	In.CameraYawDeg = static_cast<float>(Cam->GetComponentRotation().Yaw);
 	In.SequenceTimeS = Show->GetShow().IsPlaying() ? Show->GetShow().GetTimeS() : -1.f;

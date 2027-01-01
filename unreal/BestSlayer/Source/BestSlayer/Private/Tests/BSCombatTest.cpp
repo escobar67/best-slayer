@@ -708,6 +708,9 @@ BS_TEST(FBSCombatShakeKickTest, "BestSlayer.Combat.Feel.ShakeAndKickEnvelopes")
 
 	BS_NEAR("Retour du corps figé : rien d'un coup", BSHitstopReturn::Remaining(FVector(0.3, 0, 0), 0.f, 0.08f, 1.5f).X, 0.3, 1e-6);
 	BS_NEAR("Retour du corps figé : fini en 80 ms", BSHitstopReturn::Remaining(FVector(0.3, 0, 0), 0.08f, 0.08f, 1.5f).Size(), 0.0, 1e-6);
+	BS_NEAR("Gel : le héros qui file reste à 40 cm de sa capsule", BSHitstopReturn::Held(FVector(0, 0, 0), FVector(278, 0, 0), true).X, 238.0, 1e-6);
+	BS_NEAR("Gel : près de sa capsule, le héros ne bouge pas", BSHitstopReturn::Held(FVector(0, 0, 0), FVector(30, 0, 0), true).Size(), 0.0, 1e-6);
+	BS_NEAR("Gel : la cible reste où elle a pris le coup", BSHitstopReturn::Held(FVector(0, 0, 0), FVector(278, 0, 0), false).Size(), 0.0, 1e-6);
 	BS_NEAR("Écart > 1,5 m : retour sec", BSHitstopReturn::Remaining(FVector(2.0, 0, 0), 0.f, 0.08f, 1.5f).Size(), 0.0, 1e-6);
 	BS_PASS;
 }

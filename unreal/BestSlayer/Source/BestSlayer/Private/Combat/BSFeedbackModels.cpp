@@ -123,6 +123,13 @@ namespace BSHitstopReturn
 		return FMath::Cos(FMath::Max(Elapsed, 0.0) * Turn) * PunchM * Fade;
 	}
 
+	FVector Held(const FVector& FrozenCm, const FVector& SimCm, bool bOwnBody)
+	{
+		const FVector Gap = FrozenCm - SimCm;
+		const double Far = Gap.Size();
+		return !bOwnBody || Far <= OwnLeadCm ? FrozenCm : SimCm + Gap * (OwnLeadCm / Far);
+	}
+
 	FVector Remaining(const FVector& GapAtRelease, float Elapsed, float ReturnS, float MaxM)
 	{
 		if (GapAtRelease.Size() > MaxM || ReturnS <= 0.f || Elapsed >= ReturnS)

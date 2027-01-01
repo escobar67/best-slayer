@@ -452,6 +452,23 @@ BS_TEST(FBSHeroSequenceCameraTest, "BestSlayer.HeroSequence.RemiseSansSaut")
 	BS_PASS;
 }
 
+// Une chute en arrière reste cadrée : le regard tombe sur le bassin, pas sur le sol vide devant les pieds.
+BS_TEST(FBSHeroDeathPelvisTest, "BestSlayer.HeroSequence.MortCadreLeCorps")
+{
+	FBSHeroSequenceCamera Cam;
+	Cam.Setup(SeqShots(SeqHeroes[0]));
+	FBSHeroShotInput In = SeqInput();
+	Cam.Begin(EBSHeroPhase::Death, EBSHeroShotMode::Full, false, In, SeqNoWall);
+	In.bHasPelvis = true;
+	In.PelvisOffsetM = FVector(-1.3, 0.2, 0.2);
+	for (int32 I = 0; I < 300; ++I) { Cam.Tick(SeqDt, In, SeqNoWall); }
+	const FVector Body = In.HeroPosM + In.PelvisOffsetM;
+	const FVector Eye = Cam.GetView().PosM;
+	const FVector Look = Cam.GetView().Rot.Rotate(FVector(1.0, 0.0, 0.0));
+	BS_TRUE("le corps est au centre de l'image", FVector::DotProduct(Look, (Body - Eye).GetSafeNormal()) > 0.995);
+	BS_PASS;
+}
+
 BS_TEST(FBSHeroDeathCameraTest, "BestSlayer.HeroSequence.MortPuisRelance")
 {
 	FBSHeroSequenceCamera Cam;
