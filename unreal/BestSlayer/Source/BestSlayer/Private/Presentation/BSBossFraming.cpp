@@ -41,6 +41,10 @@ namespace
 	constexpr float FramingPeakSlackM = 0.1f;
 	/** Sommet d'un boss au repos, en part de sa capsule. */
 	constexpr float FramingRestTop = 1.2f;
+	/** Place des pieds du héros qui exécute, du centre (0) au bord bas de l'image (1). */
+	constexpr float FramingFeetShare = 0.74f;
+	/** Haut de la tête d'un boss à genoux, en part de la hauteur de son torse. */
+	constexpr float FramingKneelHead = 1.4f;
 	/** Sous cette part de bras, la descente n'est plus allongée : elle passerait trop loin sous le sol. */
 	constexpr float FramingLeastLeft = 0.3f;
 }
@@ -52,6 +56,29 @@ float FBSBossFraming::TiltDeg(const FView& View) const
 	const float Wanted = FramingElevationDeg(View.BossTopM - View.CameraHeightM, View.BossDistanceM) - TopOffDeg - View.PitchDeg;
 	const float Allowed = FramingElevationDeg(HeroKeepM - View.CameraHeightM, View.HeroDistanceM) + HeroOffDeg - View.PitchDeg;
 	return FMath::Clamp(FMath::Min(Wanted, Allowed), 0.f, MaxTiltDeg);
+}
+
+float FBSBossFraming::BetweenDeg(const FScene& Scene, const FShot& Shot, float RiseM, const FPoint& Point)
+{
+	float Back = 0.f;
+	float Height = 0.f;
+	FramingLens(Scene, Shot, Back, Height);
+	const float Half = FMath::Tan(FMath::DegreesToRadians((Scene.VerticalFovDeg + Shot.FovAddDeg) * 0.5f));
+	const auto Edge = [Half](float Share) { return FMath::RadiansToDegrees(FMath::Atan(Half * Share)); };
+	// Ses pieds en bas de l'image, le plus d'adversaire possible au-dessus ; puis le point frappé ne sort pas
+	const float Feet = FramingElevationDeg(RiseM - Height, Back) + Edge(FramingFeetShare);
+	const float There = FramingElevationDeg(Point.HeightM - Height, FMath::Max(Point.AheadM + Back, 0.5f)) - Edge(FramingFeetShare);
+	return FMath::Max(Feet, There) - Scene.PitchDeg;
+}
+
+void FBSBossFraming::Kneel(FScene& Scene, const FPoint& Chest)
+{
+	FPoint Head = Chest;
+	Head.HeightM = Chest.HeightM * FramingKneelHead;
+	if (Scene.TallM > 0.f) { Head.HeightM = FMath::Min(Head.HeightM, Scene.TallM); }
+	Scene.TallM = Head.HeightM;
+	Scene.Points.Reset();
+	Scene.Points.Add(Head);
 }
 
 bool FBSBossFraming::Project(const FScene& Scene, const FShot& Shot, const FPoint& Point, FVector2D& OutScreen)

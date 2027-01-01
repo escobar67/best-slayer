@@ -268,12 +268,12 @@ void UBSRosterPresenter::HandleBreche(const FBSBrecheEventInfo& BrecheEvent)
 	case EBSBrecheEventKind::Jump: Animator->OnMove(EBSRosterAnim::Jump); break;
 	case EBSBrecheEventKind::PlungeStart: Animator->OnMove(EBSRosterAnim::Plunge); break;
 	case EBSBrecheEventKind::PlungeLand: Animator->OnMove(EBSRosterAnim::PlungeLand); PropOpenS = 0.6f; break;
-	case EBSBrecheEventKind::UltWindup: Animator->OnMove(EBSRosterAnim::UltWindup, BrecheEvent.DurationS > 0.f ? BrecheEvent.DurationS : -1.f); break;
-	case EBSBrecheEventKind::UltRelease: Animator->OnMove(EBSRosterAnim::Ultimate); break;
+	case EBSBrecheEventKind::UltWindup: Animator->OnMove(EBSRosterAnim::UltWindup, BrecheEvent.DurationS > 0.f ? BrecheEvent.DurationS : -1.f); PropRaiseS = FMath::Max(BrecheEvent.DurationS, 0.5f) + 0.1f; PropSlamS = 0.f; break;
+	case EBSBrecheEventKind::UltRelease: Animator->OnMove(EBSRosterAnim::Ultimate); PropRaiseS = 0.f; PropSlamS = 0.5f; PropOpenS = 0.5f; break;
 	case EBSBrecheEventKind::ChargeCancel:
 	case EBSBrecheEventKind::AttackCancelled:
 	case EBSBrecheEventKind::PlungeCancel: Animator->OnReleased(); break;
-	case EBSBrecheEventKind::UltCancel: Animator->OnReleased(true); break;
+	case EBSBrecheEventKind::UltCancel: Animator->OnReleased(true); PropRaiseS = PropSlamS = 0.f; break;
 	default: break;
 	}
 	Flush();
@@ -496,6 +496,12 @@ void UBSRosterPresenter::TickProps()
 		// Vus de dos, les remparts cachaient les poings : ils s'ouvrent vite sur le coup et reviennent sans hâte
 		PropOpenS = FMath::Max(PropOpenS - Body->GetWorld()->GetDeltaSeconds(), 0.f);
 		PropOpen = FMath::FInterpTo(PropOpen, PropOpenS > 0.f ? 1.f : 0.f, Body->GetWorld()->GetDeltaSeconds(), PropOpenS > 0.f ? 24.f : 7.f);
+		// Ultime : la pierre obéit aux poings. Elle monte avec eux, puis tombe d'un bloc et reste plantée un instant
+		const float PropDt = Body->GetWorld()->GetDeltaSeconds();
+		PropRaiseS = FMath::Max(PropRaiseS - PropDt, 0.f);
+		PropSlamS = FMath::Max(PropSlamS - PropDt, 0.f);
+		PropRaise = FMath::FInterpTo(PropRaise, PropRaiseS > 0.f ? 1.f : PropSlamS > 0.f ? -0.35f : 0.f, PropDt, PropSlamS > 0.f ? 45.f : 9.f);
+		const double StepCm = 3.0 * FMath::Sin(Body->GetWorld()->GetTimeSeconds() * 2.0 * UE_DOUBLE_PI * 2.7); // en course, deux pas par foulée
 		const double Feet = Body->GetActorLocation().Z - Body->GetSimpleCollisionHalfHeight();
 		const FVector Ahead = Body->GetActorForwardVector().GetSafeNormal2D();
 		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
@@ -524,6 +530,7 @@ void UBSRosterPresenter::TickProps()
 			if (Living) { At += Ahead * (Living->Setup->Config.CarryForwardM * 100.0 * Lead); }
 			const double Hand = FVector::DotProduct(At - Body->GetActorLocation(), Right) < 0.0 ? -1.0 : 1.0;
 			At += (Right * (Hand * 42.0) + FVector(0.0, 0.0, 10.0)) * static_cast<double>(PropOpen * PropHeld[Side] * Spread);
+			At.Z += (110.0 * static_cast<double>(PropRaise) + StepCm * static_cast<double>(PropCarry)) * static_cast<double>(PropHeld[Side] * Spread);
 			const float Bow = Living ? -Living->Setup->Config.CarryPitchDeg * Lead : 0.f;
 			PlaceProp(Side, At, FRotator(Bow, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, Roll), Stature);
 		}

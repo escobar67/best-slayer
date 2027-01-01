@@ -162,7 +162,7 @@ public:
 	static constexpr float KindleS = 5.5f;
 	/** Ce que dit la vasque ou le socle voisin ; vide : le héros s'est éloigné. La Veilleuse passe d'abord. */
 	void SetSight(const FString& Text, const FBSMenuColor& Tint);
-	/** Après elle, Vulcain, le forgeron, dit un mot de l'arme et de la dernière partie. Vide : il se tait. */
+	/** Après elle, Vulcain, qui veille sur les armes, dit un mot de l'arme et de la dernière partie. Vide : il se tait. */
 	void Reply(const FString& Text) { ReplyText = Text; }
 	static constexpr float ReplyS = 7.f;
 	static constexpr float ReplyGapS = 0.8f;

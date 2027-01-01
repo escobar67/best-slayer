@@ -19,7 +19,7 @@ namespace BSMenuHubDetail
 	const FMove Moves[] = {
 		{TEXT("return_dash"), BS_N("Percée de rappel")}, {TEXT("return_cut"), BS_N("Tranche de rappel")},
 		{TEXT("dash"), BS_N("Reprise de percée")}, {TEXT("plunge_finisher"), BS_N("Finisher de plongée")},
-		{TEXT("charge"), TEXT("move.charge_finisher")}, {TEXT("finisher"), BS_N("Finisher")},
+		{TEXT("charge"), TEXT("move.charge_finisher")}, {TEXT("finisher"), BS_N("Finisher")}, {TEXT("execution"), BS_N("Exécution")},
 		{TEXT("dash_attack"), BS_N("Percée")}, {TEXT("plunge"), BS_N("Plongée")}, {TEXT("blade"), BS_N("Lame boomerang")},
 		{TEXT("remparts"), BS_N("Remparts")}, {TEXT("remparts_charges"), BS_N("Remparts chargés")},
 		{TEXT("breche_belier"), BS_N("Bélier")}, {TEXT("citadelle"), BS_N("Séisme de Faille")},
@@ -196,18 +196,18 @@ TArray<FBSMenuStation> BSMenuHub::Stations(const FBSMenuCatalog& Catalog, const 
 
 FString BSMenuHub::SmithLine(const FString& Result, float Seconds, int32 Kills, int32 Turn)
 {
-	constexpr float ColdS = 180.f; // l'arme n'a pas eu le temps de chauffer
+	constexpr float ColdS = 180.f; // l'arme revient sans avoir servi
 	constexpr float LongS = 720.f;
 	const bool bOdd = (Turn & 1) != 0;
 	const FString Dead = BSMenuFormat::GroupDigits(Kills);
 	FString Said;
-	if (Result == FString(TEXT("abandoned"))) { Said = bOdd ? BS_TR("Tu as posé l'arme avant la fin. Je l'ai graissée, elle t'attend.") : BS_TR("Partie lâchée en route. L'acier, lui, ne lâche pas : reviens le voir."); }
+	if (Result == FString(TEXT("abandoned"))) { Said = bOdd ? BS_TR("Tu as posé l'arme avant la fin. Je l'ai veillée, elle t'attend.") : BS_TR("Partie lâchée en route. Ton arme, elle, n'a pas lâché : reviens la prendre."); }
 	else if (Result == FString(TEXT("won"))) { Said = bOdd ? BS_SAY("%s ennemis tombés, et le fil n'a pas une entaille. Je suis vexé, et fier.", Dead) : BS_TR("Gagné. Rapporte l'arme quand même : une victoire l'use autant qu'une chute."); }
 	else if (Result != FString(TEXT("lost"))) { return FString(); }
-	else if (Seconds < ColdS) { Said = bOdd ? BS_TR("Ton arme revient froide. Tiens plus longtemps, que j'aie quelque chose à redresser.") : BS_TR("Déjà ? Je n'avais pas fini de rallumer la forge."); }
+	else if (Seconds < ColdS) { Said = bOdd ? BS_TR("Ton arme revient froide. Tiens plus longtemps, que j'aie une entaille à compter.") : BS_TR("Déjà ? Je n'avais pas fini d'allumer les bougies."); }
 	else if (Seconds >= LongS) { Said = bOdd ? BS_TR("Longue partie. Ta garde a pris du jeu : passe me voir entre deux vagues, plus tôt.") : BS_SAY("%s ennemis avant de tomber. L'arme a tenu, le reste viendra.", Dead); }
 	else { Said = bOdd ? BS_TR("Elle est revenue sans toi. Dépense ton or à la forge, il ne sert à rien au sol.") : BS_SAY("J'ai compté %s entailles, une par ennemi. Il en fallait quelques-unes de plus.", Dead); }
-	return BS_SAY("Vulcain : %s", Said);
+	return Said;
 }
 
 FString BSMenuHub::HearthLine(const FBSMenuHearth& State)
@@ -441,29 +441,55 @@ void FBSMenuHubOverlay::PaintVoice(IBSMenuCanvas& C, const FString& Text, const 
 	for (int32 I = 0; I < Lines.Num(); ++I) { C.Text(R.X + 26.f + FlameRoom, R.Y + 36.f + 30.f * static_cast<float>(I), Lines[I], St); }
 }
 
-/** Vulcain répond : son buste sort de l'ombre à gauche de sa phrase, éclairé par sa forge. */
+/** Vulcain répond : son buste sort de l'ombre à gauche de sa phrase, sous son nom. Sa lueur (œil, entailles, éclat d'âme) respire. */
 void FBSMenuHubOverlay::PaintSmith(IBSMenuCanvas& C, float Seen) const
 {
 	if (Seen <= 0.f || ReplyText.IsEmpty()) { return; }
 	const FBSMenuLayer Layer(C, Seen);
 	const FString Art = BSMenuDraw::PlaceArt(TEXT("vulcain.png"));
 	const FBSMenuPoint Size = C.ImageSize(Art);
-	constexpr float Tall = 236.f;
-	const float Bust = Size.Y > 0.f ? Tall * Size.X / Size.Y : 0.f;
-	const FBSMenuTextStyle St = BSMenuDraw::Body(23.f, BSMenuTint::Ink);
-	const float Most = FMath::Min(1080.f, C.Width() - 160.f) - Bust - 60.f;
+	constexpr float HeroRoom = 320.f; // demi-largeur laissée au héros, au centre de l'écran
+	constexpr float Foot = IBSMenuCanvas::Height; // le buste s'appuie sur le bord de l'écran
+	const float Slim = Size.Y > 0.f ? Size.X / Size.Y : 0.f;
+	const float Tall = FMath::Min(540.f, (C.Width() * 0.5f - HeroRoom - 24.f) / FMath::Max(Slim, 0.1f));
+	const float Bust = Tall * Slim;
+	const float X = C.Width() * 0.5f - HeroRoom - Bust;
+	const FBSMenuTextStyle St = BSMenuDraw::Body(30.f, BSMenuTint::Ink);
+	const FBSMenuColor Moon = FBSMenuColor::Hex(0xD8E4F0); // jamais turquoise : c'est la couleur du Fantassin
+	const FBSMenuTextStyle Name = BSMenuDraw::Title(40.f, Moon).Aligned(EBSMenuAlign::Left);
+	const float Said = X + Bust + 30.f;
+	const float Most = FMath::Min(860.f, C.Width() - 80.f - Said);
 	const TArray<FString> Lines = C.Wrap(ReplyText, St, Most);
-	float Wide = 0.f;
+	const FString Who(BS_TR("Vulcain"));
+	float Wide = C.TextWidth(Who, Name);
 	for (const FString& Line : Lines) { Wide = FMath::Max(Wide, C.TextWidth(Line, St)); }
-	const float H = 34.f + 31.f * static_cast<float>(Lines.Num());
-	const float X = (C.Width() - Bust - Wide - 24.f) * 0.5f;
-	const float Foot = 966.f;
-	const float Top = Foot - 26.f - H;
-	const FBSMenuColor Night = BSMenuTint::InkGround;
-	C.Glow({X + Bust * 0.25f, Foot - Tall * 0.75f, Bust * 0.5f, Tall * 0.4f}, 80.f, FBSMenuColor{0.9f, 0.4f, 0.14f, 0.22f});
-	C.Gradient({X + Bust * 0.4f, Top, Bust * 0.6f + Wide + 110.f, H}, true, {{0.f, Night.WithA(0.9f)}, {0.86f, Night.WithA(0.86f)}, {1.f, Night.WithA(0.f)}});
-	C.Image(Art, {X, Foot - Tall + (Env.bReduceMotion ? 0.f : 14.f * (1.f - Seen)), Bust, Tall}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
-	for (int32 I = 0; I < Lines.Num(); ++I) { C.Text(X + Bust + 24.f, Top + 39.f + 31.f * static_cast<float>(I), Lines[I], St); }
+	const float H = 100.f + 39.f * static_cast<float>(Lines.Num());
+	const float Top = 1022.f - H;
+	// Une seule ombre bleu nuit, du buste à la phrase : aucun bord droit, et le héros ne transparaît pas sous le texte
+	const FBSMenuRect Whole{0.f, 0.f, 1.f, 1.f};
+	const float Left = X - Bust * 0.35f;
+	const float High = FMath::Max(Tall * 0.86f, (Foot - Top) / 0.5f);
+	C.Image(BSMenuDraw::PlaceArt(TEXT("vulcain_encre.png")), {Left, Foot - High, (Said + Wide - Left) / 0.66f, High}, Whole, FBSMenuColor::Hex(0x070B14).WithA(0.97f));
+	const FBSMenuRect Body{X + (Env.bReduceMotion ? 0.f : -18.f * (1.f - Seen)), Foot - Tall, Bust, Tall};
+	C.Image(Art, Body, Whole, FBSMenuColor{});
+	const float Breath = Env.bReduceMotion ? 0.5f : 0.5f + 0.5f * FMath::Sin(Time * 1.7f);
+	C.Image(BSMenuDraw::PlaceArt(TEXT("vulcain_lueur.png")), Body, Whole, FBSMenuColor{1.f, 1.f, 1.f, 0.35f + 0.6f * Breath});
+	// Des éclats d'âme montent du cristal qu'il tient
+	constexpr int32 NumMotes = 9;
+	for (int32 I = 0; I < NumMotes && !Env.bReduceMotion; ++I)
+	{
+		const float Seed = static_cast<float>(I) * 0.618f;
+		const float Life = FMath::Fmod(Time * (0.16f + 0.05f * FMath::Fmod(Seed * 3.1f, 1.f)) + Seed, 1.f);
+		const float Sway = FMath::Sin(Time * 1.3f + 6.28f * Seed) * 9.f * Life + (FMath::Fmod(Seed * 7.3f, 1.f) - 0.5f) * 70.f * Life;
+		const float R = 3.6f * (1.f - 0.6f * Life);
+		const FBSMenuPoint P{Body.X + Bust * 0.604f + Sway, Body.Y + Tall * 0.66f - 200.f * Life};
+		const float A = FMath::Clamp(Life * 6.f, 0.f, 1.f) * (1.f - Life);
+		C.Poly({{P.X, P.Y - 1.8f * R}, {P.X + R, P.Y}, {P.X, P.Y + 1.8f * R}, {P.X - R, P.Y}}, Moon.WithA(0.95f * A));
+	}
+	C.Text(Said, Top + 42.f, Who, Name);
+	C.Gradient({Said, Top + 56.f, FMath::Min(360.f, Wide), 1.5f}, true, {{0.f, Moon.WithA(0.85f)}, {1.f, Moon.WithA(0.f)}});
+	C.Poly({{Said, Top + 49.f}, {Said + 4.5f, Top + 56.75f}, {Said, Top + 64.5f}, {Said - 4.5f, Top + 56.75f}}, Moon); // l'éclat qu'il tient ouvre le filet
+	for (int32 I = 0; I < Lines.Num(); ++I) { C.Text(Said, Top + 100.f + 39.f * static_cast<float>(I), Lines[I], St); }
 }
 
 void FBSMenuHubOverlay::Settle(float Dt)
@@ -602,7 +628,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		}
 	}
 	// Aide de départ : quelques secondes, puis elle s'efface
-	const float Hint = FMath::Clamp(Time / 0.4f, 0.f, 1.f) * FMath::Clamp((9.f - Time) / 0.8f, 0.f, 1.f);
+	const float Hint = FMath::Clamp(Time / 0.4f, 0.f, 1.f) * FMath::Clamp((9.f - Time) / 0.8f, 0.f, 1.f) * (1.f - ReplyShare()); // Vulcain parle au même endroit
 	if (Hint > 0.f && !Workshop.IsOpen())
 	{
 		const FBSMenuLayer Layer(C, Hint);

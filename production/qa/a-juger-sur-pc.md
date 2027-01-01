@@ -142,6 +142,14 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P102 | Play, Options : luminosité à 70 puis 140 %, qualité Basse puis Haute, finesse 50 %, netteté 100 %, textures Basses, flou ; puis arrêter le Play | chaque réglage se voit derrière le menu ; la luminosité ne change pas la couleur du menu lui-même ; après l'arrêt, l'éditeur a son image d'avant ; noter la durée du premier changement de qualité (shaders) | S-34 |
 | P103 | Options, Écran : témoins de luminosité sur l'écran réel ; compteur d'images pendant une vague et un boss | à 100 %, Faucheur deviné, Pétard invisible ; le compteur ne couvre rien du HUD et suit `stat fps` | S-36 |
 | P104 | Souris à 50 puis 200 %, vitesse verticale, deux axes inversés, zone morte des sticks à 5 puis 40 % ; Alt+Tab avec et sans son | chaque ligne se sent aussitôt, cible verrouillée comprise ; valeurs gardées au lancement suivant | — |
+| P121 | Vulcain : finir une partie, revenir au hub, attendre sa phrase ; en 1080p, puis en écran large | le buste touche le bas de l'écran, ne couvre pas le héros ; la lueur respire, des éclats montent du cristal ; aucun carré gris | Q-121 |
+| P130 | Une partie rapide et le début d'une complète, avec chaque héros si possible | 15 ennemis au départ restent lisibles ; pas de creux vers 20-25 s ; une pause de 3,5 à 4 s suffit ; FPS tenables à 40-60 ennemis | Q-130 |
+| P131 | Étourdir chacun des quatre boss, souris puis manette, une fois dos à un mur, une fois à deux joueurs | le signe se voit sans être expliqué ; le bond, l'arrêt et le ralenti se suivent sans saut ; la caméra ne traverse rien ; 2 à 3 étourdissements par combat rapide | Q-131 |
+| P132 | Les quatre ultimes, puis une mêlée de vingt ennemis avec des dangers au sol, dans la Cour et au Radôme | on distingue coup léger, lourd et fin de combo ; les dangers restent lisibles ; ivoire de Brèche distinct de l'or ; cadran de l'Astrarique distinct du Fantassin | Q-132, Q-133 |
+| P133 | Chaque éveil et l'Arcaniste, pour soi et chez un allié | la forme se reconnaît en une seconde ; la lame de l'Aube tient dans la main du nouveau Fantassin ; cornes de Sévère à leur place pendant les coups | Q-134 |
+| P134 | Cartes après le niveau 9, puis bilan de fin | la phrase se lit sans s'arrêter ; les chiffres du bilan paraissent justes | Q-135 |
+| P135 | Boss au contact, puis étourdi et exécuté | son corps reste plein, ouvert seulement autour du héros ; héros entier, peu de ciel ; l'image ne saute pas quand il se relève | Q-136, Q-137 |
+| P136 | Ciel de la Fonderie, caméra levée | aucune cassure droite dans les nuages ; la lune garde sa place | |
 
 ## Ensuite
 

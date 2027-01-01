@@ -356,7 +356,7 @@ void FBSDemainFx::DrawPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 		const float Angle = 360.f * (static_cast<float>(I) + 0.7f * Hash(Seed, 3)) / static_cast<float>(FMath::Max(N, 1)) + 47.f * static_cast<float>(Pulse.Turn);
 		const FVector Out = (Yaw(FVector(1, 0, 0), Angle) + DemainUp * FMath::Lerp(-0.25f, 0.9f, Hash(Seed, 5))).GetSafeNormal();
 		const float Long = Length * FMath::Lerp(0.75f, 1.2f, Hash(Seed, 7));
-		FBSVfxSpear L = Lance(Cfg, NearEye, Chest + Out * static_cast<double>(Reach + Long), Out * -1.0, Long, FMath::Lerp(0.07f, 0.13f, K) * Cfg.DemainHeavy.Girth, U.N(TEXT("charge.life_s")), FMath::Lerp(0.8f, 1.5f, K));
+		FBSVfxSpear L = Lance(Cfg, NearEye, Chest + Out * static_cast<double>(Reach + Long), Out * -1.0, Long, FMath::Lerp(0.035f, 0.055f, K) * Cfg.DemainHeavy.Girth, U.N(TEXT("charge.life_s")), FMath::Lerp(0.8f, 1.5f, K));
 		if (Age >= L.Life)
 		{
 			continue;
@@ -387,7 +387,7 @@ void FBSDemainFx::ChargeHands(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 		// Aiguilles dressées qui tournent autour d'elle : leur hauteur et leur vitesse disent la charge
 		const FVector Out = Yaw(FVector(1, 0, 0), SpinDeg + 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1)));
 		const FVector Base = Feet + Out * static_cast<double>(U.N(TEXT("charge.hand_side")) * CmPerM) + DemainUp * static_cast<double>(100.f - Tall * 0.5f);
-		FBSVfxSpear L = Lance(Cfg, NearEye, Base, (DemainUp + Yaw(Out, 90.f) * 0.18).GetSafeNormal(), Tall, (K >= 1.f ? 0.19f : FMath::Lerp(0.06f, 0.12f, K)) * Cfg.DemainHeavy.Girth, 0.2f, K >= 1.f ? 1.3f : FMath::Lerp(0.5f, 1.f, K)); // pleine : le trait double, d'un coup
+		FBSVfxSpear L = Lance(Cfg, NearEye, Base, (DemainUp + Yaw(Out, 90.f) * 0.18).GetSafeNormal(), Tall, (K >= 1.f ? 0.12f : FMath::Lerp(0.04f, 0.07f, K)) * Cfg.DemainHeavy.Girth, 0.2f, K >= 1.f ? 1.3f : FMath::Lerp(0.5f, 1.f, K)); // pleine : le trait double, d'un coup
 		L.Sweep = 0.01f;
 		Sim.Hold(L);
 	}

@@ -189,6 +189,14 @@ TArray<FBSMenuSource> BSMenuEndModel::Sources(const FBSMenuCatalog& Catalog, con
 				}
 			}
 			S.Label = Catalog.Texts.Format(TEXT("recap.source_item"), {Name});
+			if (S.Rarity.IsEmpty())
+			{
+				// Aucun objet pris ne porte cet effet : c'est une transformation
+				for (const FBSMenuTagRule& F : Catalog.FormNames)
+				{
+					if (F.Tag == Special) { S.Label = BSLangue::Tr(F.Piece); }
+				}
+			}
 		}
 		else
 		{
@@ -318,15 +326,23 @@ TArray<FBSMenuDecisive> BSMenuEndModel::Decisive(const FBSMenuCatalog& Catalog, 
 		D.Count = FMath::Max(P.Count, 1);
 		D.Pick = Ids.Num();
 		const FBSMenuSource* Effect = P.Special.IsEmpty() ? nullptr : FindSource(Rows, FString(TEXT("item:")) + P.Special);
-		const FBSMenuSource* Kit = P.Kit.IsEmpty() ? nullptr : FindSource(Rows, P.Kit);
 		if (Effect != nullptr)
 		{
-			D.Share = Part(Effect->Damage, Total);
-			D.Reason = Catalog.Texts.Format(TEXT("recap.item_effect_short"), {BSMenuFormat::GroupDigits(Effect->Damage)});
+			// Deux objets au même effet se partagent ce qu'il a fait, selon leurs exemplaires
+			int32 Mine = 0, Every = 0;
+			for (const FBSMenuPicked& Other : Run.Picked)
+			{
+				if (Other.Special != P.Special) { continue; }
+				Every += FMath::Max(Other.Count, 1);
+				Mine += Other.Id == P.Id ? FMath::Max(Other.Count, 1) : 0;
+			}
+			const int64 Damage = Effect->Damage * Mine / FMath::Max(Every, 1);
+			D.Share = Part(Damage, Total);
+			D.Reason = Catalog.Texts.Format(TEXT("recap.item_effect_short"), {BSMenuFormat::GroupDigits(Damage)});
 		}
-		else if (Kit != nullptr)
+		else if (!P.Kit.IsEmpty() && D.Reason.IsEmpty())
 		{
-			D.Share = Part(Kit->Damage, Total);
+			// Ce qu'il ajoute aux coups de la compétence ne se compte pas à part : on dit ce qu'il fait, jamais la part de la compétence entière
 			D.Reason = Catalog.Texts.Format(TEXT("recap.item_kit_short"), {PieceName(Catalog, P.Kit, Hero)});
 		}
 		Ids.Add(P.Id);

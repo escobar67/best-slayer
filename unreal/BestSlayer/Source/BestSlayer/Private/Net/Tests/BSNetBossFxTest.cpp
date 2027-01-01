@@ -1,5 +1,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
+#include "Bosses/BSBossExecution.h"
 #include "Net/BSNetBossFx.h"
 #include "Net/BSNetForeseen.h"
 
@@ -425,6 +426,40 @@ BS_TEST(FBSNetFoeMarkTest, "BestSlayer.Net.FoeMark")
 	BS_TRUE("coup du bestiaire lu", FBSNetFoeMark::FromEvent(M.ToEvent(), Out) && Out.Other == 4 && Out.Foe == 12);
 	FBSNetStrike Strike;
 	BS_FALSE("un autre effet n'est pas pris pour lui", FBSNetFoeMark::FromEvent(Strike.ToEvent(), Out));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetExecutionTest, "BestSlayer.Net.Execution")
+{
+	using namespace BSNetBossFxTests;
+	// Arrange : la suite d'une exécution, telle que l'hôte la dit
+	const EBSExecutionStep Steps[] = {EBSExecutionStep::Open, EBSExecutionStep::Rush, EBSExecutionStep::Struck, EBSExecutionStep::Done};
+	TArray<FBSNetEvent> Sent;
+	for (const EBSExecutionStep Each : Steps) { Sent.Add(FBSNetExecution{1204, static_cast<int32>(Each), Each == EBSExecutionStep::Open ? -1 : 3}.ToEvent()); }
+	// Act
+	TArray<FBSNetEvent> Got;
+	BS_TRUE("lot lisible", Travel(Sent, Got));
+	BS_EQ("tout est arrivé", Got.Num(), Sent.Num());
+	// Assert : même suite, même joueur, dans l'ordre ; la copie de l'invité finit libre
+	FBSBossExecution Copy;
+	for (int32 I = 0; I < Got.Num(); ++I)
+	{
+		FBSNetExecution Back;
+		BS_TRUE("reconnue", FBSNetExecution::FromEvent(Got[I], Back));
+		BS_TRUE("même pas, même joueur", Back.Boss == 1204 && Back.Step == static_cast<int32>(Steps[I]) && Back.Slot == (I == 0 ? -1 : 3));
+		Copy.Follow(static_cast<EBSExecutionStep>(Back.Step));
+		BS_TRUE("un geste ne se joue que de l'élan au coup", Copy.IsPlaying() == (I == 1 || I == 2));
+		BS_TRUE("l'invité ne décide rien seul", Copy.Tick() != EBSExecutionBeat::Opened);
+		Copy.Follow(static_cast<EBSExecutionStep>(Back.Step));
+		FBSNetStagger Other;
+		BS_FALSE("ce n'est pas une jauge", FBSNetStagger::FromEvent(Got[I], Other));
+	}
+	BS_FALSE("libre à la fin", Copy.IsPlaying() || Copy.IsOffered());
+	// Un hôte malveillant : pas inconnu, boss nul, geste sans joueur
+	FBSNetExecution Bad;
+	BS_FALSE("pas inconnu", FBSNetExecution::FromEvent(FBSNetExecution{1204, static_cast<int32>(EBSExecutionStep::Count), 1}.ToEvent(), Bad));
+	BS_FALSE("boss nul", FBSNetExecution::FromEvent(FBSNetExecution{0, 1, 1}.ToEvent(), Bad));
+	BS_FALSE("élan sans joueur", FBSNetExecution::FromEvent(FBSNetExecution{1204, static_cast<int32>(EBSExecutionStep::Rush), -1}.ToEvent(), Bad));
 	BS_PASS;
 }
 

@@ -266,6 +266,7 @@ FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSI
 	const FBSTransformationProgress P = Forms.CardProgress(Player.Picked, Player.HeroId, Def);
 	// Transformation gagnée avec cette carte : son nom d'abord, le compte n'apprend plus rien
 	Out.Progress = P.bCompletes ? BS_SAY("Transformation : %s !", BSLangue::Tr(P.Gain)) : BSLangue::Show(P.Text);
+	Out.Look = BSLangue::Tr(P.Look);
 	Out.ProgressColor = Hex(P.Color);
 	Out.bCompletes = P.bCompletes;
 	return Out;

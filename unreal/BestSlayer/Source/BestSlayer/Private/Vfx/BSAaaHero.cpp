@@ -62,6 +62,23 @@ float FBSAaaScreenBox::CoveredBy(const FBSAaaScreenBox& Other) const
 	return W <= 0.f || H <= 0.f || Area <= 0.f ? 0.f : FMath::Clamp(W * H / Area, 0.f, 1.f);
 }
 
+FBSAaaHole FBSAaaHole::Around(const FBSAaaScreenBox& Hero, float TanHalf, float Wider)
+{
+	// La boîte est en fractions de la hauteur d'image : deux tangentes de demi-champ font cette hauteur
+	FBSAaaHole Out;
+	Out.X = (Hero.X0 + Hero.X1) * TanHalf;
+	Out.Y = (Hero.Y0 + Hero.Y1) * TanHalf;
+	Out.W = Hero.Width() * TanHalf * Wider;
+	Out.H = Hero.Height() * TanHalf * Wider;
+	return Out;
+}
+
+float FBSAaaHole::OpenAt(float AtX, float AtY) const
+{
+	const float Dx = (AtX - X) / FMath::Max(W, 0.0001f), Dy = (AtY - Y) / FMath::Max(H, 0.0001f);
+	return 1.f - BSVfxMath::SmoothStep(0.6f, 1.3f, FMath::Sqrt(Dx * Dx + Dy * Dy));
+}
+
 bool FBSAaaOcclusion::Load(const FBSFlatJson& Feedback, TArray<FString>& OutErrors)
 {
 	const int32 Before = OutErrors.Num();

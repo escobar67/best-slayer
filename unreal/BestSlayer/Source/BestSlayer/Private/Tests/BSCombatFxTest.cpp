@@ -30,6 +30,8 @@ BS_TEST(FBSCombatFxImpactTest, "BestSlayer.Presentation.ImpactBurstsThenDies")
 		BS_TRUE("Opacité bornée", Mesh.Colors[I].A >= 0.f && Mesh.Colors[I].A <= 1.f);
 	}
 	BS_TRUE("La gerbe part dans le sens du coup", SumX > 0.0);
+	Sim.Build(FVector(0, 0, 110), Mesh);
+	for (const FLinearColor& Shown : Mesh.Colors) { BS_TRUE("Contre la caméra, plus rien ne brille", Shown.A < 0.05f); }
 	for (int32 I = 0; I < 60; ++I) { Sim.Step(1.f / 60.f); }
 	BS_TRUE("Tout est éteint après une seconde", Sim.IsEmpty());
 	BS_PASS;
@@ -106,6 +108,9 @@ BS_TEST(FBSDamageNumberColorTest, "BestSlayer.Presentation.DamageNumberColors")
 	BS_TRUE("Tank de dos : blanc", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 40.f, 0.f)), C.Color));
 	BS_TRUE("Tank Blindé de dos : gris", Same(C.ColorOf(TEXT("physique"), C.KeptShare(TEXT("physique"), 0.25f, 90.f, 0.f)), C.Reduced));
 	BS_TRUE("La moitié tout juste n'est pas grise", Same(C.ColorOf(TEXT("feu"), C.KeptShare(TEXT("feu"), 0.5f, 0.f, 0.f)), C.Fire));
+	const FLinearColor Ivory(0.85f, 0.62f, 0.34f);
+	BS_TRUE("Type propre du héros : sa couleur", Same(C.ColorOf(TEXT("faille"), 1.f, &Ivory), Ivory));
+	BS_TRUE("Réduit : gris quand même", Same(C.ColorOf(TEXT("faille"), 0.1f, &Ivory), C.Reduced));
 	BS_TRUE("La foudre ignore l'armure", Same(C.ColorOf(TEXT("foudre"), C.KeptShare(TEXT("foudre"), 0.f, 500.f, 0.f)), C.Lightning));
 	BS_TRUE("Faille", Same(C.ColorOf(TEXT("faille"), 1.f), C.Rift));
 	N.Add(1, 1.f, 10.f, false, FVector(0, 0, 0), C.Color);

@@ -477,14 +477,14 @@ BS_TEST(FBSProgressionLootShareTest, "BestSlayer.Progression.LootSharedByWavePla
 	using namespace BSProgressionTestUtil;
 	const FBSProgressionData D = Data();
 	// Or de 200 ennemis pour le joueur 1 ; Share : joueurs de la vague en cours (−1 : non précisé)
-	const auto Gold = [&D](int32 Players, int32 Share)
+	const auto Gold = [&D](int32 Players, int32 Share, double Crowd = 1.0)
 	{
 		FBSRunProgression Run(D);
 		Run.Begin(9, TEXT("complete"));
 		for (int32 Slot = 1; Slot <= Players; ++Slot) { Run.AddPlayer(Slot, TEXT("severe")); }
 		if (Share >= 0) { Run.ShareLootBy(Share); }
 		int32 Sum = 0;
-		for (int32 I = 0; I < 200; ++I) { Sum += BSResources::Get(Run.RollDrops(1, TEXT("normal"), 5), TEXT("gold")); }
+		for (int32 I = 0; I < 200; ++I) { Sum += BSResources::Get(Run.RollDrops(1, TEXT("normal"), 5, FString(), Crowd), TEXT("gold")); }
 		return Sum;
 	};
 	const int32 Solo = Gold(1, -1);
@@ -493,6 +493,9 @@ BS_TEST(FBSProgressionLootShareTest, "BestSlayer.Progression.LootSharedByWavePla
 	BSP_EQ(Gold(2, 1), Solo);          // l'autre est coupé : la vague est passée à un joueur, l'or aussi
 	BSP_EQ(Gold(2, 0), Gold(2, -1));   // avant la première vague
 	BSP_EQ(Gold(1, 4), Solo);
+	// Vague trois fois plus peuplée : chaque ennemi vaut un tiers (FBSWaveOrder::Share), la vague vaut autant
+	const int32 Third = 3 * Gold(1, -1, 1.0 / 3.0);
+	BSP_TRUE(Third > Solo * 3 / 4 && Third < Solo * 5 / 4);
 	BS_PASS;
 }
 

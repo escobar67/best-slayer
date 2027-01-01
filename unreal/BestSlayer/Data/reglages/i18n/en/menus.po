@@ -1345,11 +1345,11 @@ msgstr "Other bonuses"
 msgid "Ton héros en six chiffres"
 msgstr "Your hero in six numbers"
 
-msgid "Tu as posé l'arme avant la fin. Je l'ai graissée, elle t'attend."
-msgstr "You put the weapon down before the end. I oiled it. It's waiting for you."
+msgid "Tu as posé l'arme avant la fin. Je l'ai veillée, elle t'attend."
+msgstr "You put the weapon down before the end. I kept watch over it. It's waiting for you."
 
-msgid "Partie lâchée en route. L'acier, lui, ne lâche pas : reviens le voir."
-msgstr "You dropped that run halfway. Steel doesn't drop you. Come back and see it."
+msgid "Partie lâchée en route. Ton arme, elle, n'a pas lâché : reviens la prendre."
+msgstr "You dropped that run halfway. Your weapon didn't. Come back and take it."
 
 msgid "%s ennemis tombés, et le fil n'a pas une entaille. Je suis vexé, et fier."
 msgstr "%s enemies down and not one nick on the edge. I'm offended. And proud."
@@ -1357,11 +1357,11 @@ msgstr "%s enemies down and not one nick on the edge. I'm offended. And proud."
 msgid "Gagné. Rapporte l'arme quand même : une victoire l'use autant qu'une chute."
 msgstr "You won. Bring the weapon back anyway: a win wears it as much as a fall."
 
-msgid "Ton arme revient froide. Tiens plus longtemps, que j'aie quelque chose à redresser."
-msgstr "Your weapon came back cold. Last longer, so I have something to straighten."
+msgid "Ton arme revient froide. Tiens plus longtemps, que j'aie une entaille à compter."
+msgstr "Your weapon came back cold. Last longer, so I have a notch to count."
 
-msgid "Déjà ? Je n'avais pas fini de rallumer la forge."
-msgstr "Already? I hadn't finished relighting the forge."
+msgid "Déjà ? Je n'avais pas fini d'allumer les bougies."
+msgstr "Already? I hadn't finished lighting the candles."
 
 msgid "Longue partie. Ta garde a pris du jeu : passe me voir entre deux vagues, plus tôt."
 msgstr "Long run. Your guard has worked loose. Come see me between waves, and sooner."
@@ -1375,8 +1375,8 @@ msgstr "It came back without you. Spend your gold at the forge. It's no use on t
 msgid "J'ai compté %s entailles, une par ennemi. Il en fallait quelques-unes de plus."
 msgstr "I counted %s nicks, one per enemy. You needed a few more."
 
-msgid "Vulcain : %s"
-msgstr "Vulcain: %s"
+msgid "Vulcain"
+msgstr "Vulcain"
 
 msgid "Aucun titre porté"
 msgstr "No title worn"

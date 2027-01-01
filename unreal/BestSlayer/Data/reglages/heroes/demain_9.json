@@ -49,5 +49,13 @@
     "sweet_mult": 1.6,
     "early_mult": 0.5,
     "lost_mult": 1.2
+  },
+  "vfx": {
+    "aaa": {
+      "ult_camera": {
+        "snap_fov_deg": 3.0,
+        "snap_distance": 0.35
+      }
+    }
   }
 }

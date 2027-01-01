@@ -617,6 +617,12 @@ FLinearColor ABSAaaWorld::HeroTint(const UObject* Context, const FLinearColor& F
 	return W && !W->HeroId.IsNone() ? W->HeroColor : Fallback;
 }
 
+const FLinearColor* ABSAaaWorld::OwnTint(const UObject* Context, FName Type)
+{
+	const ABSAaaWorld* W = Find(Context);
+	return W && !W->HeroId.IsNone() && !Type.IsNone() && W->HeroOwnType == Type ? &W->HeroColor : nullptr;
+}
+
 bool ABSAaaWorld::DrawsBeam(const UObject* Context)
 {
 	const ABSAaaWorld* W = Find(Context);

@@ -102,6 +102,17 @@ struct BESTSLAYER_API FBSBossFraming
 	/** Place d'un point à l'écran (X à droite, Y en haut, 1 = bord), pour une caméra ainsi corrigée ; faux s'il est derrière elle. */
 	static bool Project(const FScene& Scene, const FShot& Shot, const FPoint& Point, FVector2D& OutScreen);
 
+	/** Relevé (degrés, négatif : vers le bas) qui pose les pieds du héros, à RiseM du sol, en bas de l'image, et y garde un point devant lui. */
+	static float BetweenDeg(const FScene& Scene, const FShot& Shot, float RiseM, const FPoint& Point);
+
+	/**
+	 * Boss à genoux : seul son buste compte. Ses bras ballants, son arme et sa taille debout ne lèvent plus l'image vers le ciel,
+	 * et la caméra, sans rien à rattraper, garde le héros grand. Chest : son torse, tel qu'il est posé.
+	 */
+	static void Kneel(FScene& Scene, const FPoint& Chest);
+	/** Part gardée du recul de combat de boss pendant ce temps. */
+	static constexpr float KneelFightShare = 0.3f;
+
 	/** Ce que voit la caméra : hauteurs au-dessus des pieds du héros et distances au sol depuis la caméra, en m. */
 	struct FView
 	{

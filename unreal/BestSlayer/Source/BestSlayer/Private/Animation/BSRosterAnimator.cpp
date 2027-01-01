@@ -23,7 +23,7 @@ namespace
 	constexpr float RosterLandBlend = 0.05f;
 	constexpr float RosterJumpBlend = 0.06f;
 	constexpr float RosterChargeBlend = 0.15f;
-	constexpr float RosterPlungeBlend = 0.08f;
+	constexpr float RosterPlungeBlend = 0.03f; // la pose de piqué n'a que deux ou trois images pour se lire
 }
 
 const char* BSRosterAnim::Key(EBSRosterAnim Anim)

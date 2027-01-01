@@ -1,6 +1,10 @@
 {
 	"_nouveau": [
 		"stagger.tag_gains.mue_acide",
+		"stagger.rare_threshold",
+		"stagger.rare_growth",
+		"stagger.rare_cap",
+		"execution",
 		"contremaitre.retreat",
 		"contremaitre.arrival_short",
 		"mere_crachat.retreat",
@@ -94,8 +98,41 @@
 		"astrarique.attacks.echo"
 	],
 	"stagger": {
+		"_doc": "Étourdissement mérité, contre les boss d'une partie et de l'Entraînement (pas au Débordement) : rare_threshold remplace le premier seuil (100), chaque étourdissement relève le suivant de rare_growth fois ce premier seuil, rare_cap fois au plus. Visé : 2 à 3 étourdissements sur 60 à 90 s, avec les gestes réels des quatre héros (banc BossExecution). Celui de l'Astrarique est plus bas en Cauchemar : arena_waves.json > difficulties.cauchemar.boss_stagger_cap.",
+		"rare_threshold": 160.0,
+		"rare_growth": 0.45,
+		"rare_cap": 2.4,
 		"tag_gains": {
 			"mue_acide": 0.0
+		}
+	},
+	"execution": {
+		"_doc": "Boss étourdi : le premier héros qui le frappe d'assez près avec la touche d'attaque l'exécute, une fois par étourdissement. arm_s : genou à terre avant que le coup soit offert. tags : coups de cette touche. health_share : part des PV max du boss, sans critique ni bonus (l'armure du Contremaître compte). recoil : recul. after_s : à genoux encore, geste fini. stop_ms : arrêt sur image à l'impact ; slow : ensuite, allure et durée réelle ; en ligne, seuls les corps ralentissent. ult_share : part de la jauge d'ultime rendue à celui qui exécute. camera : bras ramené à arm_m (jamais à travers un mur), champ plus serré, image tournée entre le héros et le point frappé ; rise_share : part du bond que suit l'objectif. chest : torse de chaque boss étourdi, là où le coup porte et où se pose le signe (os, ajout en hauteur, épaisseur vers le héros, en m). trauma : secousse et vibration (0 à 1).",
+		"_doc_heroes": "reach_m, stand_m : du corps du boss au héros (m) ; au-delà de reach_m, le coup reste ordinaire. Sévère se bat de loin : elle fond sur lui, mais frappe à distance. blade_m : où porte son coup, devant lui ; hand_m : à quelle hauteur ; leap_m, lunge_m : bond et fente qu'il peut ajouter pour atteindre le torse (à l'image seulement). rush_s : durée de l'élan. blow_s, end_s : coup et fin, depuis le départ. clip : geste propre à l'exécution ; fallback le remplace tant que le modèle ne l'a pas.",
+		"clip": "kit__execution",
+		"arm_s": 0.35,
+		"tags": ["combo", "finisher", "dash_attack", "plunge", "pique", "moulinet", "estoc_charge", "lame_montante", "envol_braise", "eventail", "elan", "poussee", "faille_ligne", "talon_echo", "elan_echo"],
+		"health_share": 0.05,
+		"recoil_m": 1.8,
+		"recoil_s": 0.3,
+		"after_s": 0.35,
+		"stop_ms": 70.0,
+		"slow": {"pace": 0.25, "real_s": 0.47},
+		"ult_share": 0.15,
+		"camera": {"arm_m": 3.6, "fov_deg": 12.0, "in_s": 0.22, "out_s": 0.35, "rise_share": 0.55},
+		"trauma": 0.75,
+		"chest": {
+			"contremaitre": {"bone": "mixamorig_Spine1", "up_m": 0.0, "pad_m": 1.2},
+			"mere_crachat": {"bone": "head", "up_m": 0.0, "pad_m": 1.0},
+			"grand_recycleur": {"bone": "chest", "up_m": 0.9, "pad_m": 1.3},
+			"astrarique": {"bone": "core", "up_m": 0.0, "pad_m": 1.2}
+		},
+		"sounds": {"rush": "dash", "blow": ["finisher", "boss_slam"]},
+		"heroes": {
+			"fantassin": {"fallback": "kit__combo_3", "fallback_hit_share": 0.45, "reach_m": 4.0, "stand_m": 1.1, "blade_m": 1.5, "hand_m": 1.4, "leap_m": 3.0, "lunge_m": 1.6, "rush_s": 0.22, "blow_s": 0.5, "end_s": 1.05},
+			"severe": {"fallback": "kit__charge_release", "reach_m": 9.0, "stand_m": 3.2, "blade_m": 4.2, "hand_m": 1.5, "leap_m": 1.2, "lunge_m": 1.0, "rush_s": 0.3, "blow_s": 0.5, "end_s": 1.05},
+			"demain_9": {"fallback": "kit__heel_echo", "reach_m": 4.5, "stand_m": 0.9, "blade_m": 1.3, "hand_m": 1.5, "leap_m": 2.8, "lunge_m": 1.8, "rush_s": 0.18, "blow_s": 0.42, "end_s": 1.0},
+			"breche": {"fallback": "kit__ultimate", "reach_m": 4.0, "stand_m": 1.2, "blade_m": 1.6, "hand_m": 1.5, "leap_m": 2.5, "lunge_m": 1.5, "rush_s": 0.25, "blow_s": 0.58, "end_s": 1.05}
 		}
 	},
 	"_doc": "Boss, réglages propres à Unreal. riposte : 1 au contact, 2 dans le dos, 3 seulement par enchaînement ou par le script. strikes : coups au sol (shape 0 disque, 1 couloir, 2 couronne ; angle_deg autour du héros au contact, du regard dans le dos ; m et s ; at après la préparation, warn durée d'annonce).",
@@ -719,12 +756,20 @@
 				"windup_dark_side": "windup_alignment",
 				"attack_dark_side": "attack_alignment"
 			},
+			"_doc": "Astrarique est une horloge de bronze : ses attaques, sa garde et ses éclats sont vert-de-gris. Le violet reste à la Faille par laquelle elle arrive et repart.",
+			"telegraph": "#5CC9A8",
 			"shatter": {
+				"color": "#7FB3AE",
 				"vanish": {
 					"hot_tint": 0.7,
+					"edge_color": "#7FB3AE",
+					"smoke_color": "#26302E",
 					"edge_energy": 0.35
 				}
 			}
+		},
+		"guard": {
+			"shell_color": "#7FB3AE"
 		},
 		"attacks": {
 			"pendulum": {
@@ -750,7 +795,7 @@
 				"damage": 20.0,
 				"knockback": 8.0,
 				"tag": "dial",
-				"color": "#B266FF",
+				"color": "#5CC9A8",
 				"strikes": {
 					"1": {
 						"shape": 0,
@@ -813,7 +858,7 @@
 				"damage": 20.0,
 				"knockback": 8.0,
 				"tag": "alignment",
-				"color": "#B266FF",
+				"color": "#5CC9A8",
 				"strikes": {
 					"1": {
 						"shape": 1,
@@ -873,7 +918,7 @@
 				"damage": 16.0,
 				"knockback": 6.0,
 				"tag": "pendulum",
-				"color": "#B266FF",
+				"color": "#5CC9A8",
 				"delay": 1.0,
 				"warn": 0.9,
 				"gap": 0.35,

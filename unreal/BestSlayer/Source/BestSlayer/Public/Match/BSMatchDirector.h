@@ -155,6 +155,8 @@ public:
 	// --- Joueur -----------------------------------------------------------------------------------------------------
 	/** [Interagir] : point d'intérêt ou portail au contact ; sinon le Forgeron, entre les vagues. */
 	void PressInteract();
+	/** Forge refermée : seul, la pause garde au moins forge_grace s (arena_waves.json > rhythm). */
+	void NoteForgeClosed();
 	/** Achat de l'article Index (0 à 2) de l'étal ouvert, au contact du Marchand. */
 	void PressBuy(int32 Index);
 
@@ -244,6 +246,9 @@ public:
 	virtual void RewardWave(int32 Wave) override;
 	virtual void RewardMidBoss(int32 Wave) override;
 	virtual void CollectLoot() override;
+
+	/** Seul, toute la partie va à Share de son allure pendant RealS secondes réelles (exécution d'un boss). Rien en ligne. */
+	void SlowFor(float Share, float RealS);
 
 private:
 	struct FMarkEntry

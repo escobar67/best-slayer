@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Bosses/BSBossAdaptive.h"
+#include "Bosses/BSBossExecution.h"
 #include "Bosses/BSBossLogic.h"
 #include "Bosses/BSBossRiposte.h"
 #include "Combat/BSHittable.h"
@@ -145,14 +146,29 @@ public:
 
 	/** Difficulté de la partie (arena_waves.json > difficulties), posée avant FinishSpawning : patience au contact et enchaînements. */
 	float PatienceMult = 1.f;
+	/** Plafond du seuil d'étourdissement donné par la difficulté (fois le premier seuil). Nul : celui des boss. */
+	float StaggerCap = 0.f;
 	float RiposteCooldownMult = 1.f;
 	float RecoverMult = 1.f;
 	bool bChains = false;
 	/** Part des PV max d'un héros qu'un seul coup peut prendre ; 0 : sans plafond. */
 	float HitCapShare = 0.f;
+	/**
+	 * Étourdissement mérité et exécution (bosses.json > stagger.rare_*, execution), à poser avant FinishSpawning : la partie et
+	 * l'Entraînement le posent, le Débordement garde les règles d'avant.
+	 */
+	bool bRareStagger = false;
 
 	/** Jauge de déséquilibre, de 0 à 1 (coop : montrée aux invités). */
 	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetValue() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
+
+	/** Où en est l'exécution de l'étourdissement en cours, et qui la fait (nul : personne). */
+	EBSExecutionStep GetExecutionStep() const { return Execution.GetStep(); }
+	AActor* GetExecutioner() const { return Executioner.Get(); }
+	/** Copie d'un invité : l'hôte a parlé. Le boss tient alors le héros comme chez l'hôte, sans rien décider. */
+	void FollowExecution(EBSExecutionStep Told, AActor* Hero);
+	/** Du corps du boss à celui d'un héros, au sol (cm) ; négatif s'ils se chevauchent. */
+	float GapTo(const AActor& Hero) const;
 
 	/** Renforts demandés (phase 2) : les vagues les placent au sol, les annoncent et les suivent. Sans abonné, le boss les fait apparaître lui-même. */
 	UPROPERTY(BlueprintAssignable) FBSBossRequestAdds OnRequestAdds;
@@ -221,10 +237,11 @@ public:
 	void ScaleForTeam(int32 Heroes);
 
 	/** Il quitte l'arène sans mourir (PvP) : ses zones et ses effets d'attaque en cours s'effacent. */
-	void DropDanger() { CleanupEffects(); ClearZones(); DropBarrages(); }
+	void DropDanger() { CancelExecution(); CleanupEffects(); ClearZones(); DropBarrages(); }
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// --- Crochets des boss ---------------------------------------------------------------------------------------
 	virtual void OnBossSetup() {}
@@ -419,11 +436,31 @@ private:
 	/** Habitudes figées du héros visé ; nullptr s'il n'en a pas. */
 	const TArray<FBSBossHabit>* TargetHabits() const;
 	void Die(AActor* Killer);
+	/** Il tombe à genoux : ses attaques se coupent, une exécution s'offre bientôt. */
+	void FallStunned();
+	/** PV retirés, seuil de phase, armure et mort : la suite commune d'un coup ordinaire et d'une exécution. */
+	float LoseHealth(float Damage, const FVector& From, FName Tag, AActor* Source, bool bBack);
+	/** Un pas de l'exécution : l'offre, l'élan, le coup, la fin. */
+	void StepExecution(float Dt);
+	void BeginExecution(AActor& Hero);
+	void StrikeExecution();
+	/** Coupée net : le héros reprend ses mains. */
+	void CancelExecution();
+	void ReleaseExecutioner();
 
 	TWeakObjectPtr<AActor> Target;
 	FBSTargetSelector TargetPicker;
 	int32 TicksLived = 0;
 	TWeakObjectPtr<AActor> Vanquisher;
+	/** Réglages de l'exécution, tenus par UBSBossExecutionStage ; nul : pas d'exécution pour ce boss. */
+	const FBSBossExecutionConfig* ExecutionRules = nullptr;
+	FBSBossExecution Execution;
+	/** Le premier dont le coup la prend : elle part au pas suivant, une fois le geste de son kit fini. */
+	TWeakObjectPtr<AActor> Challenger;
+	TWeakObjectPtr<AActor> Executioner;
+	int32 RushTicksLeft = 0;
+	int32 RecoilTicksLeft = 0;
+	FVector RecoilStep = FVector::ZeroVector;
 	TArray<FShockwave> Waves;
 	TArray<FBSBossBarrage> Barrages;
 	/** L'attaque en cours est une riposte : la base la joue de bout en bout. */
