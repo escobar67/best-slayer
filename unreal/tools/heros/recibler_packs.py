@@ -24,7 +24,11 @@ MESH = {"fantassin": "SK_Fantassin", "severe": "SK_Severe", "demain_9": "SK_Dema
 # Ennemis et boss au corps humain : (modèle dans assets/models, maillage importé). Astrarique n'y est pas : il flotte, quatre bras, ni jambes ni tête.
 MONSTRES = {"faucheur": ("enemies/enm_faucheur_tripo_rig", "SK_Faucheur"), "tank": ("enemies/enm_tank_tripo_rig", "SK_Tank"),
             "fissureur": ("enemies/enm_fissureur_tripo_rig", "SK_Fissureur"), "contremaitre": ("bosses/bos_contremaitre_robot", "SK_Contremaitre"),
-            "grand_recycleur": ("bosses/bos_grand_recycleur_tripo", "SK_GrandRecycleur")}
+            "grand_recycleur": ("bosses/bos_grand_recycleur_tripo", "SK_GrandRecycleur"),
+            # animés entièrement à la main (gestes_petits.py, gestes_geants.py, gestes_rebuts.py) : import et cuisson seulement, aucun pack
+            "tireur": ("enemies/enm_tireur_tripo_rig", "SK_Tireur"), "petard": ("enemies/enm_petard_tripo_rig", "SK_Petard"),
+            "mere_crachat": ("bosses/bos_mere_crachat_tripo", "SK_MereCrachat"), "astrarique": ("bosses/bos_astrarique_tripo", "SK_Astrarique"),
+            "bourdon": ("enemies/enm_bourdon", "SK_Bourdon"), "glaneur": ("enemies/enm_glaneur", "SK_Glaneur"), "arpenteur": ("enemies/enm_arpenteur", "SK_Arpenteur")}
 # Squelettes simplifiés : bassin, puis chaînes (nom, premier os, dernier os, but IK). Mêmes noms que la table humaine ; une chaîne absente garde le repos.
 # Un os de jambe sans pied n'a pas de but IK : le pied est tenu hors d'Unreal.
 SIMPLES = {
@@ -52,7 +56,7 @@ ALL_PACKS = {
     "dramatic": {"root": "/Game/DramaticDeath", "mesh": "Demo/ControlRig/Characters/Mannequins/Meshes/SKM_Manny"},      # Darkania Works, CC-BY : à citer dans les crédits
 }
 PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",), "demain_9": ("greystone", "kwang", "gideon", "steel"), "faucheur": ("countess", "greystone"), "tank": ("steel",), "fissureur": ("steel",),
-                                   "contremaitre": ("steel", "greystone", "riktor"), "grand_recycleur": ("steel", "sevarog")}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
+                                   "contremaitre": ("steel", "greystone", "riktor"), "grand_recycleur": ("steel", "sevarog")}.get(WHO, () if WHO in MONSTRES else ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
 if os.environ.get("BS_PACKS"):      # essai d'un pack de plus, sans refaire les autres
     PACKS = {k: ALL_PACKS[k] for k in os.environ["BS_PACKS"].split(",")}
 LIB = unreal.EditorAssetLibrary
