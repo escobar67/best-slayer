@@ -18,6 +18,7 @@
 #include "Bosses/Astrarique/BSAstrarique.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/SlateWrapperTypes.h"
+#include "Core/BSCoreMenuBridge.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Engine/World.h"
@@ -263,7 +264,7 @@ void UBSMatchHudWidget::ReadOptions()
 	}
 	if (ABSMatchPlayerController* PC = Cast<ABSMatchPlayerController>(GetOwningPlayer()))
 	{
-		PC->SetLookOptions(Options.MouseSensitivity, Options.PadSensitivity, Options.bInvertY);
+		PC->SetLookOptions(BSCoreMenuBridge::LookOf(Options));
 		if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(PC->GetPawn()))
 		{
 			Rig->SetReduceMotion(bReduceMotion);

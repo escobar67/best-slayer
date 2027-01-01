@@ -282,6 +282,10 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
 - **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 - **S-33. Souris deux fois plus rapide que Godot à 100 %** : 0,005 rad par point au lieu de 0,0025 (`presentation.json > camera.mouse_rad_per_px`). Juan David l'a jugée beaucoup trop lente sur PC le 2026-12-30. Valeur choisie sur ce ressenti, pas mesurée, à juger en jeu. Options > Sensibilité souris va de 10 à 300 % (0,0005 à 0,015) ; un réglage déjà enregistré garde son pourcentage, donc double aussi. Godot ne change pas.
+- **S-34. Les réglages d'image agissent aussi dans le Play de l'éditeur**, où Juan David joue. Avant, luminosité, qualité, finesse et limite d'images n'y changeaient rien. L'éditeur retrouve son image à l'arrêt du Play. La fenêtre reste la sienne : ces lignes y sont grisées et le disent. La mesure du PC n'y part que sur demande.
+- **S-35. Dans le Play, Échap ouvre le menu et Maj+Échap arrête le Play** (`Config/DefaultEditorKeyBindings.ini`). Unreal coupait la partie sur Échap. Un raccourci déjà choisi dans l'éditeur passe devant.
+- **S-36. Six onglets d'options : Jeu, Écran, Graphismes, Audio, Confort, Commandes.** Souris et luminosité sont sur les deux premiers. La luminosité se règle sur les silhouettes de quatre ennemis, tirées de leurs modèles : la deuxième se devine, la première reste invisible. Elle n'agit que sur la 3D. En partie, la plaque se range à gauche et le voile s'allège sur Écran et Graphismes pour juger le jeu à côté. « Valeurs par défaut » ne touche que l'onglet ouvert, jamais la langue.
+- **S-37. Flou de mouvement et netteté : coupés au départ**, au choix du joueur. « Moins d'animation » coupe toujours le flou. Le son se tait en arrière-plan sauf choix contraire.
 
 ### Décor de la Fonderie (visuel, aucune règle de jeu changée)
 
@@ -817,8 +821,9 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-103. Le décor perd ses couleurs dans toutes les arènes.** Godot ne le fait qu'à la Cour. Ici la Fonderie, le Radôme, la Cour et le Débordement suivent la même rampe (1 à 0,72 en 25 minutes), pour que les coups ressortent dans les longues parties. Héros, ennemis, effets et interface gardent leurs couleurs. Le hub n'est pas touché.
 - **Q-104. Retenu par un mur, un boss mort ne frappe qu'une fois.** Le second fracas prévu devient un affaissement à 35 % de sa force.
 - **Q-105. En partie rapide, les quatre boss finaux durent à peu près autant.** Godot leur laisse leur vie de base : Astrarique tombait en 13 s et le Grand Recycleur tenait plus de 7 minutes. Visé : 60 à 90 s. Vies posées dans `reglages/arena_waves.json` (17 000 Mère-Crachat, 13 000 Recycleur, 15 000 Astrarique, après trois mesures sur le PC ; la troisième, avec 16 000 et 17 500, à 51-87 s, 64 s et 104 s ; Contremaître inchangé). La partie complète ne bouge pas.
+- **Q-121. Vulcain n'est plus un robot forgeron** (Juan David, 31/12 : « horrible », et plus de forge hors de l'arène de la Fonderie). C'est un vieux demi-dieu déchu, peint façon splash art, qui veille sur les armes et grave une entaille par ennemi. Sa lueur est blanc lunaire : le turquoise reste au Fantassin. Ses phrases ne parlent plus d'acier. `Data/lieux/vulcain*.png`, `tools/vulcain_buste.py`.
 
 ### Imperfections des décors (31/12)
 
 - **Q-120. Tout le décor s'use avec les deux mêmes planches** (fissures et éclats, coulures, rouille et taches), lues en mètres dans le monde. Fonderie, hub, Cour et Radôme vieillissent donc pareil, et une fissure traverse deux dalles au lieu de s'arrêter au joint. `tools/arena/usure/usure.py`.
-- **Q-121. L'usure va par zones, jamais partout.** Une surface également fendue redevient un motif. La rouille reste brune et sombre : l'orange reste au feu qui blesse. En qualité basse, la couche est retirée du calcul.
+- **Q-122. L'usure va par zones, jamais partout.** Une surface également fendue redevient un motif. La rouille reste brune et sombre : l'orange reste au feu qui blesse. En qualité basse, la couche est retirée du calcul.

@@ -69,7 +69,7 @@ void UBSAaaUltStage::LeaveImage(const ACharacter& Hero, const FLinearColor& Colo
 	Image->CopyPoseFromSkeletalComponent(Body);
 	for (int32 Slot = 0; Slot < Image->GetNumMaterials(); ++Slot) { Image->SetMaterial(Slot, Skin); }
 	Skin->SetVectorParameterValue(TEXT("Color"), Color);
-	Skin->SetScalarParameterValue(TEXT("Sharpness"), 1.4f);
+	Skin->SetScalarParameterValue(TEXT("Sharpness"), 3.f); // un contour : plein, le double cachait l'héroïne et les ennemis
 	Skin->SetScalarParameterValue(TEXT("Reach"), 0.f);
 	Skin->SetScalarParameterValue(TEXT("Far"), 1.f);
 	Skin->SetScalarParameterValue(TEXT("Strength"), ImageRim);

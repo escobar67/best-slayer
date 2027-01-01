@@ -2405,12 +2405,12 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 	BS_TRUE("daltonien borné", Fixed.Colorblind >= 0 && Fixed.Colorblind <= 3);
 	FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, false);
 	S.Resize(1920.f);
-	const char* Names[] = {"options_audio", "options_video", "options_jeu", "options_confort", "options_commandes"};
-	for (int32 I = 0; I < 5; ++I)
+	const char* Names[] = {"options_jeu", "options_ecran", "options_graphismes", "options_audio", "options_confort", "options_commandes"};
+	for (int32 I = 0; I < 6; ++I)
 	{
 		Wait(S, 0.5f);
 		BS_EQ("onglet", S.GetTab(), I);
-		if (I < 3)
+		if (I < 4)
 		{
 			S.Input(EBSMenuInput::Down);
 			Wait(S, 0.3f);
@@ -2447,11 +2447,14 @@ BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
 		};
 		S.SetMachine(Pc);
 		S.Resize(W);
-		S.Input(EBSMenuInput::NextTab);
-		Wait(S, 0.6f);
 		const auto Row = [&S](const TCHAR* Id) { return S.GetPage().Find(Id); };
+		for (int32 Tab = 0; Tab < 3; ++Tab)
+		{
+		if (Tab > 0) { S.Input(EBSMenuInput::NextTab); }
+		Wait(S, 0.6f);
 		for (const FBSMenuItem& A : S.GetPage().Items)
 		{
+			if (!A.Id.StartsWith(TEXT("tab:")) && !(A.Id == FString(TEXT("close"))) && !(A.Id == FString(TEXT("defaults")))) { BS_FALSE("chaque ligne s'explique", BSMenuOptions::HelpOf(A.Id).IsEmpty()); }
 			BS_TRUE("au-dessus de l'aide", A.Rect.Bottom() < 905.f || A.Id == FString(TEXT("close")) || A.Id == FString(TEXT("defaults")));
 			for (const FBSMenuItem& B : S.GetPage().Items)
 			{
@@ -2468,8 +2471,19 @@ BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
 		for (const FBSMenuItem& A : S.GetPage().Items) { if (A.bEnabled && !A.Id.StartsWith(TEXT("tab:"))) { BS_TRUE("ligne atteinte", Seen.Contains(A.Id)); } }
 		for (int32 I = 0; I < 40 && !S.GetPage().FocusId().StartsWith(TEXT("tab:")); ++I) { S.Input(EBSMenuInput::Up); }
 		BS_TRUE("et l'on remonte aux onglets", S.GetPage().FocusId().StartsWith(TEXT("tab:")));
+		if (Tab == 1)
+		{
+			BS_TRUE("plein écran fenêtré : pas de taille à choisir", !Row(TEXT("window_size"))->bEnabled);
+			BS_TRUE("page écran propre", PaintFlaws(S, W < 1500.f ? "options_ecran_4_3" : (bMain ? "options_ecran_pc" : "options_ecran_21_9"), W).IsEmpty());
+			Pc.bWindow = false;
+			S.SetMachine(Pc);
+			BS_TRUE("dans l'éditeur : sa fenêtre n'est pas la nôtre", !Row(TEXT("window"))->bEnabled && !Row(TEXT("window_size"))->bEnabled && Row(TEXT("fps"))->bEnabled);
+			BS_TRUE("page de l'éditeur propre", PaintFlaws(S, "options_ecran_editeur", W).IsEmpty());
+			Pc.bWindow = true;
+			S.SetMachine(Pc);
+		}
+		}
 
-		BS_TRUE("plein écran fenêtré : pas de taille à choisir", !Row(TEXT("window_size"))->bEnabled);
 		S.Input(EBSMenuInput::Down);
 		BS_TRUE("la première ligne est le profil", S.GetPage().FocusId() == FString(TEXT("profile")));
 		S.Input(EBSMenuInput::Right);
@@ -2487,7 +2501,80 @@ BS_TEST(FBSMenusVideoTest, "BestSlayer.Menus.Video")
 	FBSMenuOptionsScreen Fresh(Slice().Texts, FBSMenuSettings(), true, false);
 	Fresh.Resize(1920.f);
 	Fresh.Input(EBSMenuInput::NextTab);
+	Fresh.Input(EBSMenuInput::NextTab);
 	BS_TRUE("PC inconnu : aucun profil promis", Fresh.GetPage().Find(TEXT("profile")) == nullptr && Fresh.GetPage().Find(TEXT("measure")) == nullptr);
+	BS_PASS;
+}
+
+/** Chaque ligne d'image, de son et de conduite change bien son réglage : aucune n'est décorative. */
+BS_TEST(FBSMenusOptionsRowsTest, "BestSlayer.Menus.OptionsLignes")
+{
+	using namespace BSMenusTestUtil;
+	struct FRow { int32 Tab; const TCHAR* Id; bool (*Moved)(const FBSMenuSettings&, const FBSMenuSettings&); };
+	const FRow Rows[] = {
+		{0, TEXT("vertical"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.VerticalLook != B.VerticalLook; }},
+		{0, TEXT("invert_x"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.bInvertX != B.bInvertX; }},
+		{0, TEXT("dead_zone"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.StickDeadZone != B.StickDeadZone; }},
+		{1, TEXT("brightness"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.Brightness != B.Brightness; }},
+		{1, TEXT("show_fps"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.bShowFps != B.bShowFps; }},
+		{1, TEXT("sharpness"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.Sharpness != B.Sharpness; }},
+		{2, TEXT("textures"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.Textures != B.Textures; }},
+		{2, TEXT("distance"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.ViewDistance != B.ViewDistance; }},
+		{2, TEXT("gi"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.GlobalLight != B.GlobalLight; }},
+		{2, TEXT("reflections"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.Reflections != B.Reflections; }},
+		{2, TEXT("blur"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.bMotionBlur != B.bMotionBlur; }},
+		{3, TEXT("background"), [](const FBSMenuSettings& A, const FBSMenuSettings& B) { return A.bBackgroundSound != B.bBackgroundSound; }},
+	};
+	for (const FRow& R : Rows)
+	{
+		FBSMenuOptionsScreen S(Slice().Texts, FBSMenuSettings(), true, false);
+		S.Resize(1920.f);
+		for (int32 I = 0; I < R.Tab; ++I) { S.Input(EBSMenuInput::NextTab); }
+		BS_TRUE("ligne présente", S.GetPage().Find(R.Id) != nullptr);
+		for (int32 I = 0; I < 40 && !(S.GetPage().FocusId() == FString(R.Id)); ++I) { S.Input(EBSMenuInput::Down); }
+		BS_TRUE("ligne atteinte", S.GetPage().FocusId() == FString(R.Id));
+		S.Input(EBSMenuInput::Right);
+		BS_TRUE("réglage changé", R.Moved(S.GetSettings(), FBSMenuSettings()));
+		if (R.Tab == 1 && FString(R.Id) == FString(TEXT("brightness"))) { Wait(S, 0.4f); BS_TRUE("témoins propres", PaintFlaws(S, "options_ecran_clair").IsEmpty()); }
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusOptionsDefaultsTest, "BestSlayer.Menus.OptionsDefautDeLaPage")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuSettings Mine;
+	Mine.MouseSensitivity = 2.f;
+	Mine.Music = 0.2f;
+	Mine.Brightness = 1.3f;
+	Mine.TextScale = 1.2f;
+	Mine.Language = 1;
+	const auto Restore = [&](int32 Tab)
+	{
+		FBSMenuOptionsScreen S(Slice().Texts, Mine, true, true);
+		S.Resize(1920.f);
+		for (int32 I = 0; I < Tab; ++I) { S.Input(EBSMenuInput::NextTab); }
+		const FBSMenuRect R = S.GetPage().Find(TEXT("defaults"))->Rect;
+		BS_TRUE("sur la partie : un tiers du jeu reste visible", S.GetPage().Find(TEXT("close"))->Rect.Right() < 1920.f * 0.67f);
+		S.Input(EBSMenuInput::Down);
+		Wait(S, 1.f);
+		const char* Names[] = {"options_partie_jeu", "options_partie_ecran", "options_partie_graphismes", "options_partie_audio", "options_partie_confort"};
+		BS_TRUE("page sur la partie propre", PaintFlaws(S, Names[Tab]).IsEmpty());
+		S.PointerDown({R.X + 10.f, R.Y + 10.f});
+		S.PointerUp();
+		Wait(S, 0.4f);
+		if (S.GetConfirm().bOpen) { S.Input(EBSMenuInput::Left); S.Input(EBSMenuInput::Accept); }
+		Wait(S, 0.2f);
+		return S.GetSettings();
+	};
+	const FBSMenuSettings Play = Restore(0);
+	BS_TRUE("Jeu : la souris seule revient", Play.MouseSensitivity == 1.f && Play.Music == 0.2f && Play.Brightness == 1.3f && Play.TextScale == 1.2f);
+	const FBSMenuSettings Screen = Restore(1);
+	BS_TRUE("Écran : la luminosité seule revient", Screen.Brightness == 1.f && Screen.MouseSensitivity == 2.f);
+	BS_TRUE("Graphismes : la luminosité reste", Restore(2).Brightness == 1.3f);
+	BS_NEAR("Audio : la musique revient", Restore(3).Music, FBSMenuSettings().Music, 1e-5);
+	const FBSMenuSettings Comfort = Restore(4);
+	BS_TRUE("Confort : la langue reste", Comfort.TextScale == 1.f && Comfort.Language == 1);
 	BS_PASS;
 }
 
@@ -2505,7 +2592,7 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		S.Keys = std::make_unique<FBSMenuKeyEditor>(Store, []() { return FBSKeyLayout::Azerty(); });
 		S.Resize(W);
 		S.Input(EBSMenuInput::PrevTab);
-		BS_EQ("page des commandes", S.GetTab(), 4);
+		BS_EQ("page des commandes", S.GetTab(), 5);
 		Wait(S, 0.6f);
 		const auto Label = [&S](const TCHAR* Id) { const FBSMenuItem* It = S.GetPage().Find(Id); return It != nullptr ? It->Label : FString(); };
 		BS_TRUE("clavier AZERTY", Label(TEXT("key:move_forward")) == FString(TEXT("Z")));
