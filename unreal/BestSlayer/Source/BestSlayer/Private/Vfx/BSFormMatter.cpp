@@ -21,6 +21,8 @@ namespace BSFormMatterDetail
 		return FVector::CrossProduct(Way, (At - Eye).GetSafeNormal()).GetSafeNormal();
 	}
 
+	FVector Between3(const FVector& A, const FVector& B, double T) { return A + (B - A) * T; }
+
 	/** Grain d'une pièce : d'où viennent ses UV de roche, et à quelle échelle. */
 	struct FGrain
 	{
@@ -189,21 +191,35 @@ namespace BSFormMatterDetail
 
 	/** Un bloc : sa face aux coins ébréchés, ses flancs, son dessus. Repère : Y en travers, X vers le haut, Z vers l'avant. */
 	struct FBlock { double Y0, Y1, X0, X1, Front, Back; };
-	void Lump(const FPen& Pen, const FGrain& G, const FShard& S, const FBlock& B, int32 Seed, float Under, bool bTop)
+	void Lump(const FPen& Pen, const FGrain& Wall, const FShard& S, const FBlock& B, int32 Seed, float Under, bool bTop)
 	{
 		using BSFormMatter::Roll;
-		const float Tone = 0.68f + 0.62f * Roll(Seed, 1);
-		const auto At = [&](double Y, double X, double Z) { return S.Base + S.Y * Y + S.X * X + S.Z * Z; };
+		const float Tone = 0.5f + 0.85f * Roll(Seed, 1);
 		const double Ys[4] = {B.Y0, B.Y1, B.Y1, B.Y0}, Xs[4] = {B.X0, B.X0, B.X1, B.X1};
 		const double Cy = (B.Y0 + B.Y1) * 0.5, Cx = (B.X0 + B.X1) * 0.5;
 		const double Small = FMath::Min(B.Y1 - B.Y0, B.X1 - B.X0);
+		// Aucun bloc n'est d'équerre : il tourne, il bascule, il rentre ou sort de l'alignement
+		const double Spin = (Roll(Seed, 40) - 0.5) * 0.2 * FMath::Min(Small * 2.2 / FMath::Max(B.Y1 - B.Y0, 1.0), 1.0), Yawn = (Roll(Seed, 41) - 0.5) * 0.34, Nod = (Roll(Seed, 42) - 0.5) * 0.3;
+		const auto At = [&](double Y, double X, double Z)
+		{
+			const double Dy = Y - Cy, Dx = X - Cx;
+			return S.Base + S.Y * (Cy + Dy - Dx * Spin) + S.X * (Cx + Dx + Dy * Spin) + S.Z * (Z + Dy * Yawn + Dx * Nod);
+		};
+		// Chaque bloc vient d'un autre coin de la carrière : sa roche est tirée, tournée et agrandie à part
+		FGrain G = Wall;
+		G.Shift = FVector2D(static_cast<double>(Roll(Seed, 43)), static_cast<double>(Roll(Seed, 44)));
+		G.Scale = G.Long = Wall.Scale * (0.7f + 0.9f * Roll(Seed, 45));
+		const double Turn = 6.2832 * static_cast<double>(Roll(Seed, 46));
+		G.U = S.Y * FMath::Cos(Turn) + S.X * FMath::Sin(Turn);
+		G.V = S.X * FMath::Cos(Turn) - S.Y * FMath::Sin(Turn);
 		FSpot Face[4], Rim[4];
 		for (int32 I = 0; I < 4; ++I)
 		{
-			// Un coin sur quatre a sauté : son chanfrein mange le bloc
+			// Un coin sur trois a sauté : la cassure mange le bloc
 			const float R = Roll(Seed, 10 + I);
-			const double Cut = Small * (R > 0.76f ? 0.34 : 0.07 + 0.1 * static_cast<double>(R));
-			const double Lost = R > 0.76f ? Small * 0.13 : 0.0;
+			const bool bBroken = R > 0.68f;
+			const double Cut = Small * (bBroken ? 0.3 + 0.9 * static_cast<double>(R - 0.68f) : 0.06 + 0.12 * static_cast<double>(R));
+			const double Lost = bBroken ? Small * (0.1 + 0.6 * static_cast<double>(R - 0.68f)) : 0.0;
 			const double Dy = Ys[I] < Cy ? 1.0 : -1.0, Dx = Xs[I] < Cx ? 1.0 : -1.0;
 			const float Hot = I < 2 ? Under : 0.f;
 			Face[I] = FSpot{At(Ys[I] + Dy * Cut, Xs[I] + Dx * Cut, B.Front + (Roll(Seed, 20 + I) - 0.5) * 1.6), Tone * (0.92f + 0.2f * R), Hot * 0.1f};
@@ -218,6 +234,7 @@ namespace BSFormMatterDetail
 		// Flancs et dessus : l'épaisseur se voit, c'est un mur et pas une image
 		FGrain Side = G;
 		Side.U = S.Z;
+		Side.V = S.X;
 		for (int32 Way = 0; Way < 2; ++Way)
 		{
 			const int32 A = Way == 0 ? 0 : 1, C = Way == 0 ? 3 : 2;
@@ -235,6 +252,7 @@ namespace BSFormMatterDetail
 			Db.P = Db.P - S.Z * (B.Front - B.Back);
 			Da.Heat = Db.Heat = 0.f;
 			FGrain Lid = G;
+			Lid.U = S.Y;
 			Lid.V = S.Z;
 			Pane(Pen, Lid, S.X, 0.1f, Rim[3], Rim[2], Db, Da);
 		}
@@ -331,35 +349,41 @@ void BSFormMatter::Hand(const FPen& Pen, const FShard& In)
 	if (In.Length < 4.f || Pen.Near < 0.05f) { return; }
 	const FShard S = Turned(Pen, In);
 	const FGrain G = GrainOf(S, 34.f, 6.f);
-	const auto At = [&](float T, float Y) { return S.Base + S.X * static_cast<double>(S.Length * T) + S.Y * static_cast<double>(S.Width * Y); };
-	constexpr float Gloss = 2.1f;
-	const float H = S.Thick * 0.5f, Hub = S.Width * 0.44f, Loop = S.Width * 0.5f, LoopAt = 0.63f;
-	const float HubT = Hub / S.Length, LoopT = Loop / S.Length, Forged = S.Forge;
-	const float Arm = FMath::Max(S.Width * 0.15f, 1.2f);
-	Ring(Pen, G, S.Base, S.X, S.Y, S.Z, Hub, Hub * 0.55f, H, Gloss, Forged);
-	Ring(Pen, G, At(LoopAt, 0.f), S.X, S.Y, S.Z, Loop, Arm * 1.05f, H, Gloss, Forged);
-	// Deux branches qui se resserrent, un vide entre elles
-	for (const float Way : {-1.f, 1.f}) { Bar(Pen, G, At(HubT * 0.85f, Way * 0.3f), At(LoopAt - LoopT * 0.9f, Way * 0.15f), S.Z, Arm * 1.25f, Arm * 0.8f, H, Gloss, Forged, Forged * 0.6f); }
-	// La flèche : un ventre étroit, puis une pointe d'aiguille
-	const float Neck = LoopAt + LoopT * 0.9f, Belly = FMath::Lerp(Neck, 1.f, 0.3f);
-	Bar(Pen, G, At(Neck, 0.f), At(Belly, 0.f), S.Z, Arm * 0.8f, S.Width * 0.34f, H, Gloss, Forged * 0.5f, Forged * 0.4f, 1.1f);
-	Bar(Pen, G, At(Belly, 0.f), At(1.f, 0.f), S.Z, S.Width * 0.34f, 0.25f, H, Gloss, Forged * 0.4f, 0.f, 1.25f);
-	// Contrepoids derrière le moyeu
-	Bar(Pen, G, At(-HubT * 0.8f, 0.f), At(-0.2f, 0.f), S.Z, Arm * 0.9f, S.Width * 0.36f, H, Gloss, Forged * 0.5f, 0.f);
-	Bar(Pen, G, At(-0.2f, 0.f), At(-0.235f, 0.f), S.Z, S.Width * 0.36f, S.Width * 0.12f, H, Gloss);
-	// Le filet de lumière court dans le vide, du moyeu vers l'anneau
-	constexpr int32 N = 5;
-	const float A0 = HubT * 0.9f, A1 = LoopAt - LoopT * 1.05f;
-	for (int32 I = 0; I < N; ++I)
+	constexpr float Gloss = 2.6f;
+	const float H = S.Thick * 0.5f, W = S.Width, Hub = W * 0.42f, Loop = W * 0.44f, LoopAt = 0.6f;
+	const float HubT = Hub / S.Length, LoopT = Loop / S.Length, Hot = S.Forge;
+	const auto At = [&](float T, float Y, float Z) { return S.Base + S.X * static_cast<double>(S.Length * T) + S.Y * static_cast<double>(W * Y) + S.Z * static_cast<double>(Z); };
+	Ring(Pen, G, S.Base, S.X, S.Y, S.Z, Hub, Hub * 0.6f, H, Gloss, Hot);
+	Ring(Pen, G, At(LoopAt, 0.f, 0.f), S.X, S.Y, S.Z, Loop, W * 0.19f, H, Gloss, Hot);
+	// Une section du corps : deux flancs en biseau, l'un au ciel, l'autre dans l'ombre, et la rainure de lumière entre eux
+	const auto Part = [&](float T0, float T1, float Half0, float Half1, float Slot0, float Slot1, float Lit0, float Lit1)
 	{
-		const float T0 = FMath::Lerp(A0, A1, static_cast<float>(I) / N), T1 = FMath::Lerp(A0, A1, static_cast<float>(I + 1) / N);
-		const auto E = [&](int32 K) { return S.Light * (1.f - 0.8f * static_cast<float>(K) / N) * (0.55f + 0.6f * Roll(S.Seed, 300 + K)); };
-		const FLinearColor Ca = Pen.Light(BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.35f), 1.7f * E(I)), Cb = Pen.Light(BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.35f), 1.7f * E(I + 1));
-		const FLinearColor Zero = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
-		const FVector P0 = At(T0, 0.f), P1 = At(T1, 0.f), W = S.Y * static_cast<double>(FMath::Max(Arm * 0.3f, 0.6f));
-		Pen.Glow.Quad(P0 + W, P1 + W, P1, P0, Zero, Zero, Cb, Ca, Crisp, Crisp, Crisp, Crisp);
-		Pen.Glow.Quad(P0, P1, P1 - W, P0 - W, Ca, Cb, Zero, Zero, Crisp, Crisp, Crisp, Crisp);
-	}
+		for (const float Way : {-1.f, 1.f})
+		{
+			const float Tone = Way > 0.f ? 1.7f : 0.6f;
+			const FSpot Ea{At(T0, Way * Half0, 0.f), Tone * 0.8f, Hot * 0.4f}, Eb{At(T1, Way * Half1, 0.f), Tone * 0.8f, Hot * 0.3f};
+			const FSpot Ca{At(T0, Way * Slot0, H), Tone * 1.15f, Hot * 0.7f}, Cb{At(T1, Way * Slot1, H), Tone * 1.15f, Hot * 0.5f};
+			Pane(Pen, G, S.Z + S.Y * static_cast<double>(0.3f * Way), Gloss, Ea, Eb, Cb, Ca);
+		}
+		// Le fond de la rainure est noir ; le trait de lumière y court, plein au milieu, éteint avant les bords
+		const FSpot A{At(T0, -Slot0, H * 0.4f), 0.15f, 0.f}, B{At(T1, -Slot1, H * 0.4f), 0.15f, 0.f}, C{At(T1, Slot1, H * 0.4f), 0.15f, 0.f}, D{At(T0, Slot0, H * 0.4f), 0.15f, 0.f};
+		Pane(Pen, G, S.Z, 0.f, A, B, C, D);
+		const FLinearColor Tint = BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.22f), Zero = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
+		const FLinearColor La = Pen.Light(Tint, 2.5f * S.Light * Lit0), Lb = Pen.Light(Tint, 2.5f * S.Light * Lit1);
+		for (const float Way : {-1.f, 1.f})
+		{
+			Pen.Glow.Quad(At(T0, 0.f, H + 0.4f), At(T1, 0.f, H + 0.4f), At(T1, Way * Slot1 * 1.15f, H + 0.4f), At(T0, Way * Slot0 * 1.15f, H + 0.4f), La, Lb, Zero, Zero, Crisp, Crisp, Crisp, Crisp);
+		}
+	};
+	const float Near = HubT * 0.8f, Far = LoopAt - LoopT * 0.88f, Waist = FMath::Lerp(Near, Far, 0.35f);
+	Part(Near, Waist, 0.19f, 0.34f, 0.035f, 0.055f, 1.f, 0.9f);
+	Part(Waist, Far, 0.34f, 0.16f, 0.055f, 0.03f, 0.9f, 0.55f);
+	const float Neck = LoopAt + LoopT * 0.88f, Belly = FMath::Lerp(Neck, 1.f, 0.28f);
+	Part(Neck, Belly, 0.15f, 0.35f, 0.02f, 0.045f, 0.4f, 0.7f);
+	Part(Belly, 1.f, 0.35f, 0.004f, 0.045f, 0.002f, 0.7f, 0.05f);
+	// Contrepoids derrière le moyeu : du métal seul
+	Bar(Pen, G, At(-HubT * 0.8f, 0.f, 0.f), At(-0.19f, 0.f, 0.f), S.Z, W * 0.2f, W * 0.52f, H, Gloss, Hot * 0.5f, 0.f);
+	Bar(Pen, G, At(-0.19f, 0.f, 0.f), At(-0.25f, 0.f, 0.f), S.Z, W * 0.52f, W * 0.1f, H, Gloss);
 }
 
 void BSFormMatter::Crystal(const FPen& Pen, const FShard& In)
@@ -384,8 +408,12 @@ void BSFormMatter::Crystal(const FPen& Pen, const FShard& In)
 		}
 	}
 	const FLinearColor Foot(Pen.C.Matter.R * 0.5f, Pen.C.Matter.G * 0.5f, Pen.C.Matter.B * 0.5f, 1.f);
-	const FLinearColor Deep = BSVfxMath::Mix(Pen.C.Matter, Pen.C.Body, 0.1f);
-	const auto Inner = [&](int32 R, float Pick) { const float K[Rings] = {0.f, 0.01f, 0.3f, 0.1f}; return K[R] * (0.06f + 1.3f * Pick * Pick * Pick) * S.Light + S.Forge * 0.9f * (1.f - Ts[R]); };
+	const FLinearColor Deep = BSVfxMath::Mix(Pen.C.Matter, Pen.C.Body, 0.1f), Belly = BSVfxMath::Mix(Foot, Pen.C.Body, 0.13f);
+	// Six pans, six clartés : deux vifs, deux moyens, deux presque noirs, jamais voisins de même force
+	const float Lits[Sides] = {1.f, 0.12f, 0.55f, 0.05f, 0.8f, 0.24f};
+	const auto Lit = [&](int32 I, int32 R) { return Lits[(I + S.Seed % Sides + (R == 2 ? 2 : 0)) % Sides]; };
+	// La lumière monte : rien au pied, vive à la pointe
+	const auto Inner = [&](int32 R, float Pick) { const float K[Rings] = {0.f, 0.015f, 0.32f, 1.15f}; return K[R] * (0.08f + 0.92f * Pick) * S.Light + S.Forge * 0.9f * (1.f - Ts[R]); };
 	const FVector Near = (Pen.Eye - S.Base).GetSafeNormal() * 0.6;
 	for (int32 R = 0; R + 1 < Rings; ++R)
 	{
@@ -401,16 +429,17 @@ void BSFormMatter::Crystal(const FPen& Pen, const FShard& In)
 			if (FVector::DotProduct(N, Away) < 0.0) { N = N * -1.0; }
 			const bool bFront = FVector::DotProduct(N, Pen.Eye - A) > 0.0;
 			if (!bFront && !Pen.Veil) { continue; }
-			const float Pick = Roll(S.Seed, 80 + R * 7 + I);
+			const float Pick = Lit(I, R);
 			if (bFront)
 			{
 				// Chaque pan renvoie autre chose : l'un prend le ciel, l'autre reste noir
-				const float Shine = Sheen(Pen, A, N, 1.9f) * (0.2f + 1.2f * Roll(S.Seed, 60 + R * 7 + I) * Roll(S.Seed, 75 + I)) * (Pen.Veil && R > 0 ? 0.75f : 1.f);
+				const float Shine = Sheen(Pen, A, N, 1.9f) * (0.25f + 1.5f * Pick) * (Pen.Veil && R > 0 ? 0.75f : 1.f);
 				const auto Tone = [&](int32 At)
 				{
-					FLinearColor T = BSVfxMath::Mix(Foot, Deep, BSVfxMath::SmoothStep(0.12f, 0.9f, Ts[At]));
+					// Du noir de la roche au vert profond sans marche : le pied plein et le corps translucide se fondent au ventre
+					FLinearColor T = At == 0 ? Foot : At == 1 ? Belly : Deep;
 					T.R *= Shine; T.G *= Shine; T.B *= Shine;
-					T.A = Pen.Veil && R > 0 ? FMath::Lerp(1.1f, 0.4f, Ts[At]) : 1.f;
+					T.A = Pen.Veil && R > 0 ? FMath::Lerp(1.15f, 0.5f, Ts[At]) : 1.f;
 					return T;
 				};
 				// Au pied, la roche est pleine ; au-dessus, on voit au travers
@@ -428,6 +457,26 @@ void BSFormMatter::Crystal(const FPen& Pen, const FShard& In)
 			const FLinearColor Cc = Pen.Light(Pen.C.Body, Depth * Inner(R + 1, Pick) * 0.25f), Cd = Pen.Light(Pen.C.Body, Depth * Inner(R, Pick) * 0.2f);
 			const FVector Fore = bFront ? Near : FVector::ZeroVector;
 			Pen.Glow.Quad(A + Fore, B + Fore, C + Fore, D + Fore, Ca, Cb, Cc, Cd, Crisp, Crisp, Crisp, Crisp);
+		}
+	}
+	// Un seul éclat : l'arête la plus proche de l'œil, du ventre à la pointe, avec un point vif à l'épaule
+	int32 Best = 0;
+	double Most = -1e9;
+	for (int32 I = 0; I < Sides; ++I)
+	{
+		const double Toward = FVector::DotProduct(P[2][I] - S.Base, Near) + 0.02 * S.Width * static_cast<double>(Lit(I, 1));
+		if (Toward > Most) { Most = Toward; Best = I; }
+	}
+	const FVector Spots[4] = {Between3(P[1][Best], P[2][Best], 0.35), Between3(P[1][Best], P[2][Best], 0.8), P[2][Best], Between3(P[2][Best], P[3][Best], 0.75)};
+	const float Force[4] = {0.f, 0.9f, 2.6f, 0.f}, Wide[4] = {0.1f, 0.45f, 1.f, 0.1f};
+	for (int32 K = 0; K < 3; ++K)
+	{
+		const FVector Out3 = Out((Spots[K + 1] - Spots[K]).GetSafeNormal(), Spots[K], Pen.Eye) * static_cast<double>(FMath::Clamp(S.Width * 0.055f, 0.5f, 1.6f));
+		const FLinearColor Ca = Pen.Light(Pen.C.Core, Force[K] * FMath::Min(S.Light, 1.5f)), Cb = Pen.Light(Pen.C.Core, Force[K + 1] * FMath::Min(S.Light, 1.5f));
+		const FLinearColor Zero = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
+		for (const double Way : {-1.0, 1.0})
+		{
+			Pen.Glow.Quad(Spots[K] + Near * 2.0, Spots[K + 1] + Near * 2.0, Spots[K + 1] + Near * 2.0 + Out3 * (Way * static_cast<double>(Wide[K + 1])), Spots[K] + Near * 2.0 + Out3 * (Way * static_cast<double>(Wide[K])), Ca, Cb, Zero, Zero, Crisp, Crisp, Crisp, Crisp);
 		}
 	}
 }
@@ -449,7 +498,7 @@ void BSFormMatter::Masonry(const FPen& Pen, const FShard& In, float Rise, int32 
 		const bool bCrown = C == Courses;
 		const float Arrive = FMath::Clamp(Rise * static_cast<float>(Courses + 2) - static_cast<float>(C), 0.f, 1.f);
 		if (Arrive <= 0.f) { break; }
-		const double High = bCrown ? CourseH * 1.35 : CourseH * (C + 1 == Courses ? 1.0 : 0.86 + 0.28 * static_cast<double>(Roll(S.Seed, C)));
+		const double High = bCrown ? CourseH * 1.35 : CourseH * (0.68 + 0.64 * static_cast<double>(Roll(S.Seed, C)));
 		// Fruit du mur : le pied est plus large ; l'assise sous les créneaux dépasse d'un doigt
 		const float T = static_cast<float>(C) / static_cast<float>(Courses);
 		const double Half = S.Width * 0.5 * (1.0 + 0.1 * (1.0 - static_cast<double>(T)) + (C + 1 == Courses ? 0.07 : 0.0));
@@ -462,15 +511,17 @@ void BSFormMatter::Masonry(const FPen& Pen, const FShard& In, float Rise, int32 
 			for (int32 I = 0; I < Merlons; ++I)
 			{
 				const int32 Seed = S.Seed + 700 + I * 13;
+				// Un créneau tombé laisse le ciel dans la crête
+				if (Merlons > 2 && Roll(Seed, 12) > 0.78f) { continue; }
 				const double Y0 = -Half + static_cast<double>(I) * Step * 1.55 + (Roll(Seed, 6) - 0.5) * 3.0;
 				// Aucun créneau n'a la hauteur du voisin ; l'un d'eux a perdu sa moitié
 				const double Tall = High * (Roll(S.Seed, 60 + I) > 0.72f ? 0.5 : 0.85 + 0.35 * static_cast<double>(Roll(Seed, 3)));
-				const FBlock B{Y0 + 0.6, Y0 + Step * (0.9 + 0.1 * static_cast<double>(Roll(Seed, 4))), X + Joint * 0.5 + Drop, X + Tall + Drop, Front + 1.0, Back};
+				const FBlock B{Y0 + 0.6, Y0 + Step * (0.6 + 0.3 * static_cast<double>(Roll(Seed, 4))), X + Joint * 0.5 + Drop, X + Tall + Drop, Front + 1.0, FMath::Max(Front - 12.0, Back)}; // un parapet mince : de biais, le ciel passe entre deux créneaux
 				Lump(Pen, Main, S, B, Seed, 0.f, true);
 			}
 			break;
 		}
-		const int32 Wide = FMath::Max(FMath::RoundToInt(2.f * static_cast<float>(Half) / (FMath::Clamp(S.Width / 4.f, 25.f, 42.f) * S.Block)), 1);
+		const int32 Wide = FMath::Max(FMath::RoundToInt(2.f * static_cast<float>(Half) / (FMath::Clamp(S.Width / 4.f, 19.f, 42.f) * S.Block)), 1);
 		const bool bShift = C % 2 == 1;
 		const int32 Blocks = bShift ? Wide + 1 : Wide;
 		double Y = -Half;
@@ -478,17 +529,23 @@ void BSFormMatter::Masonry(const FPen& Pen, const FShard& In, float Rise, int32 
 		{
 			const int32 Seed = S.Seed + C * 29 + I * 7 + 100;
 			const double Share = bShift ? (I == 0 || I == Blocks - 1 ? 0.5 : 1.0) : 1.0;
-			double Y1 = I + 1 == Blocks ? Half : Y + 2.0 * Half * Share / Wide * (0.82 + 0.36 * static_cast<double>(Roll(Seed, 2)));
+			double Y1 = I + 1 == Blocks ? Half : Y + 2.0 * Half * Share / Wide * (0.55 + 0.9 * static_cast<double>(Roll(Seed, 2)));
 			Y1 = FMath::Min(Y1, Half);
-			if (Y1 - Y > 4.0)
+			// Le noyau, en retrait : le sombre des joints et des trous 
+			const auto Deep = [&](double Yy, double Xx) { return FSpot{S.Base + S.Y * Yy + S.X * Xx + S.Z * (Front - 7.0), 0.3f, S.Forge * 0.8f}; };
+			const double Full = High + Drop + (C + 1 == Courses ? -1.0 : 1.5); // il chevauche l'assise suivante : aucun jour dans les joints
+			// Quelques blocs manquent : un trou dans le mur
+			const bool bGone = C > 0 && C + 1 < Courses && Roll(Seed, 12) > 0.88f;
+			Pane(Pen, Main, S.Z, 0.f, Deep(Y, X + Drop), Deep(Y1, X + Drop), Deep(Y1, X + Full), Deep(Y, X + Full));
+			if (Y1 - Y > 4.0 && !bGone)
 			{
 				// Quelques joints seulement laissent sortir la lumière, plus souvent au pied
 				const float Hot = Roll(Seed, 7) > 0.66f + 0.2f * T ? S.Light * (0.6f + 0.4f * Roll(Seed, 8)) : 0.f;
-				const FBlock B{Y + Joint * 0.5, Y1 - Joint * 0.5, X + Joint * 0.5 + Drop, X + High - Joint * 0.5 + Drop, Front + Shelf + 2.6 * static_cast<double>(Roll(Seed, 5)), Back};
+				const FBlock B{Y + Joint * 0.5, Y1 - Joint * 0.5, X + Joint * 0.5 + Drop, X + High - Joint * 0.5 + Drop, Front + Shelf + 7.0 * static_cast<double>(Roll(Seed, 5)) - 2.5, Back};
 				Lump(Pen, Main, S, B, Seed, Hot, C + 1 == Courses);
 				if (Hot > 0.f)
 				{
-					const auto At = [&](double Yy, double Xx) { return S.Base + S.Y * Yy + S.X * Xx + S.Z * (Front - 0.8); };
+					const auto At = [&](double Yy, double Xx) { return S.Base + S.Y * Yy + S.X * Xx + S.Z * (Front - 1.6); };
 					const double Mid = FMath::Lerp(static_cast<float>(Y), static_cast<float>(Y1), 0.3f + 0.4f * Roll(Seed, 9)), Low = X - Joint * 0.6, Top = X + Joint * 0.9;
 					const FSpot A{At(Y, Low), 0.3f, 0.f}, A1{At(Y, Top), 0.3f, 0.f}, M{At(Mid, Low), 1.f, Hot}, M1{At(Mid, Top), 1.f, Hot}, E{At(Y1, Low), 0.3f, 0.1f}, E1{At(Y1, Top), 0.3f, 0.1f};
 					Pane(Pen, Main, S.Z, 0.f, A, M, M1, A1);
@@ -498,9 +555,6 @@ void BSFormMatter::Masonry(const FPen& Pen, const FShard& In, float Rise, int32 
 			Y = Y1;
 			if (Y >= Half - 1.0) { break; }
 		}
-		// Le noyau, en retrait : le noir des joints
-		const auto At = [&](double Yy, double Xx, double Zz) { return FSpot{S.Base + S.Y * Yy + S.X * Xx + S.Z * Zz, 0.24f, S.Forge * 0.8f}; };
-		Pane(Pen, Main, S.Z, 0.f, At(-Half + 1.0, X + Drop, Front - 2.4), At(Half - 1.0, X + Drop, Front - 2.4), At(Half - 1.0, X + High + Drop, Front - 2.4), At(-Half + 1.0, X + High + Drop, Front - 2.4));
 		X += High;
 	}
 }

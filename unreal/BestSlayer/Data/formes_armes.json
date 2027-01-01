@@ -1,13 +1,13 @@
 {
-	"_doc": "Formes des transformations (Vfx/BSBuildForms.h) : l'arme change de silhouette, le coup change de forme. Une entrée par transformation (loot_items.json > transformations > id). Longueurs en cm, angles en degrés, durées en s. anchor : weapon (l'épée du Fantassin), crown (derrière les épaules de Sévère), walls (remparts de Brèche), heels (talons de Demain-9), shoulder (épaule, tous les héros). hero_tint : couleur du héros lue dans vfx.json > colors, sinon celle de la transformation. steel, tint : clarté de la matière et part de la couleur. Pièce : matter = acier (lame à gouttière), braise (métal craquelé, cœur incandescent), pierre (maçonnerie ; length = hauteur, merlons = créneaux), aiguille (aiguille d'horloge ajourée), cristal (prisme à six pans) ; at = départ (le long, à plat, vers l'œil), angle à plat, bend = courbure de la pointe, root = largeur du pied, tip = où commence la pointe d'une lame droite (0 : flamme), core = place de la gouttière en travers (-1 à 1), light = force de la lumière intérieure, mirror = des deux côtés, count + fan + step + grow = exemplaires, delay = tour de sortie pendant la forge, drift = flottement. stroke : forme du coup (aube, ailes, muraille, aiguilles, prismes) ; replaces : remplace l'arc d'origine. gesture + flight : geste de la transformation (reglages/loot_items.json > gestes) et image qui le montre.",
+	"_doc": "Formes des transformations (Vfx/BSBuildForms.h) : l'arme change de silhouette, le coup change de forme. Une entrée par transformation (loot_items.json > transformations > id). Longueurs en cm, angles en degrés, durées en s. anchor : weapon (l'épée du Fantassin), crown (derrière les épaules de Sévère), walls (remparts de Brèche), heels (talons de Demain-9), shoulder (épaule, tous les héros). hero_tint : couleur du héros lue dans vfx.json > colors, sinon celle de la transformation. steel, tint : clarté de la matière et part de la couleur. Pièce : matter = steel (lame à gouttière), ember (métal craquelé, cœur incandescent), stone (maçonnerie ; length = hauteur, merlons = créneaux), hand (aiguille d'horloge ajourée), crystal (prisme à six pans) ; at = départ (le long, à plat, vers l'œil), angle à plat, bend = courbure de la pointe, root = largeur du pied, tip = où commence la pointe d'une lame droite (0 : flamme), core = place de la gouttière en travers (-1 à 1), light = force de la lumière intérieure, mirror = des deux côtés, count + fan + step + grow = exemplaires, delay = tour de sortie pendant la forge, drift = flottement. stroke : forme du coup (aube, ailes, muraille, aiguilles, prismes) ; replaces : remplace l'arc d'origine. gesture + flight : geste de la transformation (reglages/loot_items.json > gestes) et image qui le montre.",
 	"forms": [
 		{
 			"id": "lame_de_l_aube", "anchor": "weapon", "steel": 0.042, "tint": 0.006, "open_s": 0.85,
 			"_parti_pris": "L'épée se fend en deux longues lames d'acier sombre ; la lumière sort de leurs gouttières, forte à la garde, éteinte à la pointe.",
 			"pieces": [
-				{"matter": "acier", "at": [8, 10, 0], "angle": 1, "length": 186, "width": 17, "thick": 9, "bend": 5, "root": 0.85, "tip": 0.78, "core": -0.4, "mirror": true, "delay": 0.0, "light": 1.15},
-				{"matter": "acier", "at": [5, 8, 1], "angle": 58, "length": 40, "width": 13, "thick": 9, "bend": 9, "root": 0.9, "tip": 0.35, "mirror": true, "delay": 0.35, "light": 0.55},
-				{"matter": "acier", "at": [1, 8, 2], "angle": 98, "length": 24, "width": 10, "thick": 8, "bend": 4, "root": 0.9, "tip": 0.3, "mirror": true, "delay": 0.5, "light": 0.0}
+				{"matter": "steel", "at": [8, 10, 0], "angle": 1, "length": 120, "width": 14, "thick": 8, "bend": 4, "root": 0.85, "tip": 0.78, "core": -0.4, "mirror": true, "delay": 0.0, "light": 1.15},
+				{"matter": "steel", "at": [5, 8, 1], "angle": 58, "length": 28, "width": 10, "thick": 8, "bend": 6, "root": 0.9, "tip": 0.35, "mirror": true, "delay": 0.35, "light": 0.55},
+				{"matter": "steel", "at": [1, 8, 2], "angle": 98, "length": 17, "width": 8, "thick": 7, "bend": 3, "root": 0.9, "tip": 0.3, "mirror": true, "delay": 0.5, "light": 0.0}
 			],
 			"stroke": "aube", "replaces": true, "stroke_s": 0.3,
 			"gesture": "geste_aube", "flight": "soleil", "flight_s": 0.5
@@ -18,14 +18,14 @@
 			"steel": 0.03,
 			"tint": 0.01,
 			"open_s": 0.9,
-			"_parti_pris": "Une couronne de sept lames de braise flotte derrière elle : métal noir craquelé, cœur incandescent, pointes froides.",
+			"_parti_pris": "Une couronne de six lames de braise, basse et ouverte au milieu, flotte derrière ses épaules : métal noir craquelé, cœur incandescent, pointes froides. Le centre reste libre pour viser.",
 			"pieces": [
-				{"matter": "braise", "at": [44, 0, 0], "length": 86, "width": 13, "thick": 7, "root": 0.5, "tip": 0.6, "delay": 0.0, "light": 1.0, "drift": 3},
-				{"matter": "braise", "at": [38, 18, 0], "angle": 22, "length": 71, "width": 12, "thick": 7, "root": 0.5, "tip": 0.58, "mirror": true, "delay": 0.15, "light": 0.95, "drift": 3},
-				{"matter": "braise", "at": [26, 33, 0], "angle": 44, "length": 62, "width": 11, "thick": 6, "root": 0.5, "tip": 0.62, "mirror": true, "delay": 0.3, "light": 0.9, "drift": 3},
-				{"matter": "braise", "at": [8, 42, 0], "angle": 66, "length": 51, "width": 10, "thick": 6, "root": 0.5, "tip": 0.55, "mirror": true, "delay": 0.45, "light": 0.85, "drift": 3}
+				{"matter": "ember", "at": [16, 33, 0], "angle": 40, "length": 58, "width": 11, "thick": 7, "root": 0.5, "tip": 0.6, "mirror": true, "delay": 0.0, "light": 1.0, "drift": 3},
+				{"matter": "ember", "at": [0, 40, 0], "angle": 64, "length": 50, "width": 10, "thick": 6, "root": 0.5, "tip": 0.58, "mirror": true, "delay": 0.2, "light": 0.95, "drift": 3},
+				{"matter": "ember", "at": [-16, 42, 0], "angle": 88, "length": 40, "width": 9, "thick": 6, "root": 0.5, "tip": 0.55, "mirror": true, "delay": 0.4, "light": 0.9, "drift": 3}
 			],
 			"stroke": "ailes",
+			"replaces": true,
 			"stroke_s": 0.38,
 			"gesture": "geste_couronne",
 			"flight": "retour",
@@ -39,10 +39,11 @@
 			"open_s": 0.9,
 			"_parti_pris": "Chaque rempart s'adosse à une tourelle maçonnée, au dehors, et à un pan de mur bas : le milieu reste ouvert sur le combat.",
 			"pieces": [
-				{"matter": "pierre", "at": [-66, 42, -6], "length": 92, "width": 34, "thick": 30, "merlons": 2, "delay": 0.0, "light": 0.9},
-				{"matter": "pierre", "at": [-66, 2, -2], "length": 26, "width": 46, "thick": 24, "merlons": 2, "delay": 0.25, "light": 0.8}
+				{"matter": "stone", "at": [-66, 42, -6], "length": 92, "width": 34, "thick": 30, "merlons": 2, "delay": 0.0, "light": 0.9},
+				{"matter": "stone", "at": [-66, 2, -2], "length": 26, "width": 46, "thick": 24, "merlons": 2, "delay": 0.25, "light": 0.8}
 			],
 			"stroke": "muraille",
+			"replaces": true,
 			"stroke_s": 0.42,
 			"gesture": "geste_muraille",
 			"flight": "muraille",
@@ -51,13 +52,13 @@
 		{
 			"id": "spectre_de_demain",
 			"anchor": "heels",
-			"steel": 0.032,
-			"tint": 0.008,
+			"steel": 0.022,
+			"tint": 0.012,
 			"open_s": 0.75,
 			"_parti_pris": "Deux aiguilles d'horloge ajourées naissent de chaque talon, une longue et une courte, en métal sombre.",
 			"pieces": [
-				{"matter": "aiguille", "at": [6, 3, 0], "angle": 18, "length": 92, "width": 15, "thick": 4, "delay": 0.0, "light": 1.0},
-				{"matter": "aiguille", "at": [6, -3, 2], "angle": -30, "length": 56, "width": 16, "thick": 4, "delay": 0.25, "light": 0.9}
+				{"matter": "hand", "at": [6, 3, 0], "angle": 18, "length": 88, "width": 24, "thick": 7, "delay": 0.0, "light": 1.0},
+				{"matter": "hand", "at": [6, -3, 2], "angle": -30, "length": 56, "width": 24, "thick": 7, "delay": 0.25, "light": 0.9}
 			],
 			"stroke": "aiguilles",
 			"replaces": true,
@@ -76,9 +77,9 @@
 			"open_s": 0.8,
 			"_parti_pris": "Trois grands cristaux taillés en éventail au-dessus de l'épaule droite ; la compétence les tire, ils repoussent.",
 			"pieces": [
-				{"matter": "cristal", "at": [26, 2, 0], "angle": 4, "length": 102, "width": 25, "delay": 0.0, "light": 1.1, "drift": 4},
-				{"matter": "cristal", "at": [20, 19, 0], "angle": 31, "length": 74, "width": 20, "delay": 0.2, "light": 1.0, "drift": 4},
-				{"matter": "cristal", "at": [6, 29, 0], "angle": 60, "length": 58, "width": 18, "delay": 0.4, "light": 0.9, "drift": 4}
+				{"matter": "crystal", "at": [18, 10, 0], "angle": 14, "length": 72, "width": 19, "delay": 0.0, "light": 1.1, "drift": 4},
+				{"matter": "crystal", "at": [10, 24, 0], "angle": 42, "length": 55, "width": 16, "delay": 0.2, "light": 1.0, "drift": 4},
+				{"matter": "crystal", "at": [-4, 30, 0], "angle": 70, "length": 44, "width": 14, "delay": 0.4, "light": 0.9, "drift": 4}
 			],
 			"stroke": "prismes",
 			"stroke_s": 0.28,

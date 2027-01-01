@@ -126,9 +126,9 @@ namespace BSBuildFormsDetail
 				if (L <= Born) { continue; }
 				const float Lift = FMath::DegreesToRadians(FMath::Lerp(78.f, 34.f, K) - FMath::Lerp(58.f, 48.f, K) * Beat + 15.f * (Roll(Id, 2) - 0.5f));
 				const FVector D = (Right * (Way * static_cast<double>(FMath::Cos(Lift))) + Sky * static_cast<double>(FMath::Sin(Lift)) + F * static_cast<double>(0.55f * Beat)).GetSafeNormal();
-				FShard P = Facing(Pen, S.Center + D * static_cast<double>(56.f + 16.f * Roll(Id, 3)) + Sky * static_cast<double>(26.f - 22.f * K), D);
-				P.Length = (S.bFinisher ? 176.f : 132.f) * (1.f - 0.3f * K) * (0.55f + 0.55f * Roll(Id, 4)) * (0.3f + 0.7f * Ease((L - Born) / 0.2f));
-				P.Width = (S.bFinisher ? 17.f : 14.f) * (0.65f + 0.6f * Roll(Id, 5));
+				FShard P = Facing(Pen, S.Center + D * static_cast<double>(74.f + 16.f * Roll(Id, 3)) + Sky * static_cast<double>(26.f - 22.f * K), D);
+				P.Length = (S.bFinisher ? 122.f : 96.f) * (1.f - 0.3f * K) * (0.55f + 0.55f * Roll(Id, 4)) * (0.3f + 0.7f * Ease((L - Born) / 0.2f));
+				P.Width = (S.bFinisher ? 15.f : 13.f) * (0.65f + 0.6f * Roll(Id, 5));
 				P.Thick = P.Width * 0.5f;
 				P.Bend = (14.f + 24.f * Roll(Id, 6)) * (P.Y.Z < 0.0 ? 1.f : -1.f);
 				P.Root = 0.35f;
@@ -165,7 +165,7 @@ namespace BSBuildFormsDetail
 		return Ease(K / 0.18f) * (1.f - BSVfxMath::SmoothStep(0.62f, 1.f, K));
 	}
 
-	/** Citadelle vivante : des pans de rempart se dressent sur l'arc du coup, aucun de la même hauteur. */
+	/** Citadelle vivante : des pans de rempart se dressent sur l'arc du coup, bas au milieu, plus hauts sur les côtés. */
 	void StrokeWall(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		const FVector F = BSVfxMath::Flat(S.Dir);
@@ -174,11 +174,13 @@ namespace BSBuildFormsDetail
 		{
 			const float T = (static_cast<float>(I) + 0.5f) / static_cast<float>(N);
 			const float Order = S.bFinisher ? FMath::Abs(T - 0.5f) * 2.f : S.Side > 0.f ? T : 1.f - T;
+			// Devant le héros, le mur s'arrête au genou : sa base dit la largeur frappée, et l'on voit les ennemis derrière
+			const float Edge = FMath::Abs(T - 0.5f) * 2.f;
 			const FVector D = BSVfxMath::Yaw(F, FMath::Lerp(-S.HalfDeg, S.HalfDeg, T));
 			FVector Foot = S.Center + D * static_cast<double>(S.ReachCm);
 			Foot.Z = static_cast<double>(S.FloorZ);
 			const int32 Id = Seed * 11 + I;
-			Wall(Pen, Foot, D * -1.0, RiseOf(L, Order * 0.2f, 0.8f), S.bFinisher ? 76.f : 64.f, (S.bFinisher ? 104.f : 76.f) * (0.78f + 0.34f * Roll(Id, 2)), Loud, Id);
+			Wall(Pen, Foot, D * -1.0, RiseOf(L, Order * 0.2f, 0.8f), S.bFinisher ? 76.f : 64.f, FMath::Lerp(40.f, S.bFinisher ? 88.f : 60.f, Edge * Edge) * (0.85f + 0.3f * Roll(Id, 2)), Loud, Id);
 		}
 	}
 
@@ -199,8 +201,8 @@ namespace BSBuildFormsDetail
 			OnArc(S, F, Lat, 1.f, Half, T, D);
 			FShard P = Facing(Pen, S.Center + D * 42.0, D);
 			P.Length = (Reach - 42.f) * (1.f - 0.25f * Gone);
-			P.Width = (Which == 0 ? 20.f : 24.f) * (1.f - Gone);
-			P.Thick = 5.f;
+			P.Width = (Which == 0 ? 36.f : 38.f) * (1.f - Gone);
+			P.Thick = 9.f;
 			P.Light = 1.5f * Loud;
 			P.Seed = Seed + Which;
 			if (P.Width > 1.5f) { BSFormMatter::Hand(Pen, P); }
@@ -251,11 +253,11 @@ namespace BSBuildFormsDetail
 	EBSFormMatter MatterOf(const FString& Text, bool& bKnown)
 	{
 		bKnown = true;
-		if (Text == TEXT("acier")) { return EBSFormMatter::Steel; }
-		if (Text == TEXT("braise")) { return EBSFormMatter::Ember; }
-		if (Text == TEXT("pierre")) { return EBSFormMatter::Stone; }
-		if (Text == TEXT("aiguille")) { return EBSFormMatter::Hand; }
-		if (Text == TEXT("cristal")) { return EBSFormMatter::Crystal; }
+		if (Text == TEXT("steel")) { return EBSFormMatter::Steel; }
+		if (Text == TEXT("ember")) { return EBSFormMatter::Ember; }
+		if (Text == TEXT("stone")) { return EBSFormMatter::Stone; }
+		if (Text == TEXT("hand")) { return EBSFormMatter::Hand; }
+		if (Text == TEXT("crystal")) { return EBSFormMatter::Crystal; }
 		bKnown = false;
 		return EBSFormMatter::Steel;
 	}
@@ -708,7 +710,7 @@ void FBSFormShow::Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& So
 				const float T = (static_cast<float>(I) + 0.6f) / static_cast<float>(N);
 				const FVector Foot = Between(Q.From, Q.To, T) - Sky * 90.0; // le trait part à hauteur de poitrine (BSItemGesture > ChestLift)
 				const int32 Id = Q.Seed * 11 + I;
-				Wall(PenOf(W, Foot + Sky * 50.0), Foot, D * -1.0, RiseOf(L, 0.42f * T, 0.58f), Q.Radius * 1.75f, (36.f + 30.f * T) * (0.8f + 0.35f * Roll(Id, 2)), Loud, Id);
+				Wall(PenOf(W, Foot + Sky * 50.0), Foot, D * -1.0, RiseOf(L, 0.42f * T, 0.58f), Q.Radius * 1.75f, (34.f + 12.f * T) * (0.8f + 0.35f * Roll(Id, 2)), Loud, Id);
 			}
 		}
 		else if (W.Def.Flight == TEXT("horloge"))
@@ -730,7 +732,7 @@ void FBSFormShow::Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& So
 				P.Z = Gaze * -1.0;
 				P.Base = Mid + P.Z * static_cast<double>(4 * Which);
 				P.Length = Q.Radius * (Which == 0 ? 1.45f : 0.95f);
-				P.Width = (Which == 0 ? 26.f : 30.f) * Shut;
+				P.Width = (Which == 0 ? 38.f : 42.f) * Shut;
 				P.Thick = 6.f;
 				P.Light = 1.6f * Loud;
 				P.Seed = Q.Seed + Which;

@@ -1188,7 +1188,7 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	switch (Event.Kind)
 	{
 	case EBSSevereEventKind::CrescentThrown:
-		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet(), Event.Direction, Event.Step >= 2);
+		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet(), Event.Direction, Event.Step >= 2, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		break;
 	case EBSSevereEventKind::CrescentSplit:
 		BSVfxRecipes::SevereSplit(Sim, Config, At, Event.Direction);
@@ -1446,7 +1446,7 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	switch (Event.Kind)
 	{
 	case EBSBrecheEventKind::SwingStart:
-		BSVfxRecipes::BrecheSwing(Sim, Config, Feet, Dir, Event.Step);
+		BSVfxRecipes::BrecheSwing(Sim, Config, Feet, Dir, Event.Step, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		break;
 	case EBSBrecheEventKind::RempartLaunch:
 		BSVfxRecipes::BrecheLaunch(Sim, Config, Event.From, Event.To - Event.From, Event.bFlag);

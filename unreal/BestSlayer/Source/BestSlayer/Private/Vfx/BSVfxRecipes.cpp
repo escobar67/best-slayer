@@ -2259,7 +2259,7 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher)
+	void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
 		const FBSVfxRamp& R = Cfg.SevereRamp;
@@ -2268,7 +2268,8 @@ namespace BSVfxRecipes
 		if (!bFinisher)
 		{
 			const FVector Hand = Feet + UpZ * 120.0 + F * 55.0;
-			Tongue(Sim, R, Hand - UpZ * 25.0, S.N(TEXT("aaa.flick.height")), 0.14f * Cfg.SevereHeavy.Girth, 0.26f, 2.2f, F * 0.9);
+			// Les lames d'une transformation remplacent ses flammes (Vfx/BSBuildForms)
+			if (!bShaped) { Tongue(Sim, R, Hand - UpZ * 25.0, S.N(TEXT("aaa.flick.height")), 0.14f * Cfg.SevereHeavy.Girth, 0.26f, 2.2f, F * 0.9); }
 			Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 1.5f), Hand, F + UpZ * 0.4, Mix(R.Body, R.Core, 0.3f));
 			return;
 		}
@@ -2279,11 +2280,11 @@ namespace BSVfxRecipes
 		{
 			const FVector Out = Side * static_cast<float>(K);
 			const FVector Hand = Chest + Out * (S.N(TEXT("aaa.split_cast.reach")) * CmPerM);
-			Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")), 0.16f * Cfg.SevereHeavy.Girth, 0.32f, 2.4f, Out * 1.2);
+			if (!bShaped) { Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")), 0.16f * Cfg.SevereHeavy.Girth, 0.32f, 2.4f, Out * 1.2); }
 			Sim.Burst(Cfg.Bursts.Embers, Emit(6.f, 1.6f), Hand, Out + UpZ * 0.3, Mix(R.Body, R.Core, 0.3f));
 		}
 		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("aaa.split_cast.flare_size")));
-		if (Cfg.SevereHeavy.Body > 0.f) { SevereBody(Sim, Cfg, Chest + F * 70.0, F, 1.35f); }
+		if (Cfg.SevereHeavy.Body > 0.f && !bShaped) { SevereBody(Sim, Cfg, Chest + F * 70.0, F, 1.35f); }
 	}
 
 	void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir)
@@ -2644,7 +2645,7 @@ namespace BSVfxRecipes
 
 	// --- Brèche -----------------------------------------------------------------------------------------------------
 
-	void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step)
+	void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Breche;
 		const FVector F = Flat(Dir);
@@ -2663,9 +2664,10 @@ namespace BSVfxRecipes
 			B.TiltDeg = Side * S.N(TEXT("aaa.arc.tilt_deg"));
 			B.WidthCm *= 0.42f;
 			B.ThickCm *= 0.5f;
-			RampartArc(Sim, Cfg, B, bBoth ? 10 : 8, bBoth ? 84.f : 74.f, 0.06f, 17 * Step + K);
+			// Une transformation dresse sa propre pierre (Vfx/BSBuildForms) : ni dalles ni éboulis par-dessus
+			if (!bShaped) { RampartArc(Sim, Cfg, B, bBoth ? 10 : 8, bBoth ? 84.f : 74.f, 0.06f, 17 * Step + K); }
 			// Le sol suit le balayage : la pierre du coup vient de la dalle, elle ne flotte pas
-			const int32 Roots = bBoth ? 6 : 5;
+			const int32 Roots = bShaped ? 0 : bBoth ? 6 : 5;
 			for (int32 I = 0; I < Roots; ++I)
 			{
 				const float T = (static_cast<float>(I) + 0.4f + 0.4f * Hash(I + Step, 196)) / static_cast<float>(Roots);
