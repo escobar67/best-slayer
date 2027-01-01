@@ -272,6 +272,18 @@ def bake(folder, out_json, notes):
     big = bend(big, "Neck", SIDE, ramp(n, (0, 0), (0.07, 24), (0.24, 24), (0.50, 0)))
     k.keep("kit__hit_heavy", "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant", settle(pack.reach(big, ground), 0.50))
 
+    # --- mort : arrachée du sol, retournée en l'air, elle roule et s'immobilise sur le flanc ; la poitrine retombe, puis plus rien ---
+    blow = part(k.take("Death", "greystone"), [(0, 0.03), (0.50, 0.50), (0.75, 0.72), (1.35, 1.20), (2.40, 1.20)])
+    n = count(blow)
+    blow = {b: between(np.repeat(still(1)[b], n, 0), v, ramp(n, (0, 0), (0.10, 1))) for b, v in blow.items()}
+    blow = bend(blow, "Spine1", SIDE, ramp(n, (1.25, 0), (1.45, 5), (1.75, -3), (2.10, 0)))
+    blow = bend(blow, "Head", SIDE, ramp(n, (1.25, 0), (1.55, 9), (1.95, 6)))
+    dst = pack.world(blow, blow)
+    under = np.min([dst[b][:, 2] - (9 if "Hips" in b or "Spine" in b or "Head" in b else 4) for b in dst if b.startswith(M)], 0)
+    print("mort : os le plus bas sous sa marge", round(float(under.min()), 1), "cm")
+    blow = shift(blow, z=np.convolve(np.pad(np.maximum(-under, 0), 4, "edge"), np.ones(9) / 9, "valid"))
+    k.keep("Death01", "Greystone Death sur Demain-9 : projetée, retournée en l'air, couchée sur le flanc", blow, feet=False)
+
     calm = pack.world(*(sample(rest, [0.0]),) * 2)
     for name in ("kit__hit_front", "kit__hit_heavy", "kit__dive_land"):
         joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, calm, 0)

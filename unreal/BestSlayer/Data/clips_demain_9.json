@@ -52,6 +52,10 @@
   "kit__hit_heavy": {
    "meta": {},
    "loop": false
+  },
+  "Death01": {
+   "meta": {},
+   "loop": false
   }
  }
 }

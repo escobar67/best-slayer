@@ -102,6 +102,14 @@
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "secousse_main_cm": 11.1
+  },
+  "Death01": {
+   "source": "Greystone Death sur Demain-9 : projetée, retournée en l'air, couchée sur le flanc",
+   "images_par_s": 60,
+   "duree_s": 2.4,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.88,
+   "secousse_main_cm": 43.1
   }
  },
  "raccords_cm": {
