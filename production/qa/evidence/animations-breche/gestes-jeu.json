@@ -375,15 +375,15 @@
    "duree_s": 2.4,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 2.9,
+   "secousse_main_cm": 2.5,
    "mains_ecart_cm": [
     13.0,
-    39.0
+    37.8
    ],
    "bassin_course_cm": [
     0.6,
     40.0,
-    79.7
+    79.8
    ]
   }
  },
