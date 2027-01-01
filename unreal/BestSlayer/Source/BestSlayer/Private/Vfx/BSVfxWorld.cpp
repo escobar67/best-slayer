@@ -25,6 +25,7 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetBossStrikes.h"
@@ -929,7 +930,7 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		}
 		else if (Event.IsFirstActive() && Event.bFinisher && !Event.bDisc)
 		{
-			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		}
 		if (Event.IsFirstActive() && Event.bMoulinet && Combat->GetCombat().IsReturnCutActive())
 		{
@@ -1317,7 +1318,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		{
 			// L'axe du coup : Direction n'est que la première tranche balayée
 			const FVector Axis = Demain.IsValid() ? Demain->GetKit().AttackDir() : Event.Direction;
-			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher);
+			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		}
 		break;
 	case EBSDemain9EventKind::DashStart:

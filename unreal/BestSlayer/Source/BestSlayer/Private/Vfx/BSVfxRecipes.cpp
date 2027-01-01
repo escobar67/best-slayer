@@ -1362,7 +1362,7 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm)
+	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		const FBSVfxRamp& R = Cfg.FantassinRamp;
@@ -1376,14 +1376,14 @@ namespace BSVfxRecipes
 		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("finisher.embers")), 1.4f), Hit + UpZ * 30.0, UpZ, R.Body);
 		// L'entaille éclate en éventail au point d'impact, décalée côté lame et plus large que le corps du héros
 		const FVector Cut = Hit + Yaw(F, 90.f) * 45.0;
-		for (int32 I = 0; I < 5; ++I)
+		for (int32 I = 0; I < (bShaped ? 0 : 5); ++I) // une forme de transformation montre déjà son propre coup (Vfx/BSBuildForms)
 		{
 			const float K = static_cast<float>(I) - 2.f;
 			const FVector D = Yaw(F, 38.f * K);
 			Spear(Sim, R, Cut + D * 20.0 + UpZ * 15.0, (D + UpZ * (1.1 - 0.2 * FMath::Abs(K))).GetSafeNormal(), 230.f - 22.f * FMath::Abs(K), 0.17f * Cfg.FantassinHeavy.Girth, 0.32f, 2.2f, 0.25f, 0.012f * FMath::Abs(K));
 		}
 		Light(Sim, Hit + UpZ * 40.0, R.Body, S.N(TEXT("finisher.light_energy")), 500.f, 0.18f);
-		if (Cfg.FantassinHeavy.Body > 0.f) { FantassinBody(Sim, Cfg, Feet, F, ReachCm); }
+		if (Cfg.FantassinHeavy.Body > 0.f && !bShaped) { FantassinBody(Sim, Cfg, Feet, F, ReachCm); }
 	}
 
 	void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm)
@@ -3336,7 +3336,7 @@ namespace BSVfxRecipes
 		Spear(Sim, Cfg.DemainAt(FMath::RoundToInt(DelayS * 60.f)), From, Dir, LengthCm, WidthM * Cfg.DemainHeavy.Girth, LifeS, Cfg.Demain9.N(TEXT("aaa.volume_energy")) * 1.05f * Fade, 0.25f, DelayS);
 	}
 
-	void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher)
+	void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Demain9;
 		const FBSVfxRamp& R = Cfg.DemainRamp;
@@ -3355,9 +3355,9 @@ namespace BSVfxRecipes
 		B.TiltDeg = S.N(FString(TEXT("aaa.kick.tilt_deg.")) + I);
 		B.Life = S.N(TEXT("aaa.kick.life_s"));
 		B.Energy = S.N(TEXT("aaa.volume_energy")) * 0.75f;
-		if (bFinisher && Cfg.DemainHeavy.Body > 0.f) { DemainBody(Sim, Cfg, B); }
+		if (bFinisher && Cfg.DemainHeavy.Body > 0.f && !bShaped) { DemainBody(Sim, Cfg, B); }
 		const FVector Tip = B.Center + F * B.R0;
-		DemainBlade(Sim, Cfg, B, S.I(TEXT("aaa.kick.echoes")) + (bFinisher ? 1 : 0), S.N(TEXT("aaa.kick.echo_gap_s")));
+		if (!bShaped) { DemainBlade(Sim, Cfg, B, S.I(TEXT("aaa.kick.echoes")) + (bFinisher ? 1 : 0), S.N(TEXT("aaa.kick.echo_gap_s"))); } // l'aiguille d'une transformation la remplace
 		Sim.TimeShards(Tip, S.I(TEXT("aaa.kick.shards")) + (bFinisher ? 5 : 0), 4.f, 0.2f, R.Body, &Cfg.DemainSilk);
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(bFinisher ? 6.f : 4.f, 0.9f), Tip, F + UpZ * 0.2, R.Body);
 		Light(Sim, Tip, R.Body, S.N(TEXT("aaa.kick.light_energy")) * K, 350.f, 0.12f);

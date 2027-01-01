@@ -28,6 +28,8 @@ public:
 	static void Wear(ACharacter& Hero, FName Kit, const FString& FormId);
 	/** Un coup du Fantassin part : vrai si sa forme remplace l'arc d'origine. */
 	static bool Swing(const AActor* Hero, const FBSFormSwing& S);
+	/** Vrai si une forme remplace les coups de ce héros. */
+	static bool Replaces(const AActor* Hero);
 	/** Un geste d'objet se montre : vrai si la forme le dessine elle-même. */
 	static bool Cue(const AActor* Hero, const FBSItemCue& Cue);
 

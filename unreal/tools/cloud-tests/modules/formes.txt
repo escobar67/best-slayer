@@ -44,6 +44,7 @@ Private/Hero/Severe/BSSevereKit.cpp
 Private/Hero/Breche/BSBrecheConfig.cpp
 Private/Hero/Breche/BSBrecheKit.cpp
 Private/Vfx/BSBuildForms.cpp
+Private/Vfx/BSFormMatter.cpp
 Private/Items/Tests/BSFormsValueTest.cpp
 Private/Net/BSNetWire.cpp
 Private/Net/BSNetConfig.cpp

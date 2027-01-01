@@ -41,6 +41,20 @@ namespace BSFormsTestUtil
 		Out.Add(Now.Data.Transformations.FamilyDef(TEXT("canalisation")));
 		return Out;
 	}
+	/** Sommets d'une image, toutes couches comprises. */
+	inline int32 Count(const FBSFormShow& Show, bool bBody, const FBSVfxSim* Sim = nullptr, const FVector& Eye = FVector(-600, 0, 320), float Density = 1.f, int32* OutMatter = nullptr)
+	{
+		FBSVfxMesh Glow, Solid, Stone, Veil;
+		Glow.Stone = &Stone;
+		FBSFormView View;
+		View.Eye = Eye;
+		View.bBody = bBody;
+		View.Sim = Sim;
+		View.Density = Density;
+		Show.Draw(View, Glow, Solid, &Veil);
+		if (OutMatter) { *OutMatter = Solid.Vertices.Num() + Veil.Vertices.Num() + Stone.Vertices.Num(); }
+		return Glow.Vertices.Num() + Solid.Vertices.Num() + Veil.Vertices.Num() + Stone.Vertices.Num();
+	}
 	inline FBSFormHold Hold()
 	{
 		FBSFormHold H;
@@ -105,14 +119,23 @@ BS_TEST(FBSFormsDrawTest, "BestSlayer.Formes.CoupEtGeste")
 		Show.Place(0, Holds);
 		const auto Draw = [&](bool bBody)
 		{
-			FBSVfxMesh Glow, Solid;
-			Show.Draw(FVector(-600, 0, 320), 1.f, 0.f, bBody, Glow, Solid);
-			return Glow.Vertices.Num() + Solid.Vertices.Num();
+			return Count(Show, bBody);
 		};
 		Show.Tick(D.OpenS + 0.5f);
 		const int32 Still = Draw(true);
 		BS_TRUE("l'arme se voit au repos", Still > 0);
 		BS_EQ("corps caché, arme cachée", Draw(false), 0);
+		// Vue dégagée (vfx.json > clear_view) : une matière opaque contre l'œil disparaît, elle ne bouche pas l'image
+		FBSVfxSim Air;
+		Air.Budget = All.Vfx.Budget;
+		const FVector Close = Hold().At + FVector(-Air.Budget.EyeCm * 0.3f, 0, 0);
+		BS_EQ("contre l'œil, plus rien", Count(Show, true, &Air, Close), 0);
+		BS_TRUE("loin de l'œil, entière", Count(Show, true, &Air) == Still);
+		// Densité réduite : des flammèches en moins, la même matière
+		int32 Full = 0, Thin = 0;
+		Count(Show, true, nullptr, FVector(-600, 0, 320), 1.f, &Full);
+		const int32 Sparse = Count(Show, true, nullptr, FVector(-600, 0, 320), 0.45f, &Thin);
+		BS_TRUE("densité 0,45 : la matière reste entière", Full > 0 && Thin == Full && Sparse <= Still);
 		FBSFormSwing S;
 		S.Center = FVector(0, 0, 120);
 		BS_TRUE("le coup d'origine cède si la forme le remplace", Show.Swing(S) == D.bReplaces);
@@ -174,9 +197,7 @@ BS_TEST(FBSFormsBudgetTest, "BestSlayer.Formes.Sommets")
 		for (int32 I = 0; I < 12; ++I)
 		{
 			Show.Tick(0.03f);
-			FBSVfxMesh Glow, Solid;
-			Show.Draw(FVector(-600, 0, 320), 1.f, 0.f, true, Glow, Solid);
-			Worst = FMath::Max(Worst, Glow.Vertices.Num() + Solid.Vertices.Num());
+			Worst = FMath::Max(Worst, Count(Show, true));
 		}
 	}
 	if (std::getenv("BS_FORMES")) { std::printf("pire cas d'un héros : %d sommets\n", Worst); }
