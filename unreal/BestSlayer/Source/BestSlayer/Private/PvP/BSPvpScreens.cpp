@@ -5,6 +5,7 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/BSCoreMenuBridge.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
@@ -229,7 +230,7 @@ void UBSPvpHudWidget::ApplyOptions()
 		return;
 	}
 	const FBSMenuSettings& O = Data->Options;
-	Hand->SetLookOptions(O.MouseSensitivity, O.PadSensitivity, O.bInvertY);
+	Hand->SetLookOptions(BSCoreMenuBridge::LookOf(O));
 	if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Body))
 	{
 		Rig->SetReduceMotion(O.bReduceMotion);
