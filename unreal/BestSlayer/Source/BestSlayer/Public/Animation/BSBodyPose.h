@@ -334,6 +334,9 @@ private:
 	double PostureNow[static_cast<int32>(EBSBodyPosture::Count)] = {};
 	/** Temps passé au plus fort d'une tenue qui retombe d'elle-même. */
 	double PostureHeld[static_cast<int32>(EBSBodyPosture::Count)] = {};
+	/** Part des tenues encore portée : 1 en temps normal, rendue en douceur quand un geste entier commence. */
+	double PostureShare = 1.0;
+	double PosturePart = 0.0;
 	double ShakeS = 0.0;
 
 	bool bStarted = false;
