@@ -205,6 +205,7 @@ BS_TEST(FBSBossPartieDifficultyTest, "BestSlayer.BossPartie.LaDifficulteToucheLe
 		BS_NEAR("Normal inchangé", Easy.HealthMult, 1.f, 0.001f);
 		BS_TRUE("PV", Hard.HealthMult > Easy.HealthMult && Worst.HealthMult > Hard.HealthMult);
 		BS_TRUE("dégâts", Hard.DamageMult > Easy.DamageMult && Worst.DamageMult > Hard.DamageMult);
+		BS_TRUE("Astrarique en Cauchemar : seuil d'étourdissement moins haut, elle seule", (Worst.StaggerCap > 1.f) == (Worst.Id == FString(TEXT("astrarique"))) && Easy.StaggerCap == 0.f && Hard.StaggerCap == 0.f);
 		BS_TRUE("patience", Hard.PatienceMult < Easy.PatienceMult && Worst.PatienceMult < Hard.PatienceMult);
 		BS_TRUE("recharge des ripostes", Hard.RiposteCooldownMult < Easy.RiposteCooldownMult && Worst.RiposteCooldownMult < Hard.RiposteCooldownMult);
 		BS_TRUE("récupération", Hard.RecoverMult < Easy.RecoverMult && Worst.RecoverMult < Hard.RecoverMult);

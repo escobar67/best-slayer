@@ -30,12 +30,28 @@
 		"items.reflexes_vifs.special",
 		"items.coeur_reacteur_maudit.stats.max_health_x",
 		"special_labels",
+		"transformations.families.puissance.look",
+		"transformations.families.cadence.look",
+		"transformations.families.vitalite.look",
+		"transformations.families.armure.look",
+		"transformations.families.canalisation.look",
+		"transformations.families.recharge.look",
+		"transformations.awakenings.fantassin.look",
+		"transformations.awakenings.severe.look",
+		"transformations.awakenings.breche.look",
+		"transformations.awakenings.demain_9.look",
 		"special_params.dette_faille",
 		"gesture_growth_per_wave"
 	],
 	"rarities": {
 		"super_rare": {
 			"color": "#cc9eff"
+		}
+	},
+	"transformations": {
+		"awakenings": {
+			"breche": {"color": "#edcf9e"},
+			"demain_9": {"color": "#edf58a"}
 		}
 	},
 	"pickup_fx": {
@@ -995,6 +1011,26 @@
 			"stack": 0.5,
 			"cooldown": 2
 		},
+		"geste_aube": {
+			"points": 1.35, "on": "finisher", "cooldown": 0.4,
+			"shape": "line", "at": "hero", "length": 7, "half_width": 1.1, "damage": 15, "knockback": 2
+		},
+		"geste_couronne": {
+			"points": 1.75, "on": "finisher", "cooldown": 0.4,
+			"shape": "back", "at": "blow", "half_width": 1.0, "damage": 10, "delay": 0.2
+		},
+		"geste_muraille": {
+			"points": 1.2, "on": "finisher", "cooldown": 0.4,
+			"shape": "line", "at": "hero", "length": 7, "half_width": 1.4, "damage": 14, "knockback": 4
+		},
+		"geste_lendemain": {
+			"points": 1.5, "on": "finisher", "cooldown": 0.4,
+			"shape": "burst", "at": "blow", "radius": 2.2, "damage": 11, "delay": 0.3, "knockback": 1
+		},
+		"geste_lances": {
+			"points": 0.6, "on": "skill",
+			"shape": "fan", "at": "hero", "count": 3, "spread_deg": 14, "length": 8, "half_width": 0.6, "damage": 16, "knockback": 1
+		},
 		"geste_dette_ombre": {
 			"points": 2.5,
 			"on": "attack",
@@ -1009,7 +1045,55 @@
 			"color": "#b8a2d8"
 		}
 	},
+	"transformations": {
+		"_doc": "look : ce qui change à l'écran, en une phrase, sur la carte qui rapproche ou achève la transformation. Éveils et Arcaniste : le geste visible est payé par des valeurs retirées (BSFormsValueTest.cpp) ; leur forme est dans Data/formes_armes.json.",
+		"families": {
+			"puissance": {"look": "Ton 3e coup explose."},
+			"cadence": {"look": "La foudre saute de l'un à l'autre."},
+			"vitalite": {"look": "Tu grandis, tuer te soigne."},
+			"armure": {"look": "Un coup reçu lâche une onde."},
+			"canalisation": {
+				"look": "Ta compétence tire 3 lances.",
+				"sub": "Ta compétence tire trois lances ; elle recharge plus vite.",
+				"stats": {"skill_damage_mult": 0.15},
+				"special": "geste_lances"
+			},
+			"recharge": {"look": "L'écho de ton dash frappe."}
+		},
+		"awakenings": {
+			"fantassin": {
+				"look": "Ton 3e coup lance un soleil.",
+				"sub": "Ta lame s'ouvre en deux ; ton 3e coup lance un demi-soleil.",
+				"stats": {"sword_reach_mult": 0.075, "skill_damage_mult": null},
+				"special": "geste_aube"
+			},
+			"severe": {
+				"look": "Ton 3e coup revient vers toi.",
+				"sub": "Détonations plus fortes ; ton 3e coup revient en lames de feu.",
+				"stats": {"ember_count_add": null},
+				"special": "geste_couronne"
+			},
+			"breche": {
+				"look": "Ton 3e coup lance un mur.",
+				"sub": "Plus d'armure ; ton 3e coup lance une muraille.",
+				"color": "#f0d9b4",
+				"stats": {"armor_power_mult": null},
+				"special": "geste_muraille"
+			},
+			"demain_9": {
+				"look": "Ton 3e coup frappe deux fois.",
+				"sub": "Kick plus fréquent ; ton 3e coup frappe encore, plus tard.",
+				"stats": {"kick_cooldown_cut": 0.1, "crit_chance": null},
+				"special": "geste_lendemain"
+			}
+		}
+	},
 	"special_labels": {
+		"geste_lances": "Ta compétence tire trois lances.",
+		"geste_aube": "Ton 3e coup lance un demi-soleil sur 7 m.",
+		"geste_couronne": "Ton 3e coup revient vers toi en lames de feu.",
+		"geste_muraille": "Ton 3e coup lance une muraille sur 7 m.",
+		"geste_lendemain": "Ton 3e coup frappe une seconde fois au même endroit.",
 		"overcharge_chain": "Tous les 5 ennemis touchés, un éclair rebondit.",
 		"blade_wave": "Tous les 6 ennemis touchés, une onde tranchante file devant toi.",
 		"whirl_cleave": "Tous les 10 ennemis touchés, un tourbillon tranchant.",

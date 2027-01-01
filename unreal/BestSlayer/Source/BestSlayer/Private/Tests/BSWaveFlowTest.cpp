@@ -497,6 +497,177 @@ BS_TEST(FBSWaveFlowLeftTest, "BestSlayer.WavesFull.FlowWaveLeft")
 	BS_PASS;
 }
 
+namespace
+{
+	/** Un rythme à soi (`modes.<id>.rhythm`), valeurs d'essai. */
+	FBSWaveTables WaveRhythmTables()
+	{
+		FBSWaveTables T = WaveSimTables();
+		T.BudgetBase = 40.0;
+		T.MaxAliveStart = 15.0;
+		T.BreakTime = 3.0;
+		T.Rhythm.HealthPower = 0.5;
+		T.Rhythm.DamagePower = 1.0;
+		T.Rhythm.RefillBelow = 0.7;
+		T.Rhythm.RefillInterval = 0.25;
+		T.Rhythm.TailCount = 3;
+		T.Rhythm.TailSeconds = 4.0;
+		T.Rhythm.LessonBreak = 5.0;
+		T.Rhythm.ForgeGrace = 2.0;
+		return T;
+	}
+}
+
+BS_TEST(FBSWaveFlowRefillTest, "BestSlayer.WavesFull.FlowRefill")
+{
+	const auto AliveAt = [](const FBSWaveTables& T, double For)
+	{
+		FWaveSim Sim(T);
+		Sim.Lifetime = 100.0;
+		Sim.RunTo(EBSWaveStage::Wave, 1);
+		Sim.Run(For);
+		return Sim.In.AliveTotal;
+	};
+	FBSWaveTables Slow = WaveRhythmTables();
+	Slow.Rhythm.RefillBelow = 0.0;
+	const int32 Fast = AliveAt(WaveRhythmTables(), 4.0), Plain = AliveAt(Slow, 4.0);
+	BS_TRUE("l'arène se remplit dès les premières secondes", Fast >= 10);
+	BS_TRUE("plus vite qu'à la cadence ordinaire", Fast > Plain);
+	BS_TRUE("sans dépasser le plafond du moment", AliveAt(WaveRhythmTables(), 30.0) <= 16);
+	BS_PASS;
+}
+
+BS_TEST(FBSWaveFlowTailTest, "BestSlayer.WavesFull.FlowTail")
+{
+	// Deux fuyards que personne n'atteint : la vague se termine quand même, et ils restent dans l'arène
+	const auto Lasts = [](int32 Wave, int32 Left)
+	{
+		FWaveSim Sim(WaveRhythmTables());
+		Sim.Lifetime = 1.0;
+		Sim.BossLifetime = 1.0;
+		if (!Sim.RunTo(EBSWaveStage::Wave, Wave)) { return -1.0; }
+		for (int32 I = 0; I < Left; ++I) { FWaveSim::FFoe F; F.HoldsWave = Wave; F.Left = 1000.0; Sim.Foes.Add(F); }
+		const double From = Sim.Seconds;
+		while (Sim.Flow.GetStage() == EBSWaveStage::Wave && Sim.Seconds < From + 200.0) { Sim.Tick(); }
+		return Sim.Foes.Num() >= Left ? Sim.Seconds - From : -2.0;
+	};
+	const double Clean = Lasts(2, 0), Dragged = Lasts(2, 3);
+	BS_TRUE("trois fuyards : la pause vient quand même", Dragged > Clean && Dragged < Clean + 6.0);
+	BS_NEAR("quatre : la vague attend le chrono", Lasts(2, 4), WaveRhythmTables().WaveDuration, 0.1);
+	BS_TRUE("la dernière vague se vide en entier", Lasts(WaveRhythmTables().Mode.FinalWave, 1) > 199.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSWaveFlowForgeTest, "BestSlayer.WavesFull.FlowForgeGrace")
+{
+	FWaveSim Sim(WaveRhythmTables());
+	Sim.Lifetime = 1.0;
+	Sim.BossLifetime = 1.0;
+	int32 Quiet = 0;
+	while (Quiet < 19 && Sim.RunTo(EBSWaveStage::Break, Quiet + 1) && (!Sim.Flow.GetNewcomers().IsEmpty() || Sim.Flow.IsBossNext())) { ++Quiet; }
+	++Quiet;
+	BS_TRUE("une pause sans leçon", Sim.Flow.GetStage() == EBSWaveStage::Break && Sim.Flow.GetNewcomers().IsEmpty());
+	Sim.Run(0.5);
+	Sim.Flow.GiveForgeGrace();
+	BS_NEAR("forge refermée tôt : la pause ne s'allonge pas", Sim.Flow.GetCountdown(), 2.5, 0.05);
+	Sim.Run(2.2);
+	Sim.Flow.GiveForgeGrace();
+	BS_NEAR("refermée au dernier moment : deux secondes pour se retourner", Sim.Flow.GetCountdown(), 2.0, 0.02);
+	Sim.Run(1.9);
+	BS_TRUE("toujours en pause", Sim.Flow.GetStage() == EBSWaveStage::Break);
+	Sim.Run(0.2);
+	BS_TRUE("puis la vague part", Sim.Flow.GetStage() == EBSWaveStage::Wave);
+	Sim.Flow.GiveForgeGrace();
+	BS_TRUE("sans effet pendant une vague", Sim.Flow.GetStage() == EBSWaveStage::Wave);
+	// La leçon d'un nouvel ennemi a le temps d'être lue
+	int32 Taught = 0;
+	for (int32 Wave = 1; Wave < 7; ++Wave)
+	{
+		FWaveSim One(WaveRhythmTables());
+		One.Lifetime = 1.0;
+		One.RunTo(EBSWaveStage::Break, Wave);
+		if (One.Flow.GetNewcomers().IsEmpty()) { continue; }
+		++Taught;
+		const double From = One.Seconds;
+		One.RunTo(EBSWaveStage::Wave);
+		BS_NEAR("pause d'une leçon", One.Seconds - From, 5.0, 0.05);
+	}
+	BS_TRUE("il y a des leçons", Taught > 0);
+	// À plusieurs : le dernier qui referme la forge a lui aussi ses deux secondes
+	FWaveSim Team(WaveRhythmTables());
+	Team.Lifetime = 1.0;
+	Team.BossLifetime = 1.0;
+	Team.In.bCoop = true;
+	Team.In.HeroCount = 2;
+	BS_TRUE("pause à deux", Team.RunTo(EBSWaveStage::Break, Quiet));
+	Team.In.bPlayersBusy = true;
+	Team.Run(Team.Flow.GetTables().CoopBreakBase + 3.0);
+	BS_TRUE("la vague l'attend", Team.Flow.IsBreakHeld());
+	Team.In.bPlayersBusy = false;
+	Team.Run(1.9);
+	BS_TRUE("il se retourne", Team.Flow.GetStage() == EBSWaveStage::Break);
+	Team.Run(0.2);
+	BS_TRUE("la vague part", Team.Flow.GetStage() == EBSWaveStage::Wave);
+	BS_PASS;
+}
+
+BS_TEST(FBSWaveFlowHardCapTest, "BestSlayer.WavesFull.FlowHardCap")
+{
+	FWaveSim Sim(WaveRhythmTables());
+	Sim.Lifetime = 1000.0;
+	BS_TRUE("vague 1", Sim.RunTo(EBSWaveStage::Wave, 1));
+	for (int32 I = 0; I < Sim.Flow.GetTables().MaxAliveCap - 3; ++I) { FWaveSim::FFoe F; F.HoldsWave = 1; F.Left = 1000.0; Sim.Foes.Add(F); }
+	Sim.Tick();
+	TArray<FBSWaveEntry> Many;
+	TArray<FVector2D> At;
+	for (int32 I = 0; I < 8; ++I) { FBSWaveEntry E; E.TypeId = TEXT("faucheur"); Many.Add(E); At.Add(FVector2D(12.0, I)); }
+	Sim.Flow.AddAmbush(Many, At, Sim.In, Sim.Log);
+	Sim.Flow.AddExtra(Many[0], At[0], Sim.In, Sim.Log);
+	Sim.Run(3.0);
+	BS_EQ("une embuscade ne dépasse pas la limite du jeu", Sim.In.AliveTotal, Sim.Flow.GetTables().MaxAliveCap);
+	// Avant un boss, sa place est gardée : la vague coupée au chrono et le boss tiennent ensemble sous la limite
+	FBSWaveTables Tide = WaveRhythmTables();
+	Tide.MaxAliveStart = Tide.MaxAliveEnd = 200.0;
+	Tide.BudgetBase = 400.0;
+	const int32 BossWave = Tide.Mode.MidBossAfterWaves[0];
+	FWaveSim Last(Tide);
+	Last.Lifetime = 0.5;
+	BS_TRUE("vague d'avant boss", Last.RunTo(EBSWaveStage::Wave, BossWave));
+	Last.Lifetime = 1000.0;
+	Last.MaxAliveSeen = 0;
+	BS_TRUE("le boss arrive", Last.RunTo(EBSWaveStage::Boss));
+	Last.Run(1.0);
+	BS_EQ("foule et boss", Last.MaxAliveSeen, Tide.MaxAliveCap - 1);
+	BS_PASS;
+}
+
+BS_TEST(FBSWaveCrowdTest, "BestSlayer.WavesFull.CrowdShare")
+{
+	const FBSWaveTables Plain = WaveSimTables(), Full = WaveRhythmTables();
+	for (const int32 W : {1, 8, 20})
+	{
+		BS_NEAR("sans rythme propre, rien ne change", BSWaveCompose::CrowdShare(W, Plain), 1.0, 1.e-9);
+		BS_NEAR("gain d'une vague : celui du budget de référence", BSWaveCompose::CrowdShare(W, Full) * BSWaveCompose::Budget(W, Full), BSWaveCompose::Budget(W, Plain), 1.e-6);
+		BS_NEAR("PV", BSWaveCompose::CrowdHealth(W, Full), std::sqrt(BSWaveCompose::CrowdShare(W, Full)), 1.e-9);
+		BS_NEAR("dégâts", BSWaveCompose::CrowdDamage(W, Full), BSWaveCompose::CrowdShare(W, Full), 1.e-9);
+	}
+	FWaveSim Sim(Full);
+	Sim.Lifetime = 1.0;
+	Sim.RunTo(EBSWaveStage::Break, 8);
+	int32 Elites = 0;
+	for (const FBSWaveEvent& E : Sim.Log)
+	{
+		if (E.Type != EBSWaveEventType::GroupArrived) { continue; }
+		for (const FBSWaveOrder& O : E.Orders)
+		{
+			Elites += O.Entry.bElite;
+			BS_NEAR("part portée par chaque ordre : entière pour une Élite", O.Share, O.Entry.bElite ? 1.0 : BSWaveCompose::CrowdShare(E.Wave, Full), 1.e-9);
+		}
+	}
+	BS_TRUE("des Élites sont venues", Elites > 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSWaveFlowMissingInputTest, "BestSlayer.WavesFull.FlowMissingInput")
 {
 	FBSWaveFlow Flow;

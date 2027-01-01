@@ -194,7 +194,7 @@ public:
 	FBSGrantResult Grant(int32 Slot, const TArray<FBSResourceAmount>& Gains);
 	bool Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs, FString* OutReason = nullptr);
 	/** Butin d'une source pour ce joueur, sans le créditer (flux « drops » du joueur). */
-	TArray<FBSResourceAmount> RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix = FString());
+	TArray<FBSResourceAmount> RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix = FString(), double Share = 1.0);
 
 private:
 	FBSPlayerProgress* FindPlayer(int32 Slot);

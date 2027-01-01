@@ -249,7 +249,11 @@ q = fmod(q, 4.0);
 float2 lo = fmod(q, 2.0);
 float2 hi = floor(q * 0.5);
 float b = 4.0 * (2.0 * abs(lo.x - lo.y) + lo.y) + (2.0 * abs(hi.x - hi.y) + hi.y);
-return saturate(1.0 - Veil) > (b + 0.5) / 16.0 ? 1.0 : 0.0;
+// Ouvert autour du héros seulement, bord fondu : même formule que FBSAaaHole::OpenAt
+float3 p = float3(dot(Pos, View.ViewRight), dot(Pos, View.ViewUp), dot(Pos, View.ViewForward));
+float2 s = (p.xy / max(p.z, 1.0) - float2(HoleX, HoleY)) / max(float2(HoleW, HoleH), 0.0001);
+float here = Veil * (1.0 - smoothstep(0.6, 1.3, length(s)));
+return saturate(1.0 - here) > (b + 0.5) / 16.0 ? 1.0 : 0.0;
 #endif
 """
 
@@ -667,7 +671,10 @@ def fade():
     mat = eal.duplicate_asset(CHARACTER, path)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("opacity_mask_clip_value", 0.5)
-    mask = custom(mat, "Voile en trame", FADE_MASK, scalars(mat, [("Veil", 0.0)], 0, 2000), F1, 300, 2000)
+    pos = expr(mat, unreal.MaterialExpressionWorldPosition, 0, 1900)
+    pos.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    dials = [("Veil", 0.0), ("HoleX", 0.0), ("HoleY", 0.0), ("HoleW", 1000.0), ("HoleH", 1000.0)]
+    mask = custom(mat, "Voile en trame", FADE_MASK, [("Pos", pos, "")] + scalars(mat, dials, 0, 2000), F1, 300, 2000)
     link(mask, "", MP.MP_OPACITY_MASK, "M_AaaFade")
     on_characters(mat)
     finish(mat)

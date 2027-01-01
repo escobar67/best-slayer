@@ -359,13 +359,19 @@ namespace BSRunOfferBoardDetail
 		else if (More.bNew) { BSMenuDraw::NewTag(C, R.Right() - 12.f, R.Y + 38.f); }
 		if (!More.Progress.IsEmpty())
 		{
-			const FBSMenuRect Line{R.X + 12.f, Floor - 23.f, R.W - 24.f, 32.f};
+			// Ce qui changera à l'écran a sa place à elle, dans le cadre de la jauge : la phrase d'abord, le compte dessous
+			FBSMenuTextStyle Promise = BSMenuDraw::Strong(22.f, OfferWhite).Aligned(EBSMenuAlign::Center);
+			if (C.TextWidth(More.Look, Promise) > W) { Promise = Promise.At(20.f); }
+			const TArray<FString> Told = More.Look.IsEmpty() ? TArray<FString>() : C.Wrap(More.Look, Promise, W);
+			const float Says = Told.Num() > 0 ? 26.f * static_cast<float>(Told.Num()) + 4.f : 0.f;
+			const FBSMenuRect Line{R.X + 12.f, Floor - 23.f - Says, R.W - 24.f, 32.f + Says};
 			C.Box(Line, More.ProgressColor.WithA(More.bCompletes ? 0.26f : 0.1f));
 			C.Box({Line.X, Line.Y, 3.f, Line.H}, More.ProgressColor);
+			for (int32 I = 0; I < Told.Num(); ++I) { C.Text(Cx, Line.Y + 23.f + 26.f * static_cast<float>(I), Told[I], Promise); }
 			const FBSMenuTextStyle S = BSMenuDraw::Strong(18.f, More.bCompletes ? OfferWhite : More.ProgressColor);
 			const float Pw = FMath::Min(C.TextWidth(More.Progress, S), Line.W - 20.f);
 			C.TextFit(Cx - Pw * 0.5f, Floor - 1.f, Line.W - 20.f, More.Progress, S);
-			Floor -= 36.f;
+			Floor -= 36.f + Says;
 		}
 		const FBSMenuTextStyle Effect = BSMenuDraw::Body(20.f, More.Previews.Num() > 0 ? BSMenuTint::Soft : BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		constexpr float Leading = 26.f;

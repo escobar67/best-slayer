@@ -313,7 +313,7 @@ BS_TEST(FBSMatchRunComplete, "BestSlayer.MatchRun.Complete")
 	BS_EQ("ni événement ni portail pendant un boss", S.PoiDuringBoss, 0);
 	BS_TRUE("au moins une vague de Faille", S.RiftWaves >= 1);
 	BS_TRUE("des Élites", S.Elites > 5);
-	BS_TRUE("plafond de vivants tenu (60, embuscades en plus)", S.MaxAlive <= 60 + S.Ambushed);
+	BS_TRUE("plafond de vivants tenu (60), embuscades comprises", S.MaxAlive <= 60);
 	BS_TRUE("objets reçus et posés", S.Economy.Rewards >= 2 && S.Economy.Progress->Player(1)->Picked.Num() >= 2);
 	BS_TRUE("or gagné", S.Economy.Amount(1, TEXT("gold")) > 40);
 	BS_EQ("bilan : 3 boss", S.Run.GetState().GetRunStats().BossesKilled, 3);

@@ -73,8 +73,8 @@ BS_TEST(FBSVfxRankQuietTest, "BestSlayer.Vfx.Etages.AmbianceBaisseePresDuDanger"
 	using namespace BSVfxRankKit;
 	FBSVfxConfig C;
 	BS_TRUE("Réglages", Load(C));
-	BS_NEAR("Moitié de lumière", C.Budget.QuietShare, 0.5f, 0.001f);
-	BS_NEAR("À moins de 4 m", C.Budget.QuietCm, 400.f, 0.1f);
+	BS_NEAR("Un cinquième de lumière", C.Budget.QuietShare, 0.2f, 0.001f);
+	BS_NEAR("À moins de 5 m", C.Budget.QuietCm, 500.f, 0.1f);
 	const auto Light = [&C](bool bItem, double DangerX, bool bRule)
 	{
 		FBSVfxSim Sim;
@@ -90,7 +90,7 @@ BS_TEST(FBSVfxRankQuietTest, "BestSlayer.Vfx.Etages.AmbianceBaisseePresDuDanger"
 	const float Calm = Light(true, -1.0, true);
 	BS_TRUE("L'objet éclaire", Calm > 1.f);
 	const float Near = Light(true, 60.0, true) / Calm;
-	BS_TRUE("Objet collé au danger : la moitié", Near > 0.42f && Near < 0.6f);
+	BS_TRUE("Objet collé au danger : il s'efface sans disparaître", Near > 0.04f && Near < 0.3f);
 	BS_NEAR("Objet à 9 m du danger : intact", Light(true, 900.0, true) / Calm, 1.f, 0.01f);
 	BS_NEAR("Règle absente : intact", Light(true, 60.0, false) / Calm, 1.f, 0.01f);
 	BS_NEAR("Coup fort au même endroit : intact", Light(false, 60.0, true) / Light(false, -1.0, true), 1.f, 0.01f);
@@ -306,7 +306,17 @@ BS_TEST(FBSVfxRankStormTest, "BestSlayer.Vfx.Etages.TempeteLaisseVoirEnnemisEtHe
 	}
 	BS_TRUE("Plusieurs lames s'effacent devant la foule", Before >= 2);
 	// Le temps fort : une seule grande lame, dans le sens de l'épée (droite vers gauche), puis la pierre quand il retombe
-	BS_EQ("Une grande lame, pas une gerbe", Crowd.GetBlades().Num(), 1);
+	int32 Low = 0;
+	for (const FBSVfxBlade& B : Crowd.GetBlades())
+	{
+		// Les autres sont la Tempête : elle s'ouvre au-dessus des têtes, jusque sur ses bords penchés
+		const double Lowest = B.Center.Z - B.R1 * FMath::Sin(FMath::DegreesToRadians(FMath::Abs(B.TiltDeg))) - B.ThickCm;
+		if (Lowest < 195.0) { ++Low; }
+	}
+	BS_EQ("À hauteur d'homme, une grande lame, pas une gerbe", Low, 1);
+	BS_TRUE("Au-dessus, la Tempête garde sa forme : trois étages", Crowd.GetBlades().Num() >= 4);
+	// Vu en jeu le 2027-01-01 : cinq étages tenus une demi-seconde barraient le haut de l'écran et volaient la vedette à l'épée
+	for (const FBSVfxBlade& B : Crowd.GetBlades()) { BS_TRUE("Elle passe, elle ne reste pas à l'écran", B.DelayS + B.Life <= 0.4f); }
 	const FBSVfxBlade& Great = Crowd.GetBlades()[0];
 	BS_TRUE("De sa droite à sa gauche", Great.Side < 0.f && FVector::DotProduct(Great.Dir, Ahead) > 0.95);
 	BS_TRUE("Passée quand l'épée a fini sa fauche (0,1 s)", Great.DelayS + Great.Life * Great.Sweep < 0.12f);

@@ -139,6 +139,9 @@ void FBSBodyDriver::Strike(const FVector& PushWorld, bool bHeavy)
 void FBSBodyDriver::SetMood(const FBSFoeMood& Mood, const FVector& Walk)
 {
 	Mood.Shares(Input.Postures);
+	bLooks = Mood.bLooks;
+	if (Mood.Push.Size() > 1e-3) { Input.FlinchPush = Mood.Push; } // gardé pendant le retour : la tenue finit dans le sens où elle est partie
+	else if (Mood.bFlinch) { Input.FlinchPush = FVector::ZeroVector; }
 	bWalkKnown = true;
 	OwnWalk = Mood.bWalks ? FVector(Walk.X, Walk.Y, 0.0) : FVector::ZeroVector;
 }
@@ -213,6 +216,7 @@ void FBSBodyDriver::Aim(const AActor& Owner)
 	const APawn* Pawn = Cast<APawn>(&Owner);
 	const FVector Eye = Owner.GetActorLocation();
 	Input.bLook = false;
+	if (!bLooks) { return; } // étourdi : la tête pend, ni cible ni héros local ne la relève
 	if (bHero && Pawn)
 	{
 		Input.LookAt = Eye + Pawn->GetBaseAimRotation().Vector() * 2000.0;

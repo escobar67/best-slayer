@@ -33,6 +33,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Net/BSNetForeseen.h"
@@ -182,28 +183,28 @@ void UBSMatchHeroRig::WithKit(TFn&& Fn) const
 
 void UBSMatchHeroRig::PressAttack()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Attack;
 	WithKit([](auto& K) { K.PressAttack(); });
 }
 
 void UBSMatchHeroRig::PressDash()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Dash;
 	WithKit([](auto& K) { K.PressDash(); });
 }
 
 void UBSMatchHeroRig::PressJump()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Jump;
 	WithKit([](auto& K) { K.PressJump(); });
 }
 
 void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
 {
-	const bool bOn = bHeld && !bInputLocked;
+	const bool bOn = bHeld && !IsDeaf();
 	Commands.bAttackHeld = bOn;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetAttackHeld(bOn); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->SetAttackHeld(bOn); }
@@ -213,7 +214,7 @@ void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
 
 void UBSMatchHeroRig::PressSkill()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Skill;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressSkill(); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressSkill(); }
@@ -223,7 +224,7 @@ void UBSMatchHeroRig::PressSkill()
 
 void UBSMatchHeroRig::PressUltimate()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Ultimate;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressUltimate(); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressUltimate(); }
@@ -233,7 +234,7 @@ void UBSMatchHeroRig::PressUltimate()
 
 void UBSMatchHeroRig::SetMove(const FVector& WorldDir)
 {
-	const FVector Dir = bInputLocked ? FVector::ZeroVector : WorldDir;
+	const FVector Dir = IsDeaf() ? FVector::ZeroVector : WorldDir;
 	HeldMove = Dir;
 	WithKit([&Dir](auto& K) { K.SetMoveInput(Dir); });
 }
@@ -286,6 +287,20 @@ void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 {
 	bInputLocked = bLocked;
 	if (bLocked)
+	{
+		SetMove(FVector::ZeroVector);
+		SetAttackHeld(false);
+		Commands.Pressed = FBSMatchCommands::Abandon;
+		WithKit([](auto& K) { K.StandDown(); });
+	}
+}
+
+void UBSMatchHeroRig::HoldForGesture(float Seconds)
+{
+	constexpr float LostWordS = 0.5f;
+	const bool bWas = IsHeldByGesture();
+	GestureS = Seconds > 0.f ? Seconds + LostWordS : 0.f;
+	if (IsHeldByGesture() && !bWas && !bInputLocked)
 	{
 		SetMove(FVector::ZeroVector);
 		SetAttackHeld(false);
@@ -1108,6 +1123,8 @@ void UBSMatchHeroRig::FollowForge(const TArray<FString>& Gifts)
 
 void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows)
 {
+	const FString Form = BSBuildForms::FormOf(SourceId);
+	if (Body.IsValid() && !Form.IsEmpty()) { UBSBuildFormComponent::Wear(*Body.Get(), HeroId, Form); } // sur toutes les machines, même sans effet
 	if (Special.IsEmpty())
 	{
 		return;
@@ -1279,6 +1296,7 @@ void UBSMatchHeroRig::TickEndShot()
 void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	GestureS = FMath::Max(GestureS - DeltaTime, 0.f);
 	const float Health = GetHealth();
 	const float MaxHealth = GetMaxHealth();
 	if (LastHealth >= 0.f && Health < LastHealth)

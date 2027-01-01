@@ -34,6 +34,7 @@
     "boss_impacts.attacks.astrarique.dark_side_quiet",
     "boss_impacts.attacks.astrarique.echo",
     "boss_impacts.attacks.astrarique.echo_quiet",
+    "impact.hero_own_type",
     "rim.hit_reach_cm",
     "rim.hit_reach_part",
     "rim.hit_far"
@@ -84,6 +85,9 @@
     "temper": 0.75
   },
   "boss_impacts": {
+    "signatures": {
+      "astral": {"_doc": "Astrarique : bronze d’horloge et vert-de-gris, plus de violet (réservé à la Faille).", "stone": "#1B2322", "rim": "#24564F", "ember": "#5CC9A8", "debris_color": "#B08D5B", "dust": "#2B3532", "flash": "#E6F4EF", "light": "#8CC4BC"}
+    },
     "attacks": {
       "contremaitre.purge": {
         "trauma": 0.5,
@@ -207,8 +211,9 @@
     }
   },
   "impact": {
-    "_doc_demain_9": "Nacre rose de son pan de tissu, comme vfx.json > colors.demain_9 : le blanc bleuté se perdait sur le métal.",
-    "hero_colors": {"demain_9": "#F078C0"}
+    "_doc_couleurs": "Le violet est réservé à la Faille. Brèche : ivoire de ses remparts ; Demain-9 : citron pâle de sa veste (comme vfx.json > colors). hero_own_type : type de dégâts propre à chaque héros ; ses coups et ses chiffres gardent alors sa couleur, pas celle du type.",
+    "hero_colors": {"breche": "#EDCF9E", "demain_9": "#EDF58A"},
+    "hero_own_type": {"breche": "faille", "demain_9": "faille"}
   },
   "enemy_weight": {
     "_doc": "Bestiaire : leurs clips portent déjà la pose, le corps entier ne penche presque pas (trois mètres de compas).",

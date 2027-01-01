@@ -16,6 +16,14 @@
     "dash_attack.tire_cools",
     "dash_attack.tire_recover_ticks"
   ],
+  "look": {
+    "_doc": "Contre-jour et lueur des remparts : ivoire, comme ses effets.",
+    "accent": "#F0DEBE",
+    "glow_lights": [
+      {"node": "RempartL", "color": "#EDCF9E", "energy": 0.45, "range": 2.0, "attenuation": 1.5, "specular": 0.1, "offset": [-0.22, 0, 0]},
+      {"node": "RempartR", "color": "#EDCF9E", "energy": 0.45, "range": 2.0, "attenuation": 1.5, "specular": 0.1, "offset": [0.2, 0, 0]}
+    ]
+  },
   "attack": {
     "combo_damage": [
       21,

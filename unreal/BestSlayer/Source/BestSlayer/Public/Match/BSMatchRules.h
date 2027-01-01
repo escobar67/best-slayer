@@ -73,6 +73,8 @@ struct BESTSLAYER_API FBSMatchConfig
 	float BossHealthMult = 1.f;
 	float BossDamageMult = 1.f;
 	float BossPatienceMult = 1.f;
+	/** Plafond du seuil d'étourdissement, en fois le premier, par boss, s'il est plus bas que le leur. Absent : le leur. */
+	TMap<FString, float> BossStaggerCap;
 	/** Recharge des ripostes de boss × ; part des PV max d'un héros qu'un coup de boss peut prendre (0 : sans plafond). */
 	float BossRiposteCooldownMult = 1.f;
 	float BossRecoverMult = 1.f;

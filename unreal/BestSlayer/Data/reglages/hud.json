@@ -8,6 +8,11 @@
     "foe_bars",
     "pvp_hud.sends"
   ],
+  "boss_bar": {
+    "_doc": "Garde fermée d’Astrarique : vert-de-gris comme sa coque (bosses.json > astrarique > guard), le violet reste à la Faille.",
+    "color_guard": "#7FB3AE",
+    "color_guard_fill": "#2F4A48"
+  },
   "pvp_hud": {
     "sends": {
       "left_px": 48,

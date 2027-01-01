@@ -8,7 +8,7 @@ python3 "$BS_HERE/tuned_data.py" "$BS_REPO" "$BS_OUT/reglages"
 python3 - "$BS_REPO/assets/data" "$BS_OUT/BSItemsJsonFixture.h" "$BS_OUT/reglages" <<'PY'
 import json, os, sys
 root, dst, tuned = sys.argv[1:4]
-files = ["loot_items.json", "forge.json", "stats.json", "currencies.json"]
+files = ["loot_items.json", "forge.json", "stats.json", "currencies.json", "progression.json"]
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():

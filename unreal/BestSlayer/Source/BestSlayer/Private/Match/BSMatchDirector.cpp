@@ -530,6 +530,17 @@ void ABSMatchDirector::Freeze(float StopMs)
 	}
 }
 
+void ABSMatchDirector::SlowFor(float Share, float RealS)
+{
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(RealS);
+	if (RealS > 0.f && Until > SlowUntil && FBSHitstopModel::bAllowed && !bFinished && !(Net && Net->IsOnline()))
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace * FMath::Clamp(Share, MatchFinaleSlow, 1.f));
+		SlowUntil = Until; // KeepPace rend l'allure
+	}
+}
+
 void ABSMatchDirector::PunchBossReveal(bool bStaged)
 {
 	Freeze(RevealBeat.StopMs);
@@ -1202,7 +1213,9 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	}
 	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
+	Spawned->bRareStagger = true;
 	Spawned->PatienceMult = Order.PatienceMult;
+	Spawned->StaggerCap = Order.StaggerCap;
 	Spawned->RiposteCooldownMult = Order.RiposteCooldownMult;
 	Spawned->RecoverMult = Order.RecoverMult;
 	Spawned->HitCapShare = Order.HitCapShare;
@@ -1452,6 +1465,7 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	Kill.Xp = XpOf(*Enemy, *Info);
 	Kill.bElite = Info->bElite;
 	Kill.Affix = Info->Affix;
+	Kill.Share = static_cast<double>(Info->Share);
 	P->DropForKill(Feet, Kill, Info->Wave);
 }
 
@@ -1461,7 +1475,7 @@ int32 ABSMatchDirector::XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& 
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy.EnemyId) : nullptr;
 	const auto Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info.XpMult, Info.XpScale);
-	return Run->GetTwist().KillXp(Xp, XpCarry);
+	return Run->GetTwist().KillXp(Xp, XpCarry, static_cast<double>(Info.Share));
 }
 
 void ABSMatchDirector::HandleEnemyLeft(ABSEnemyBase* Enemy)
@@ -1747,6 +1761,11 @@ void ABSMatchDirector::PressInteract()
 	}
 	const FString Refusal = InteractAs(MatchSlot);
 	if (!Refusal.IsEmpty()) { Refuse(Refusal); }
+}
+
+void ABSMatchDirector::NoteForgeClosed()
+{
+	if (!bTeamPlay && IsRunning()) { Run->NoteForgeClosed(); }
 }
 
 void ABSMatchDirector::PressBuy(int32 Index)

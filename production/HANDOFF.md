@@ -25,6 +25,18 @@
   (os remis au repère du jeu, 53 gestes recalés, poing fermé sur l'épée, lames contre le dos, lueur des fissures), masque de matières recuit, `etoffes.json > fantassin > waiting` : ni os
   ni simulation de cape, bras gauche libre. Preuves : `production/qa/evidence/unreal-fantassin-sans-cape-2026-12-31/`. **Jamais compilé MSVC ni vu en jeu : P120.**
   Reste : modeler la cape sur ce corps (mode d'emploi : `unreal/README.md`) ; la part Fantassin de la PR 588 (ancienne cape) devient caduque ; portraits et splash montrent encore la cape.
+- 2027-01-01, après-midi (Claude, PR 602, même fil) : **la 602 a tourné une fois sur le PC (courte scène), relue 5,5/10 ; passe « combat de boss ».** Q-136, Q-137, à juger P135 et P136.
+  Boss qui s'effaçait en entier : `FBSAaaHole` (à refaire sur le PC : `setup_aaa_materials.py`). Caméra d'un boss à genoux : `FBSBossFraming::Kneel`. Cassures du ciel : hachage entier dans `build_fonderie_kit.py > build_sky` (à refaire sur le PC ; les nuages changent de dessin). Cause probable, pas encore prouvée à l'image.
+  Exécution du Fantassin : lame plus mince, plus brève. Reste à trouver : des éclairs cyan fins autour du boss, source inconnue.
+- 2027-01-01 (Claude, fil « plaisir et AAA », posé sur la PR 582, contient la PR 593) : **les cinq manques de l'audit plaisir, sauf les gestes des héros** (fil des animations). Décisions Q-130 à Q-135, à juger P130 à P134. **Rien compilé ni joué dans Unreal : tests cloud et aperçus seulement.**
+  Rythme : `BSWaveTables`, `reglages/arena_waves.json > modes.*.rhythm` ; mesure `BestSlayer.CourbeVagues.Rapport` (`BS_SANS_RYTHME=1` donne l'avant). Temps à 3 ennemis ou moins : 54 à 20 % en complète, 61 à 27 % en rapide. Bornes de test changées exprès : complète 12 min au moins (13 avant), gain de temps des pièges 0,85 min (0,75 avant).
+  Boss : `BSBossExecution` (règles), `BSBossExecutionStage` (bond, caméra, arrêt), `BSExecutionSign`, `BSVfxRecipes::BossExecution` (une forme par héros). **Reste : un vrai clip `kit__execution` par héros**, sinon repli ; portée des lames de Sévère, Demain-9 et Brèche supposée (`bosses.json > execution > heroes`).
+  Builds : `BSBuildForms`, `BSFormMatter`, `UBSBuildFormComponent`, module `formes`, aperçu `unreal/tools/formes-preview`. Restent : les cinq transformations de famille sans forme, métal et cristal sans vrai reflet.
+  Impact : `vfx.json > clear_view`, hiérarchie des coups dans `BSAaaExtra`. Restent violets : icônes, portraits et lueur des modèles de Brèche et de Demain-9.
+  Protocole réseau 119 (118 pris par la PR 586). Relecteur neuf : 6,5/10. Sous AAA : impact de Brèche à l’exécution, coup léger petit, zones au sol dominantes en foule, aucune preuve dans Unreal.
+- 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
+  `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
+  Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.
 - 2026-12-31, soir (Claude, fil « Ajouter les réglages du menu Échap », PR posée sur la 582) : **options au complet, et qui agissent dans le Play de l'éditeur.**
   Sensibilité et luminosité existaient, mais l'image ne changeait pas en jouant depuis l'éditeur, et Échap y arrêtait la partie. Décisions S-34 à S-37.
   Nouveaux : textures, décor lointain, éclairage, reflets, netteté, flou, compteur d'images/s, témoins de luminosité, vitesse verticale, axe horizontal, zone morte, son en arrière-plan.

@@ -355,6 +355,8 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	Order.HealthMult = BossHealthMult * Rules.BossHealthMult * static_cast<float>(Twist.BossHealth);
 	Order.DamageMult *= Rules.BossDamageMult;
 	Order.PatienceMult = Rules.BossPatienceMult;
+	const float* StaggerCap = Rules.BossStaggerCap.Find(Order.Id);
+	Order.StaggerCap = StaggerCap ? *StaggerCap : 0.f;
 	Order.RiposteCooldownMult = Rules.BossRiposteCooldownMult;
 	Order.RecoverMult = Rules.BossRecoverMult;
 	Order.HitCapShare = Rules.BossHitCap;

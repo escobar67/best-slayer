@@ -11,6 +11,8 @@ namespace
 	constexpr double WaveTicksPerSecond = 60.0;
 	/** Marge des comparaisons d'horloge : un cumul de 1/60 s tombe juste sous la valeur attendue. */
 	constexpr double WaveClockEps = 1.0e-6;
+	/** Boss d'un combat au plus (mutateur Double Boss). */
+	constexpr int32 WaveBossRoom = 2;
 
 	bool WaveInputReady(const FBSWaveInput& In)
 	{
@@ -122,14 +124,19 @@ FString FBSWaveFlow::GetNewcomers() const
 	return Out.IsEmpty() && Wave + 1 == Tables.EliteFromWave ? FString(TEXT("elites")) : Out;
 }
 
+double FBSWaveFlow::QuietSeconds() const
+{
+	return Tables.Rhythm.LessonBreak > Tables.BreakTime && !GetNewcomers().IsEmpty() ? Tables.Rhythm.LessonBreak : Tables.BreakTime;
+}
+
 double FBSWaveFlow::SoloBreakSeconds(const FBSWaveInput& In) const
 {
-	return FMath::Max(Tables.BreakTime, In.MinBreakSeconds);
+	return FMath::Max(QuietSeconds(), In.MinBreakSeconds);
 }
 
 double FBSWaveFlow::BreakSeconds(const FBSWaveInput& In) const
 {
-	return FMath::Max(UsesCoopBreak(In) ? Tables.CoopBreakBase : Tables.BreakTime, In.MinBreakSeconds);
+	return FMath::Max(UsesCoopBreak(In) ? FMath::Max(Tables.CoopBreakBase, QuietSeconds()) : QuietSeconds(), In.MinBreakSeconds);
 }
 
 void FBSWaveFlow::EnterStage(EBSWaveStage NewStage, TArray<FBSWaveEvent>& Out)
@@ -138,6 +145,9 @@ void FBSWaveFlow::EnterStage(EBSWaveStage NewStage, TArray<FBSWaveEvent>& Out)
 	StageSeconds = 0.0;
 	bBreakHeld = false;
 	bHoldsPace = false;
+	HeldUntil = 0.0;
+	TailTime = 0.0;
+	RestLength = Stage == EBSWaveStage::Break ? Tables.BreakTime : Tables.PrepTime;
 	Countdown = Stage == EBSWaveStage::Break ? Tables.BreakTime : -1.0;
 	FBSWaveEvent& E = Out.AddDefaulted_GetRef();
 	E.Type = EBSWaveEventType::StageChanged;
@@ -191,6 +201,15 @@ void FBSWaveFlow::Step(double Dt, const FBSWaveInput& In, TArray<FBSWaveEvent>& 
 			EndWave(Out);
 			break;
 		}
+		// Une vague ne traîne pas derrière un ou deux fuyards : ils restent, la suite arrive (comme au chrono).
+		// La dernière vague se vide en entier
+		TailTime = Tables.Rhythm.TailCount > 0 && Queue.Num() == 0 && Pending.Num() == 0 && ArrivedThisStep == 0
+			&& In.AliveInWave <= Tables.Rhythm.TailCount && Wave < Tables.Mode.FinalWave ? TailTime + Dt : 0.0;
+		if (TailTime > 0.0 && TailTime >= Tables.Rhythm.TailSeconds - WaveClockEps)
+		{
+			EndWave(Out);
+			break;
+		}
 		if (Tables.UsesPortals())
 		{
 			const FBSWavePortals::FChanges Changes = Portals.Step(Dt, In.LivingHeroes, *In.SpawnsRng, *In.Ground);
@@ -212,6 +231,11 @@ void FBSWaveFlow::Step(double Dt, const FBSWaveInput& In, TArray<FBSWaveEvent>& 
 			PrepareGates(In, true, Out);
 		}
 		const double Length = BreakSeconds(In);
+		RestLength = Length;
+		if (UsesCoopBreak(In) && In.bPlayersBusy)
+		{
+			HeldUntil = StageSeconds + Tables.Rhythm.ForgeGrace;
+		}
 		Countdown = FMath::Max(Length - StageSeconds, 0.0);
 		bHoldsPace = UsesCoopBreak(In) && StageSeconds > SoloBreakSeconds(In) + WaveClockEps;
 		if (StageSeconds < Length - WaveClockEps)
@@ -221,6 +245,12 @@ void FBSWaveFlow::Step(double Dt, const FBSWaveInput& In, TArray<FBSWaveEvent>& 
 		bBreakHeld = UsesCoopBreak(In) && In.bPlayersBusy && StageSeconds < Tables.CoopBreakHoldMax - WaveClockEps;
 		if (bBreakHeld)
 		{
+			break;
+		}
+		const double Grace = FMath::Min(HeldUntil, Tables.CoopBreakHoldMax);
+		if (StageSeconds < Grace - WaveClockEps)
+		{
+			Countdown = Grace - StageSeconds;
 			break;
 		}
 		// EnterStage remet bHoldsPace à faux : le pas qui termine la pause garde sa valeur
@@ -505,6 +535,16 @@ void FBSWaveFlow::AdvancePending(const FBSWaveInput& In, TArray<FBSWaveEvent>& O
 			O.HealthScale = BSWaveCompose::HealthMultiplier(Wave, Tables, WaveHeroes) * (bRift ? Tables.Rift.HealthMult : 1.0);
 			O.DamageScale = BSWaveCompose::DamageMultiplier(Wave, Tables) * (bRift ? Tables.Rift.DamageMult : 1.0);
 			O.XpScale = BSWaveSchedule::XpScale(In.XpTier, In.HeroCount, Tables);
+			if (O.Entry.bElite && !O.bBossAdd)
+			{
+				O.HealthScale *= Tables.Rhythm.EliteHealth;
+			}
+			else if (!O.bBossAdd)
+			{
+				O.HealthScale *= BSWaveCompose::CrowdHealth(Wave, Tables);
+				O.DamageScale *= BSWaveCompose::CrowdDamage(Wave, Tables);
+				O.Share = BSWaveCompose::CrowdShare(Wave, Tables);
+			}
 			E.bBossAdd = O.bBossAdd;
 		}
 		E.Orders = P.Orders;
@@ -525,12 +565,19 @@ void FBSWaveFlow::StepSpawning(double Dt, const FBSWaveInput& In, TArray<FBSWave
 	}
 	const FBSWaveSpecial* Sp = Tables.FindSpecial(Special);
 	const int32 Cap = BSWaveSchedule::MaxAlive(In.CrowdMinutes >= 0.0 ? In.CrowdMinutes : In.PaceSeconds / 60.0, In.HeroCount, Sp ? Sp->AliveMult : 1.0, Tables);
-	const int32 Room = BSWaveSchedule::FreeRoom(Cap, In.AliveTotal + ArrivedThisStep, GetAnnouncedCount());
+	int32 Room = BSWaveSchedule::FreeRoom(Cap, In.AliveTotal + ArrivedThisStep, GetAnnouncedCount());
+	if (IsBossNext())
+	{
+		// Ce que la vague laisse debout accueille le boss : sa place reste libre sous la limite
+		Room = FMath::Min(Room, HardRoom(In) - WaveBossRoom);
+	}
 	if (Room <= 0)
 	{
 		return;
 	}
-	GroupTimer = Tables.GroupInterval;
+	// Arène dégarnie (début de vague, foule fauchée) : les groupes se suivent de près, puis reprennent leur cadence
+	const bool bThin = static_cast<double>(Cap - Room) < Tables.Rhythm.RefillBelow * static_cast<double>(Cap);
+	GroupTimer = bThin ? FMath::Min(Tables.Rhythm.RefillInterval, Tables.GroupInterval) : Tables.GroupInterval;
 	int32 Gate = -1;
 	if (Tables.UsesPortals())
 	{
@@ -710,6 +757,25 @@ bool FBSWaveFlow::ShouldPlayGroupSound(const FVector2D& At)
 	return true;
 }
 
+int32 FBSWaveFlow::HardRoom(const FBSWaveInput& In) const
+{
+	return BSWaveSchedule::FreeRoom(Tables.MaxAliveCap, In.AliveTotal + ArrivedThisStep, GetAnnouncedCount());
+}
+
+void FBSWaveFlow::GiveForgeGrace()
+{
+	if (Stage != EBSWaveStage::Prep && Stage != EBSWaveStage::Break)
+	{
+		return;
+	}
+	const double Latest = FMath::Max(RestLength - Tables.Rhythm.ForgeGrace, 0.0);
+	if (StageSeconds > Latest)
+	{
+		StageSeconds = Latest;
+		Countdown = FMath::Max(RestLength - StageSeconds, 0.0);
+	}
+}
+
 void FBSWaveFlow::AddAmbush(const TArray<FBSWaveEntry>& Entries, const TArray<FVector2D>& Points, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out)
 {
 	if (Stage == EBSWaveStage::Over || In.SpawnsRng == nullptr)
@@ -717,7 +783,7 @@ void FBSWaveFlow::AddAmbush(const TArray<FBSWaveEntry>& Entries, const TArray<FV
 		return;
 	}
 	TArray<FBSWaveOrder> Orders;
-	const int32 N = FMath::Min(Entries.Num(), Points.Num());
+	const int32 N = FMath::Min(FMath::Min(Entries.Num(), Points.Num()), HardRoom(In));
 	for (int32 i = 0; i < N; ++i)
 	{
 		if (!FBSWaveTables::HasValue(Tables.TypeCosts, Entries[i].TypeId))
@@ -750,7 +816,7 @@ void FBSWaveFlow::AddBossAdd(const FString& TypeId, const FVector2D& Point, cons
 
 void FBSWaveFlow::AddExtra(const FBSWaveEntry& Entry, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out)
 {
-	if ((Stage != EBSWaveStage::Boss && Stage != EBSWaveStage::Wave) || In.SpawnsRng == nullptr || !FBSWaveTables::HasValue(Tables.TypeCosts, Entry.TypeId))
+	if ((Stage != EBSWaveStage::Boss && Stage != EBSWaveStage::Wave) || In.SpawnsRng == nullptr || HardRoom(In) <= 0 || !FBSWaveTables::HasValue(Tables.TypeCosts, Entry.TypeId))
 	{
 		return;
 	}

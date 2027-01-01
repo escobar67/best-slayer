@@ -21,7 +21,7 @@ struct BESTSLAYER_API FBSAstrariqueData
 	TArray<FBSAstrariqueRing> Rings;
 	/** Anneau ajouté en phase 2 (ring_phase2) ; Count 0 s'il manque. */
 	FBSAstrariqueRing Phase2Ring;
-	FLinearColor ShellColor = FLinearColor(0.37f, 0.107f, 1.f);
+	FLinearColor ShellColor = FLinearColor(0.2122f, 0.4508f, 0.4233f);
 	TMap<FName, FBSAstrariqueImpact> Impacts;
 	/** Part de secousse gardée au loin. */
 	float ImpactMinShare = 0.15f;

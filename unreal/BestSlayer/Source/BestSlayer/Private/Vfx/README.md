@@ -73,5 +73,10 @@ Nouvel ennemi : ajouter ses morceaux à `Data/vfx.json > remains` ; sans eux, il
 ## Vérifier
 
 - Règles et durée de vie de chaque effet : `bash unreal/tools/cloud-tests/run.sh vfx sol aaa`
+- Vue dégagée (`Data/vfx.json > clear_view`) : `FBSVfxSim::EyeFade` efface TOUT effet près de la caméra (330 cm pour le héros,
+  150 cm pour un coup ennemi) et `Add` plafonne la durée des lames et lances (0,55 s ; `bStays` pour la forme d'un ultime : 1,1 s).
+  Une recette n'a rien à faire pour en profiter ; `NearCm` ne sert qu'à demander plus loin.
+- Le violet est réservé à la Faille : Brèche est ivoire, Demain-9 citron pâle, Astrarique vert-de-gris.
+  La forme d'un ultime se dessine en lames, lances ou pierres, jamais en particules : elle reste entière en qualité basse.
 - Images depuis la caméra de jeu, sans Unreal : `bash unreal/tools/vfx-preview/preview.sh <dossier> [filtre]`
 - Règles de l'art bible tenues ici : la zone qui touche est montrée à sa taille exacte ; ni cercle plat ni fissure en racine au sol.

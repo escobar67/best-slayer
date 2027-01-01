@@ -13,7 +13,7 @@ verified-by: —
 > **Implements Pillar**: ton sérieux et sarcastique ; Pilier 6 (aucun objet puissant ne s'achète au hub)
 
 ## Summary
-Quatre PNJ sarcastiques animent le hub : **Vulcain 2.0** (forgeron, explique les crafts), **Madame Rancune** (cosmétiques, titres, moqueries), **Coach Bot-7** (terrain d'entraînement, ennemis à la demande), **Le Chroniqueur** (commente stats et rang). Ils parlent, ils ne vendent aucune puissance.
+Quatre PNJ sarcastiques animent le hub : **Vulcain** (veilleur des armes, explique les crafts), **Madame Rancune** (cosmétiques, titres, moqueries), **Coach Bot-7** (terrain d'entraînement, ennemis à la demande), **Le Chroniqueur** (commente stats et rang). Ils parlent, ils ne vendent aucune puissance.
 
 ## Overview
 Chaque PNJ est une station du hub (comme la Garde-robe) avec une **réplique d'accueil** tirée d'un répertoire de lignes (`npcs.json`) selon le contexte (dernière partie, rang, objectifs). Le texte est **localisable** (clés de traduction, ADR interface et localisation). Le tirage des répliques est purement cosmétique (`Rng.cosmetic()`).
@@ -24,7 +24,7 @@ Chaque PNJ est une station du hub (comme la Garde-robe) avec une **réplique d'a
 ## Detailed Design
 
 ### Core Rules
-1. **Vulcain 2.0** : explique chaque action d'artisanat (forge, fusion, enchantement) avec un exemple chiffré ; ne vend rien.
+1. **Vulcain** (apparence refaite le 2026-12-31, à la demande de Juan David : ni robot, ni forge) : vieux demi-dieu déchu qui veille sur les armes des héros et grave dans sa peau une entaille par ennemi tué ; une corne brisée, un œil aveugle qui luit. Il explique chaque action d'artisanat (forge, fusion, enchantement) avec un exemple chiffré ; ne vend rien.
 2. **Madame Rancune** : cosmétiques et titres (déblocages de la Méta-progression, 18) ; aucune monnaie de jeu n'y est dépensée ; les cosmétiques se débloquent par objectifs.
 3. **Coach Bot-7** : lance le **terrain d'entraînement** : mannequin (déjà au hub), ennemis à la demande (un type à la fois, sans XP ni butin), chrono d'entraînement, aucun effet sur le profil.
 4. **Le Chroniqueur** : lit le profil (parties, victoires, meilleur temps) et commente avec cynisme ; propose le conseil du jour tiré des statistiques (« tu meurs 60 % du temps contre le Tank »).
