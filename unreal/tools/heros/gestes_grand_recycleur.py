@@ -234,14 +234,36 @@ def bake(folder, out_json, notes):
     k.keep("hit", "à la main : la carcasse encaisse", meet(pose(n, drop=[(0, 10), (0.06, 20), (0.2, 12), (0.4, 10)], lean=[(0, 3), (0.05, -13), (0.18, 7), (0.4, 3)], twist=[(0, 0), (0.05, 11), (0.2, -4), (0.4, 0)], y=[(0, 0), (0.06, -10), (0.3, 0)], left=[(0, HOME), (0.08, (140, 66, 150)), (0.4, HOME)], right=[(0, (-126, 42, 128)), (0.08, (-134, 70, 146)), (0.4, (-126, 42, 128))],
            jaw_l=[(0, 0.15), (0.06, 0.9), (0.3, 0.15)], jaw_r=[(0, 0.15), (0.06, 0.9), (0.3, 0.15)], shake=([(0, 2.4), (0.3, 0)], 18)), head=0.02, tail=0.1))
 
-    # Mort : il se cabre, une patte lâche, il s'abat sur sa gueule. Le jeu prend le relais à 0,6 s (pantin)
-    n = frames(3.23)
-    end_l, end_r = both((0, HOME), (0.2, (150, 30, 236)), (0.55, (150, 40, 220)), (0.95, (118, 110, 90)), (1.2, (128, 120, 34)), (3.23, (132, 118, 30)))
-    fall = meet(pose(n, drop=[(0, 10), (0.2, -4), (0.5, 20), (0.8, 44), (1.15, 58), (1.25, 54), (1.5, 58)], x=[(0.3, 0), (0.8, 10)], y=[(0, 0), (0.25, -14), (0.7, 6), (1.15, 26)], lean=[(0, 3), (0.22, -24), (0.5, -14), (0.85, 20), (1.16, 62), (1.26, 57), (1.5, 62)], roll=[(0.25, 0), (0.7, 12), (1.16, 9)], twist=[(0, 0), (0.25, 10), (0.9, -8)],
-           left=end_l, right=end_r, jaw_l=[(0, 0.15), (0.2, 1), (1.2, 0.5), (1.9, 0.1)], jaw_r=[(0, 0.15), (0.2, 1), (1.3, 0.6), (2.3, 0.1)], crane=[(0.9, 0), (1.3, 22), (1.6, 18)], shake=([(0, 2), (0.5, 3), (1.1, 0.5), (1.18, 4), (1.6, 0), (1.85, 0), (1.95, 1.2), (2.2, 0)], 16)), head=0.06)
-    sunk = np.maximum(-k.above(fall), 0)
-    fall["hips"][:, :3] += turn(np.repeat(inv(frame), n, 0), np.convolve(np.pad(sunk, 6, mode="edge"), np.ones(13) / 13, "valid")[:, None] * [0, 0, 1.0])
-    k.keep("death", "à la main : cabré, puis abattu sur sa gueule", fall)
+    # Mort : touché au cœur il se cabre, un genou lâche, et la tour bascule de tout son poids sur le flanc ; pinces ouvertes, elle rebondit et s'affaisse.
+    # Le jeu prend le relais à 0,6 s (pantin) : la bascule est déjà lancée à cet instant.
+    n = frames(2.6)
+    t = np.arange(n) / FPS
+    HIT = 1.02
+    end_l, end_r = both((0, HOME), (0.16, (150, 24, 244)), (0.40, (158, 40, 230)), (1.1, (170, 50, 150)))
+    alive = pose(n, drop=[(0, 10), (0.16, -5), (0.42, 20), (0.8, 52)], x=[(0.2, 0), (0.45, -12), (0.9, -34)], y=[(0, 0), (0.18, -16), (0.6, -4)], lean=[(0, 3), (0.17, -25), (0.45, -12), (0.8, 6)], roll=[(0.16, 0), (0.45, -15), (0.8, -34)], twist=[(0, 0), (0.2, 12), (0.8, 20)],
+                 left=end_l, right=end_r, jaw_l=[(0, 0.15), (0.15, 1)], jaw_r=[(0, 0.15), (0.15, 1)], crane=[(0.4, 0), (1.0, 14)], shake=([(0, 2), (0.4, 3), (0.9, 0)], 16))
+    slump = lambda a, b: ramp(n, (HIT - 0.1, a), (HIT + 0.12, b))                                     # tout ce qui pend suit le choc avec un temps de retard
+    down = {b: np.repeat(v, n, 0) for b, v in rest.items()}
+    tip_over = -86 + 9 * np.exp(-(t - HIT - 0.10) ** 2 / 0.004) + 3 * np.exp(-(t - HIT - 0.33) ** 2 / 0.003)                 # deux rebonds de la carcasse
+    down = k.bend(k.bend(down, "hips", SIDE, 14), "hips", ROLL, tip_over)
+    down = k.bend(down, "hips", SPIN, 24)
+    for bone, axis, deg in (("chest", SIDE, slump(-8, 12)), ("crane", ROLL, slump(16, -20)), ("thigh_L", ROLL, slump(24, 2)), ("shin_L", SIDE, 34), ("thigh_R", SIDE, -26), ("shin_R", SIDE, 40)):
+        down = k.bend(down, bone, axis, deg)
+    sway = ramp(n, (HIT - 0.12, 0), (HIT + 0.16, 1.14), (HIT + 0.38, 0.95), (HIT + 0.6, 1))[:, None]          # le bras du dessus retombe devant, se balance et s'arrête
+    for bone, child, high, limp in (("arm_L", "fore_L", (0.55, 0.45, 0.7), (-0.1, 0.8, -0.6)), ("fore_L", "claw_low_L", (0.3, 0.7, 0.6), (-0.15, 0.42, -0.9)),
+                                    ("arm_R", "fore_R", (-0.5, 0.85, 0.1), (-0.5, 0.85, 0.1)), ("fore_R", "claw_low_R", (-0.1, 1, 0.05), (-0.1, 1, 0.05))):
+        down = aim(m, down, bone, child, np.array(high) * (1 - sway) + np.array(limp) * sway, 1.0)
+    for s_ in "LR":
+        for c in ("claw_low_" + s_, "claw_up_" + s_):
+            down[c] = between(np.repeat(rest[c], n, 0), np.repeat(wide_open[c], n, 0), ramp(n, (0, 1), (HIT, 1), (HIT + 0.9, 0.45)))
+    loose = np.clip((t - 0.36) / (HIT - 0.36), 0, 1) ** 2.2                                            # la chute accélère jusqu'au choc
+    fall = {b: between(v, down[b], loose) for b, v in meet(alive, head=0.05).items()}
+    low = k.above(fall)
+    sit = ramp(n, (0.5, 0), (HIT, 1))                                                                  # au sol après le choc, sauf pendant le rebond
+    hop = 15 * np.clip(1 - ((t - HIT - 0.12) / 0.12) ** 2, 0, None) + 4 * np.clip(1 - ((t - HIT - 0.32) / 0.08) ** 2, 0, None)
+    up = np.where(low < 0, -low, -low * sit) + hop
+    fall["hips"][:, :3] += turn(np.repeat(inv(frame), n, 0), up[:, None] * [0, 0, 1.0])
+    k.keep("death", "à la main : cabré, il bascule sur le flanc et rebondit", fall)
     k.finish("du Grand Recycleur, animés à la main", "tools/heros/gestes_grand_recycleur.py", out_json, notes)
 
 

@@ -8,17 +8,17 @@ import struct
 
 import numpy as np
 
-from controler_packs import FPS, Pack, between, inv, lean, load, mul, sample, smooth_signs, turn
+from controler_packs import FPS, SWAP, Pack, between, inv, lean, load, mul, quat, sample, smooth_signs, turn
 
-SOLES = {"tank": ("shin_L", "shin_R"), "fissureur": ("shin_L", "shin_R", "forearm_L", "forearm_R"), "grand_recycleur": ("foot_L", "foot_R")}
+PELVIS = {"fissureur": "body", "tireur": "body", "petard": "body", "astrarique": "hover", "mere_crachat": "pelvis"}
+SOLES = {"tireur": ("leg_FL", "leg_FR", "leg_ML", "leg_MR", "leg_BL", "leg_BR"), "petard": ("leg_L", "leg_R"), "arpenteur": ("leg_L", "leg_R"), "bourdon": ("shin_L", "shin_R"), "glaneur": ("shin_L", "shin_R"), "astrarique": (),
+         "mere_crachat": ("foot_F_L", "foot_F_R", "foot_B_L", "foot_B_R"), "tank": ("shin_L", "shin_R"), "fissureur": ("shin_L", "shin_R", "forearm_L", "forearm_R"), "grand_recycleur": ("foot_L", "foot_R")}
 
 
 class Monster(Pack):
     def __init__(self, folder, glb=None):
         self.folder, self.who = folder, os.path.basename(os.path.normpath(folder))
-        self.pelvis = "body" if self.who == "fissureur" else "hips"
-        self.survey = load(os.path.join(folder, "releve.json"))
-        self.ref = {k: np.array(v) for k, v in self.survey[self.who]["os"].items()}
+        self.pelvis = PELVIS.get(self.who, "hips")
         with open(glb or os.environ["BS_HEROS_GLB"], "rb") as handle:
             data = handle.read()
         size = struct.unpack("<I", data[12:16])[0]
@@ -26,6 +26,8 @@ class Monster(Pack):
         nodes = self.gltf["nodes"]
         self.parent = {nodes[c]["name"]: n["name"] for n in nodes for c in n.get("children", []) if "mesh" not in nodes[c]}
         self.skin = list(self.meshes())
+        survey = os.path.join(folder, "releve.json")
+        self.ref = {k: np.array(v) for k, v in load(survey)[self.who]["os"].items()} if os.path.exists(survey) else self.bind()
         self.under = {}                    # points de chaque semelle, dans le repère de son os
         for part in self.skin:
             own = np.array(part["joints"])[np.arange(len(part["p"])), part["weights"].argmax(1)]
@@ -36,6 +38,16 @@ class Monster(Pack):
                     p = p[p[:, 2] < p[:, 2].min() + 4]
                     here = self.ref[bone]
                     self.under[bone] = turn(np.repeat(inv(here[3:])[None], len(p), 0), p - here[:3])
+
+    def bind(self):
+        """Pose de repos lue dans le GLB : même repère que le relevé d'Unreal (contrôlé sur le Fissureur et le Tank)."""
+        skin, out = self.gltf["skins"][0], {}
+        ibm = self.accessor(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+        for q, back in zip(skin["joints"], ibm):
+            m = SWAP @ np.linalg.inv(back) @ SWAP
+            spin = m[:3, :3] / np.linalg.norm(m[:3, :3], axis=0)
+            out[self.gltf["nodes"][q]["name"]] = np.concatenate([m[:3, 3] * 100, quat(spin)])
+        return out
 
     def low(self, dst):
         """Hauteur de la semelle la plus basse, par image."""

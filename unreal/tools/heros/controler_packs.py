@@ -675,7 +675,8 @@ class Pack:
                 p = self.accessor(at["POSITION"]).astype(float)
                 poids = self.accessor(at["WEIGHTS_0"]).astype(float)      # entiers normalisés ou nombres à virgule, selon le modèle
                 pbr = self.gltf["materials"][part["material"]]["pbrMetallicRoughness"]
-                source = self.gltf["images"][self.gltf["textures"][pbr["baseColorTexture"]["index"]]["source"]]
+                texture = self.gltf["textures"][pbr["baseColorTexture"]["index"]]
+                source = self.gltf["images"][texture["source"] if "source" in texture else texture["extensions"]["EXT_texture_webp"]["source"]]
                 view = self.gltf["bufferViews"][source["bufferView"]]
                 image = Image.open(io.BytesIO(self.bin[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]])).convert("RGB").resize((1024, 1024))
                 yield {"sword": mesh["name"] == "Epee", "p": np.c_[p, np.ones(len(p))], "joints": self.accessor(at["JOINTS_0"]).astype(int), "weights": poids / poids.sum(1, keepdims=True),
