@@ -116,6 +116,8 @@ struct BESTSLAYER_API FBSHeroEntranceConfig
 
 	/** Faux si le héros n'a pas de bloc entrance. */
 	bool Load(const FBSFlatJson& Hero);
+	/** Le pack de gestes du PC a son propre clip de mort : `entrance.pack.<phase>` passe devant les poses retouchées du modèle. */
+	void UsePack(const FBSFlatJson& Hero);
 	const FBSHeroPhaseData* Get(EBSHeroPhase Phase) const;
 	/** Clips cités par les poses et les séquences. */
 	TArray<FString> ClipNames() const;

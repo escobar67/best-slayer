@@ -80,7 +80,7 @@
    "impact_s": 0.2,
    "mains_ecart_cm": [
     57.0,
-    -69.3
+    -68.2
    ],
    "bassin_course_cm": [
     11.3,
@@ -253,15 +253,15 @@
    "duree_s": 0.3333,
    "boucle": false,
    "pied_le_plus_bas_cm": 0.0,
-   "secousse_main_cm": 11.8,
+   "secousse_main_cm": 12.0,
    "mains_ecart_cm": [
-    55.4,
-    61.4
+    65.6,
+    51.8
    ],
    "bassin_course_cm": [
     0.0,
     19.0,
-    7.0
+    13.0
    ]
   },
   "kit__hit_heavy": {

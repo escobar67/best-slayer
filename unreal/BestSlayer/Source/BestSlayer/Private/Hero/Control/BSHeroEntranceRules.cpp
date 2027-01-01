@@ -300,6 +300,16 @@ FBSHeroPhaseData FBSHeroEntranceConfig::ReadPhase(const FBSFlatJson& Json, const
 	return Out;
 }
 
+void FBSHeroEntranceConfig::UsePack(const FBSFlatJson& Hero)
+{
+	const FBSFlatJson Json = FBSHeroEntranceRules::Sub(Hero, TEXT("entrance"));
+	for (int32 I = 0; I < 4; ++I)
+	{
+		FBSHeroPhaseData Own = ReadPhase(Json, FString(TEXT("pack.")) + EntrancePhaseNames[I]);
+		if (Own.IsValid()) { Phases[I] = MoveTemp(Own); }
+	}
+}
+
 bool FBSHeroEntranceConfig::Load(const FBSFlatJson& Hero)
 {
 	*this = FBSHeroEntranceConfig();

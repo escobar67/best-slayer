@@ -188,9 +188,9 @@ class Film:
         self.wait += 1
         moment = SCENE[self.index][0] if self.index < len(SCENE) else ""
         self.hold_foes(moment not in ("combat", "ultime"), self.chosen if moment == "ultime dégagé" else ())
-        if self.wait < 5 * FPS:               # voile de chargement et arrivée du héros
+        if self.wait < 12 * FPS:              # voile de chargement et arrivée du héros (elle peut partir 8 s après le début)
             return
-        if self.wait == 5 * FPS:
+        if self.wait == 12 * FPS:
             self.pc.set_actor_tick_enabled(False)
             self.combat.set_editor_property("blink_on_hurt", False)   # un corps qui clignote ne se juge pas
             self.yaw = self.pc.get_control_rotation().yaw
@@ -234,7 +234,8 @@ class Film:
             mesh, height = self.hero.get_component_by_class(unreal.SkeletalMeshComponent), lambda v: round(v.z - self.hero.get_actor_location().z, 1)
             self.log.append({"moment": name, "t": round(now, 3), "geste": self.show.get_playing_clip(), "héros_z": round(self.hero.get_actor_location().z, 1),
                              "corps_z": round(mesh.get_editor_property("relative_location").z, 1),       # hauteurs (cm) comptées depuis le centre du héros
-                             "os_z": [height(mesh.get_socket_location("mixamorig_" + b)) for b in ("Hips", "Head", "LeftFoot", "RightFoot", "LeftHand", "RightHand")]})
+                             "os_z": [height(mesh.get_socket_location("mixamorig_" + b)) for b in ("Hips", "Head", "LeftFoot", "RightFoot", "LeftHand", "RightHand")],
+                             "pieds_xy": [[round(p.x, 1), round(p.y, 1)] for p in (mesh.get_socket_location("mixamorig_" + b) for b in ("LeftToeBase", "RightToeBase"))]})
             SYS.execute_console_command(self.world, "shot")
         self.clock += 1
         if self.clock >= span * FPS:

@@ -179,6 +179,25 @@ BS_TEST(FBSHeroEntranceTracksTest, "BestSlayer.HeroSequence.Courbes")
 	BS_PASS;
 }
 
+BS_TEST(FBSHeroEntrancePackTest, "BestSlayer.HeroSequence.MortDuPackSansRetouche")
+{
+	FBSFlatJson Json;
+	BS_TRUE("données lues", BSHeroTestData::Load(SeqHeroes[1], Json));
+	FBSHeroEntranceConfig C;
+	BS_TRUE("bloc entrance", C.Load(Json));
+	const int32 Before = C.Get(EBSHeroPhase::Death)->Keys.Num();
+	const int32 Arrival = C.Get(EBSHeroPhase::Arrival)->Keys.Num();
+	C.UsePack(Json);
+	const FBSHeroPhaseData* Death = C.Get(EBSHeroPhase::Death);
+	BS_TRUE("mort du modèle remplacée", Before > 2 && Death->Keys.Num() == 2);
+	BS_TRUE("le clip du pack se joue jusqu'au bout", Death->Keys[1].Clip == TEXT("Death01") && Death->Keys[1].To >= 1.f);
+	for (const FBSHeroPoseKey& K : Death->Keys) { BS_TRUE("aucune retouche", !C.Poses.IsValidIndex(K.Pose) || C.Poses[K.Pose].Ops.Num() == 0); }
+	const FBSHeroPhaseData* Back = C.Get(EBSHeroPhase::Revive);
+	BS_TRUE("relève finit au repos", C.Poses.IsValidIndex(Back->Keys.Last().Pose) && C.Poses[Back->Keys.Last().Pose].Name == TEXT("idle"));
+	BS_TRUE("arrivée inchangée", C.Get(EBSHeroPhase::Arrival)->Keys.Num() == Arrival);
+	BS_PASS;
+}
+
 BS_TEST(FBSHeroEntranceDataTest, "BestSlayer.HeroSequence.QuatreHerosComplets")
 {
 	for (const TCHAR* Hero : SeqHeroes)

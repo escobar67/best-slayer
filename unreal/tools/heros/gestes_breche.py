@@ -107,7 +107,7 @@ def bake(folder, out_json, notes):
     one = bend(one, "Hips", SIDE, -ramp(n, (0.10, 0), (0.19, 12), (0.40, 12), (0.60, 0)))
     one = hands(one, right=np.stack([ramp(n, (0.09, 60), (0.145, 30), (0.195, -52), (0.28, -66)), ramp(n, (0.09, -6), (0.145, 58), (0.20, 44), (0.32, 20)), ramp(n, (0.09, 12), (0.20, 4), (0.34, -20))], 1),
                 w=ramp(n, (0.02, 0), (0.09, 1), (0.34, 1), (0.60, 0)))
-    k.keep("kit__combo_1", "Steel Attack_Melee_A, crochet du droit qui traverse", settle(one, 0.42), impact=0.20, how="fixe")
+    k.keep("kit__combo_1", "Steel Attack_Melee_A, crochet du droit qui traverse", settle(one, 0.34), impact=0.20, how="fixe")
 
     two = part(take("Attack_Melee_D_V1"), [(0, 0.09), (0.05, 0.14), (0.1667, 0.225), (0.25, 0.27), (0.42, 0.42), (0.70, 0.80)])
     n = count(two)
@@ -206,10 +206,12 @@ def bake(folder, out_json, notes):
     n = int(round(0.3333 * FPS)) + 1
     base = still(n)
     ground = feet(base)
-    hit = shift(base, y=-ramp(n, (0, 3), (0.05, 14), (0.10, 13), (0.22, -5), (0.33, 0)), z=-ramp(n, (0, 1), (0.06, 7), (0.12, 6), (0.33, 0)))
+    hit = shift(base, y=-ramp(n, (0, 3), (0.05, 14), (0.10, 13), (0.22, -5), (0.33, 0)), z=-ramp(n, (0, 2), (0.06, 13), (0.14, 11), (0.33, 0)))
     hit = bend(hit, "Hips", SIDE, -ramp(n, (0, 3), (0.05, 10), (0.10, 9), (0.22, -8), (0.33, 0)))
     hit = bend(hit, "Spine1", SIDE, -ramp(n, (0, 4), (0.05, 16), (0.10, 13), (0.23, -12), (0.33, 0)))
-    hit = bend(hit, "Spine1", SPIN, ramp(n, (0, 6), (0.05, 26), (0.10, 22), (0.23, -8), (0.33, 0)))
+    hit = bend(hit, "Spine1", SPIN, ramp(n, (0, 10), (0.05, 40), (0.11, 34), (0.23, -12), (0.33, 0)))
+    hit = bend(hit, "Hips", ROLL, ramp(n, (0, 3), (0.05, 11), (0.11, 9), (0.23, -3), (0.33, 0)))
+    hit = bend(hit, "Spine1", ROLL, ramp(n, (0, 4), (0.05, 14), (0.11, 11), (0.23, -4), (0.33, 0)))
     hit = bend(hit, "Neck", SIDE, -ramp(n, (0, 4), (0.05, 18), (0.10, 12), (0.22, -10), (0.33, 0)))
     hit = hands(hit, left=(60, 18, 6), right=(60, 4, 18), w=ramp(n, (0, 0.3), (0.05, 1), (0.10, 0.9), (0.26, 0)))
     k.keep("kit__hit_front", "attente de Steel, épaule jetée en arrière, pieds plantés", pack.reach(hit, ground))

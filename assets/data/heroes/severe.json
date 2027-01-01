@@ -445,6 +445,34 @@
 				{"at": 0.4, "kind": "embers"}
 			]
 		},
+		"pack": {
+			"_doc": "Unreal seulement, quand le clip de mort du pack (clip) est sur le PC : il se joue en entier, sans les retouches de poses prévues pour le clip du modèle (elles enfonçaient le corps sous le sol).",
+			"clip": "banque__Death01",
+			"death": {
+				"blend_in": 0.1,
+				"keys": [
+					{"t": 0.0, "pose": {"clip": "Death01", "at": 0.0}},
+					{"t": 2.37, "clip": "Death01", "from": 0.0, "to": 1.0, "ease": "linear"}
+				],
+				"fx": [
+					{"at": 0.03, "kind": "embers"},
+					{"at": 0.40, "kind": "fall"}
+				]
+			},
+			"revive": {
+				"blend_in": 0.0,
+				"cancel_from": 0.6,
+				"keys": [
+					{"t": 0.0, "pose": {"clip": "Death01", "at": 1.0}},
+					{"t": 0.8, "clip": "Death01", "from": 1.0, "to": 0.28, "ease": "inout"},
+					{"t": 1.2, "pose": "idle", "ease": "inout"}
+				],
+				"fx": [
+					{"at": 0.05, "kind": "rise"},
+					{"at": 0.4, "kind": "embers"}
+				]
+			}
+		},
 		"camera": {
 			"_doc": "Plans de caméra de la séquence d'arrivée (réglages communs : feedback.json > sequence_camera).",
 			"arrival": {
