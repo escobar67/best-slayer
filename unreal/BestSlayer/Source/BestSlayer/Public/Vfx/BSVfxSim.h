@@ -576,6 +576,8 @@ public:
 	void ForgetHero() { bHeroAt = false; }
 	/** Part de force (1 : entière) d'une lueur de héros posée ici, quand elle passe devant lui. */
 	float BeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const;
+	/** Même règle pour un débris ou une dalle sans danger, qui ne peut pas s'éclaircir : 0 devant le héros, 1 ailleurs. */
+	float SolidBeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const;
 	/**
 	 * Dangers de cette image : InGap rend la distance à plat (cm) d'un point au danger le plus proche, 0 dedans. Vide : aucun danger ;
 	 * l'étage Ambient remonte alors en douceur.

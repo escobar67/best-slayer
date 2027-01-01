@@ -544,6 +544,22 @@ BS_TEST(FBSBossShotKneelTest, "BestSlayer.Camera.BossAGenouxPasLeCiel")
 			}
 		}
 	}
+	// Un joueur qui regarde trop haut pendant l'étourdissement : l'image redescend sur ses pieds
+	for (const float Pitch : {-5.f, 0.f, 5.f, 15.f, 24.f})
+	{
+		for (const float Free : {100.f, 4.f, 2.5f})
+		{
+			FBSBossFraming::FScene Scene = ShotScene(Pitch, Free);
+			Scene.ArmM = ShotBaseArmM;
+			Scene.TallM = 8.f;
+			FBSBossFraming::Kneel(Scene, {5.2f, 2.6f, 0.f});
+			const FBSBossFraming::FShot Shot = Rules.Solve(Scene);
+			FVector2D Feet = FVector2D::ZeroVector;
+			FBSBossFraming::Project(Scene, Shot, {0.f, 0.f, 0.f}, Feet);
+			std::printf("  regard a %+.0f, place %.1f m : pieds a %+.2f, releve %.0f\n", static_cast<double>(Pitch), static_cast<double>(Free), Feet.Y, static_cast<double>(Shot.TiltDeg));
+			BS_TRUE("les pieds restent dans l'image", Feet.Y > -0.95);
+		}
+	}
 	BS_PASS;
 }
 
