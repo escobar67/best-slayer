@@ -3604,7 +3604,9 @@ namespace BSVfxRecipes
 		/** Fantassin : une seule taille immense, d'une hanche à l'épaule opposée. La plaie reste ouverte, sa ferraille sort dans le sens de la lame. */
 		void ExecuteFantassin(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
 		{
-			const FBSVfxRamp& R = Cfg.FantassinRamp;
+			// Lame presque blanche, étincelles de métal chaud : ni l'une ni les autres ne se confondent avec le turquoise du héros
+			FBSVfxRamp R = Cfg.FantassinRamp;
+			R.Body = Mix(R.Body, R.Core, 0.45f);
 			const FVector Cut = (UpZ * 0.72 - E.Side).GetSafeNormal(); // de bas à droite vers haut à gauche : le retour de sa grande épée
 			const FVector Belly = (UpZ * 1.0 + E.Side * 0.72).GetSafeNormal();
 			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.72f, 46.f, E.H * 0.07f, 0.24f, 1.3f, 1.f);
@@ -3630,7 +3632,7 @@ namespace BSVfxRecipes
 				const FVector At = E.Face + Cut * static_cast<double>(E.H * 0.8f * (K - 0.5f));
 				const FVector Out = (Cut * 0.9 + Belly * (I % 2 == 0 ? 0.8 : -0.8) - E.F * 0.2).GetSafeNormal();
 				Sim.Burst(Cfg.Bursts.Scrap, Emit(5.f, 1.3f, 2.4f, 1.2f, 1.f, 20.f, 0.03f + 0.05f * K), At, Out, Cfg.Metal);
-				Sim.Burst(Cfg.Bursts.Sparks, Emit(5.f, 1.5f, 1.3f, 1.f, 1.f, 10.f, 0.03f + 0.05f * K), At, Out, Mix(R.Core, R.Body, 0.5f));
+				Sim.Burst(Cfg.Bursts.Sparks, Emit(5.f, 1.5f, 1.3f, 1.f, 1.f, 10.f, 0.03f + 0.05f * K), At, Out, Cfg.Fire.Hot);
 			}
 			Sim.Burst(Cfg.Bursts.Rock, Emit(5.f, 1.7f, 2.2f, 1.2f, 1.f, 30.f, 0.06f), E.Chest + Cut * static_cast<double>(E.H * 0.3f), Cut + UpZ * 0.4, Mix(Cfg.Metal, Cfg.Stone, 0.5f));
 		}
@@ -3834,7 +3836,7 @@ namespace BSVfxRecipes
 		else { ExecuteFantassin(Sim, Cfg, E); }
 		// Commun aux quatre : un éclat bref, et une lumière qui reste sur le boss au lieu de peindre le sol
 		Flare(Sim, Cfg, E.Face, R.Core, E.H * 0.0032f);
-		Light(Sim, E.Face - E.F * 40.0, R.Body, 4.5f, E.H * 0.7f, 0.26f);
+		Light(Sim, E.Face - E.F * 40.0, Mix(R.Body, R.Core, 0.6f), 3.2f, E.H * 0.7f, 0.26f);
 		// Le sol se lève sur la trace de ses pieds : deux sillons inégaux, derrière lui
 		for (int32 I = 0; I < 10; ++I)
 		{
@@ -3843,7 +3845,7 @@ namespace BSVfxRecipes
 			FBSVfxSpike Slab;
 			Slab.Base = Feet + E.Side * static_cast<double>(Foot * RadiusCm * FMath::Lerp(0.55f, 1.15f, K)) + E.F * static_cast<double>(RadiusCm * FMath::Lerp(0.5f, 2.3f, K));
 			Slab.Dir = (UpZ + E.F * 0.55 + E.Side * static_cast<double>(Foot * 0.35f)).GetSafeNormal();
-			Slab.HeightCm = FMath::Lerp(60.f, 150.f, K) * FMath::Lerp(0.75f, 1.2f, Hash(I, 706));
+			Slab.HeightCm = FMath::Lerp(35.f, 75.f, K) * FMath::Lerp(0.75f, 1.2f, Hash(I, 706)); // basses : elles passent entre l'œil et le héros
 			Slab.WidthCm = Slab.HeightCm * 0.55f;
 			Slab.Rise = 0.06f;
 			Slab.Hold = 0.35f + 0.15f * Hash(I, 707);

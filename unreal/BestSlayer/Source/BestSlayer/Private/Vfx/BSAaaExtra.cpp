@@ -355,15 +355,20 @@ void BSAaaRecipes::PathHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const TArr
 	const auto Lit = [&](float T)
 	{
 		const float Run = bCalm ? 0.72f : 0.45f + 0.55f * BSVfxMath::Hash(FMath::FloorToInt(T * Len / 55.f - TimeS * 9.f), 4);
-		return BSVfxMath::WithAlpha(BSVfxMath::Mix(Red, White, T * T * T), FMath::Clamp(Heat * (0.35f + 2.4f * T * T) * Run / EnergyRef, 0.f, 1.f));
+		return BSVfxMath::WithAlpha(BSVfxMath::Mix(Red, White, T * T * T), FMath::Clamp(Heat * (0.45f + 3.f * T * T) * Run * (1.f - BSVfxMath::SmoothStep(0.86f, 1.f, T)) / EnergyRef, 0.f, 1.f));
 	};
 	for (int32 I = 0; I < Steps; ++I)
 	{
 		const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
 		const FVector A = Path[I], B = Path[I + 1];
 		const FVector Side = FVector::CrossProduct((B - A).GetSafeNormal(), View.Fwd).GetSafeNormal();
-		const FVector S0 = Side * static_cast<double>(FMath::Lerp(7.f, 22.f, T0)), S1 = Side * static_cast<double>(FMath::Lerp(7.f, 22.f, T1));
-		Glow.Quad(A - S0, A + S0, B + S1, B - S1, Lit(T0), Lit(T0), Lit(T1), Lit(T1), Sharp, Sharp, Sharp, Sharp);
+		// Une lueur autour des maillons, vive au cœur et nulle au bord ; elle s'éteint avant le crochet, sans bout coupé
+		const FLinearColor C0 = Lit(T0), C1 = Lit(T1), Off0 = BSVfxMath::WithAlpha(C0, 0.f), Off1 = BSVfxMath::WithAlpha(C1, 0.f);
+		for (const double Way : {-1.0, 1.0})
+		{
+			const FVector S0 = Side * (Way * FMath::Lerp(9.f, 24.f, T0)), S1 = Side * (Way * FMath::Lerp(9.f, 24.f, T1));
+			Glow.Quad(A, A + S0, B + S1, B, C0, Off0, Off1, C1, Sharp, Sharp, Sharp, Sharp);
+		}
 	}
 }
 

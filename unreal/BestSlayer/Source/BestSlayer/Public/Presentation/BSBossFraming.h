@@ -81,6 +81,8 @@ struct BESTSLAYER_API FBSBossFraming
 		float TallM = 0.f;
 		/** Écart entre le regard et la direction du boss (degrés). */
 		float AsideDeg = 0.f;
+		/** Boss à terre : le héros entier passe avant tout, même si le joueur regarde trop haut (relevé négatif). */
+		bool bWholeHero = false;
 		TArray<FPoint> Points;
 	};
 

@@ -1676,7 +1676,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		if (P.Kind == EBSVfxPart::Chunk)
 		{
 			// Débris : bloc 1 × 0,55 × 0,8 qui culbute et rentre dans le sol en fin de vie
-			const float S = Capped(Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f, P.Pos, Camera, ChunkSpan) * FarFrom(P.Pos, Camera, EyeSolidCm);
+			const float S = Capped(Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f, P.Pos, Camera, ChunkSpan) * FarFrom(P.Pos, Camera, EyeSolidCm) * SolidBeforeHero(P.Pos, Size, Camera);
 			if (S < 0.05f) { continue; }
 			const FVector Axis = FVector(Hash(P.Seed, 40) - 0.5f, Hash(P.Seed, 41) - 0.5f, Hash(P.Seed, 42) - 0.5f).GetSafeNormal();
 			FVector U, V;
@@ -1808,6 +1808,12 @@ float FBSVfxSim::BeforeHero(const FVector& At, float RadiusCm, const FVector& Ca
 	if (Along <= 0.0 || Along >= Length) { return 1.f; }
 	const float Hides = 1.f - BSVfxMath::SmoothStep(40.f, 95.f, Aside - RadiusCm * 0.5f);
 	return 1.f - 0.72f * Hides * BSVfxMath::SmoothStep(0.f, 30.f, static_cast<float>(Length - Along));
+}
+
+float FBSVfxSim::SolidBeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const
+{
+	// Opaque, il ne s'éclaircit pas : il rentre jusqu'à rien devant le héros
+	return FMath::Clamp((BeforeHero(At, RadiusCm, Camera) - 0.28f) / 0.72f, 0.f, 1.f);
 }
 
 void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const
@@ -2023,7 +2029,8 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	}
 	const float Up = 1.f - FMath::Pow(1.f - FMath::Clamp(S.Age / FMath::Max(S.Rise, 0.01f), 0.f, 1.f), 3.f);
 	const float Down = FMath::Clamp((S.Age - S.Rise - S.Hold) / FMath::Max(S.Fall, 0.01f), 0.f, 1.f);
-	const float Share = S.bSolid && bLastEye ? StoneShare(S, LastEye) : 1.f;
+	const bool bTells = S.bFoe || S.Omen != 0 || S.bMonument;
+	const float Share = S.bSolid && bLastEye ? StoneShare(S, LastEye) * (bTells ? 1.f : SolidBeforeHero(S.Base, S.WidthCm, LastEye)) : 1.f;
 	if (Share < 0.03f)
 	{
 		return;

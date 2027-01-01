@@ -44,7 +44,7 @@ namespace
 	/** Place des pieds du héros qui exécute, du centre (0) au bord bas de l'image (1). */
 	constexpr float FramingFeetShare = 0.74f;
 	/** Jamais plus bas : le haut du boss cède avant les pieds du héros. */
-	constexpr float FramingFeetLast = 0.9f;
+	constexpr float FramingFeetLast = 0.86f;
 	/** Haut de la tête d'un boss à genoux, en part de la hauteur de son torse. */
 	constexpr float FramingKneelHead = 1.4f;
 	/** Sous cette part de bras, la descente n'est plus allongée : elle passerait trop loin sous le sol. */
@@ -80,6 +80,7 @@ void FBSBossFraming::Kneel(FScene& Scene, const FPoint& Chest)
 	Head.HeightM = Chest.HeightM * FramingKneelHead;
 	if (Scene.TallM > 0.f) { Head.HeightM = FMath::Min(Head.HeightM, Scene.TallM); }
 	Scene.TallM = Head.HeightM;
+	Scene.bWholeHero = true;
 	Scene.Points.Reset();
 	Scene.Points.Add(Head);
 }
@@ -137,7 +138,8 @@ bool FBSBossFraming::Try(const FScene& Scene, float Effort, FShot& Out) const
 		const float Last = FramingElevationDeg(HeroLastKeepM - Height, Back) + FramingEdgeDeg(0.97f, Fov);
 		Look = FMath::Max(FMath::Min(Lowest, FMath::Max(Highest, Last)), Scene.PitchDeg);
 	}
-	Out.TiltDeg = FMath::Clamp(Look - Scene.PitchDeg, 0.f, MaxTiltDeg);
+	if (Scene.bWholeHero) { Look = FMath::Min(Look, FramingElevationDeg(-Height, Back) + FramingEdgeDeg(FramingFeetLast, Fov)); }
+	Out.TiltDeg = FMath::Clamp(Look - Scene.PitchDeg, Scene.bWholeHero ? -MaxTiltDeg : 0.f, MaxTiltDeg);
 	for (int32 I = 0; bFits && I < Scene.Points.Num(); ++I)
 	{
 		FVector2D At = FVector2D::ZeroVector;
@@ -185,7 +187,7 @@ FBSBossFraming::FShot FBSBossFraming::Solve(const FScene& Scene) const
 	}
 	// Le joueur baisse les yeux vers le sol : le cadrage lui rend une part de l'image au lieu de la retenir
 	const float Lowered = FMath::Max(RestPitchDeg - LookFreeDeg - Scene.PitchDeg, 0.f);
-	Out.TiltDeg = FMath::Max(Out.TiltDeg - Lowered * LookShare, 0.f);
+	if (Out.TiltDeg > 0.f) { Out.TiltDeg = FMath::Max(Out.TiltDeg - Lowered * LookShare, 0.f); }
 	// Boss sur le côté ou dans le dos : la caméra redevient celle du jeu
 	const float Share = 1.f - FramingRamp(FMath::Abs(Scene.AsideDeg), AsideNearDeg, AsideFarDeg);
 	const float Soft = Share * Share * (3.f - 2.f * Share);
