@@ -1153,6 +1153,12 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	int32 Cracked = 0;
 	for (int32 I = 0; I < Marked.Num(); ++I)
 	{
+		// Un boss à genoux n'est plus dans sa capsule : ses fissures flottaient à côté de lui. Le signe d'exécution parle seul
+		const ABSBossBase* Chief = Cast<ABSBossBase>(Marked[I]);
+		if (Chief && Chief->GetBossState() == EBSBossState::Stunned)
+		{
+			continue;
+		}
 		FVector Middle;
 		FVector Extent;
 		Marked[I]->GetActorBounds(true, Middle, Extent);

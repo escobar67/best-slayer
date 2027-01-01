@@ -3578,7 +3578,8 @@ namespace BSVfxRecipes
 			const FBSVfxRamp& R = Cfg.FantassinRamp;
 			const FVector Cut = (UpZ * 0.72 - E.Side).GetSafeNormal(); // de bas à droite vers haut à gauche : le retour de sa grande épée
 			const FVector Belly = (UpZ * 1.0 + E.Side * 0.72).GetSafeNormal();
-			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.8f, 50.f, E.H * 0.11f, 0.3f, 2.f, 1.f);
+			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.72f, 46.f, E.H * 0.07f, 0.24f, 1.3f, 1.f);
+			Great.NearCm = 420.f; // ce qui frôle l'objectif s'éteint : la lame reste sur le boss, jamais sur le héros
 			Sim.Add(Great);
 			// La plaie : un trait mince et blanc qui tient, une fois la lame passée
 			FBSVfxSpear Wound;

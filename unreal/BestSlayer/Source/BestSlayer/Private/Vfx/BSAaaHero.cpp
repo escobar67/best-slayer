@@ -73,10 +73,11 @@ FBSAaaHole FBSAaaHole::Around(const FBSAaaScreenBox& Hero, float TanHalf, float 
 	return Out;
 }
 
-float FBSAaaHole::OpenAt(float AtX, float AtY) const
+float FBSAaaHole::OpenAt(float AtX, float AtY, float AtDepthCm) const
 {
+	if (AtDepthCm > Depth) { return 0.f; }
 	const float Dx = (AtX - X) / FMath::Max(W, 0.0001f), Dy = (AtY - Y) / FMath::Max(H, 0.0001f);
-	return 1.f - BSVfxMath::SmoothStep(0.6f, 1.3f, FMath::Sqrt(Dx * Dx + Dy * Dy));
+	return 1.f - BSVfxMath::SmoothStep(0.85f, 1.1f, FMath::Sqrt(Dx * Dx + Dy * Dy));
 }
 
 bool FBSAaaOcclusion::Load(const FBSFlatJson& Feedback, TArray<FString>& OutErrors)

@@ -141,7 +141,13 @@ void FBSRunHudBoss::PaintLife(IBSMenuCanvas& C, const FBSBossBarModel& Model, co
 	C.Poly(Pointed(R.Grow(3.f), 0.f), BossInk.WithA(0.45f));
 	C.Poly(Outer, Back);
 	const float End = X0 + Long * FMath::Clamp(Model.Shown(), 0.f, 1.f);
-	if (Model.TrailRatio() > Model.Shown() + 0.0005f) { Part(C, Inner, End, X0 + Long * Model.TrailRatio(), Ivory.WithA(0.9f)); }
+	if (Model.TrailRatio() > Model.Shown() + 0.0005f)
+	{
+		const float Torn = Model.HeavyFlash();
+		const float From = X0 + Long * Model.Shown(), Till = X0 + Long * Model.TrailRatio();
+		if (Torn > 0.f) { C.Glow({From, R.Y, Till - From, R.H}, 14.f, BossWhite.WithA((bPhotosensitive ? 0.3f : 0.75f) * Torn)); }
+		Part(C, Inner, End, X0 + Long * Model.TrailRatio(), Blend(Ivory, BossWhite, Torn).WithA(0.9f + 0.1f * Torn));
+	}
 	if (End - X0 > 0.5f)
 	{
 		const float Beat = Model.IsLow() && !bReduceMotion ? 0.35f * (0.5f + 0.5f * FMath::Sin(Clock * 2.f * PI * 1.6f)) : 0.f;
