@@ -169,6 +169,8 @@ BS_TEST(FBSRosterAnimLifeTest, "BestSlayer.Animation.RosterLife")
 	FBSRosterAnimator A(RosterTestConfig());
 	A.OnHurt(FVector(1, 0, 0), 15.f);
 	BS_TRUE("Gros recul : gros coup", A.GetCurrent() == FString("hit_heavy"));
+	const TArray<FBSClipCommand> Blow = A.ConsumeCommands();
+	BS_TRUE("La pose figée par l'arrêt sur image recule déjà", Blow.Num() == 1 && Blow[0].Start > 0.04f && Blow[0].Blend < 0.01f);
 	const float Before = A.GetLock();
 	FBSHeroAnimInput Frozen = RosterTestInput();
 	Frozen.bFrozen = true;

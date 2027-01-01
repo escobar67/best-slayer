@@ -223,10 +223,10 @@ void FBSRosterAnimator::OnHurt(const FVector& PushWorld, float Knockback)
 	}
 	if (Knockback >= Config.HeavyKnockback)
 	{
-		Play(EBSRosterAnim::HitHeavy, Config.Hold(EBSRosterAnim::HitHeavy), RosterBody, 0.f, Config.Blend);
+		Play(EBSRosterAnim::HitHeavy, Config.Hold(EBSRosterAnim::HitHeavy), RosterBody, Config.HitHeavyFromS, Config.HitBlend);
 		return;
 	}
-	Play(EBSRosterAnim::Hit, Config.Hold(EBSRosterAnim::Hit), RosterBody, 0.f, Config.Blend);
+	Play(EBSRosterAnim::Hit, Config.Hold(EBSRosterAnim::Hit), RosterBody, Config.HitFromS, Config.HitBlend);
 	Flinch.Push(PushWorld, 1.f);
 }
 

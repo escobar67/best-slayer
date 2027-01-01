@@ -463,6 +463,9 @@ bool BSAnimationData::LoadRoster(const FBSRosterClipTable& Table, const FString&
 		ReadHold(Kit, TEXT("hit_heavy_hold_s"), EBSRosterAnim::HitHeavy);
 		AnimJsonNum(Kit, TEXT("lead_s"), Out.LeadS);
 		AnimJsonNum(Kit, TEXT("heavy_knockback"), Out.HeavyKnockback);
+		AnimJsonNum(Kit, TEXT("hit_from_s"), Out.HitFromS);
+		AnimJsonNum(Kit, TEXT("hit_heavy_from_s"), Out.HitHeavyFromS);
+		AnimJsonNum(Kit, TEXT("hit_blend_s"), Out.HitBlend);
 		AnimJsonNum(Kit, TEXT("land_min_fall_speed"), Out.LandMinFallSpeed);
 		AnimJsonNum(Kit, TEXT("land_lock_moving_s"), Out.LandLockMovingS);
 		AnimJsonBool(Kit, TEXT("tail_cancel"), Out.bTailCancel);

@@ -85,7 +85,8 @@ void UBSHeroEntranceComponent::BeginPlay()
 	{
 		const UBSModelPresenter* Presenter = Hero->FindComponentByClass<UBSModelPresenter>();
 		const FBSModelEntry* Model = Presenter ? FBSPresentationData::Get().FindModel(Presenter->ModelId) : nullptr;
-		const FString Fall = Model ? Model->PackObjectPath(HeroJson.TextOr(TEXT("entrance.pack.clip"), FString())) : FString();
+		const FString FallClip = HeroJson.TextOr(TEXT("entrance.pack.clip"), FString());
+		const FString Fall = Model && !FallClip.IsEmpty() ? Model->PackObjectPath(FallClip) : FString();
 		if (!Fall.IsEmpty() && LoadObject<UAnimSequence>(nullptr, *Fall, nullptr, LOAD_NoWarn | LOAD_Quiet)) { Config.UsePack(HeroJson); }
 		Show.Setup(Config, Feedback);
 	}

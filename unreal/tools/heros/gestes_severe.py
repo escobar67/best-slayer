@@ -117,16 +117,16 @@ def bake(folder, out_json, notes):
     one = cut("Primary_Attack_C_Medium", [(0, 0.055), (0.05, 0.105), (0.102, 0.165), (0.20, 0.23), (0.42, 0.36), (0.68, 0.70)])
     n = count(one)
     # deux diagonales opposées : ici d'en haut à gauche vers le bas à droite, tout le corps tourne à droite ; bassin, épaule, puis poignet
-    def sweep(tracks, way, x, y, z):
+    def sweep(tracks, way, x, y, z, tilt=1.0, rear=(58, -32)):
         tracks = bend(tracks, "Hips", SPIN, way * ramp(n, (0, -6), (0.10, 10), (0.19, 26), (0.28, 22), (0.54, 0)))
-        tracks = bend(tracks, "Hips", ROLL, -way * ramp(n, (0.04, 0), (0.18, 9), (0.28, 8), (0.52, 0)))
+        tracks = bend(tracks, "Hips", ROLL, -way * tilt * ramp(n, (0.04, 0), (0.18, 9), (0.28, 8), (0.52, 0)))
         tracks = bend(tracks, "Spine1", SPIN, way * ramp(n, (0, -10), (0.10, 14), (0.20, 36), (0.29, 30), (0.56, 0)))
-        tracks = bend(tracks, "Spine1", ROLL, -way * ramp(n, (0.05, 0), (0.20, 12), (0.29, 10), (0.54, 0)))
+        tracks = bend(tracks, "Spine1", ROLL, -way * tilt * ramp(n, (0.05, 0), (0.20, 12), (0.29, 10), (0.54, 0)))
         tracks = bend(tracks, "Head", SPIN, -way * ramp(n, (0.05, 0), (0.20, 30), (0.29, 26), (0.56, 0)))
         keys = lambda v: ramp(n, *zip((0.04, 0.10, 0.18, 0.32), v))
         tracks = hands(tracks, right=np.stack([keys(x), keys(y), keys(z)], 1), w=ramp(n, (0.02, 0), (0.08, 1), (0.27, 1), (0.54, 0)))
-        return hands(tracks, left=np.stack([0 * clock(tracks) + 58, ramp(n, (0.05, 6), (0.20, -32)), ramp(n, (0.05, -14), (0.20, way * 12 - 16))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.54, 0)))
-    one = sweep(one, 1, (-22, 38, 70, 62), (42, 58, 12, -14), (46, 20, -20, -36))
+        return hands(tracks, left=np.stack([0 * clock(tracks) + rear[0], ramp(n, (0.05, 6), (0.20, rear[1])), ramp(n, (0.05, -14), (0.20, way * 12 - 16))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.54, 0)))
+    one = sweep(one, 1, (-40, 30, 76, 66), (40, 60, 20, -10), (58, 24, -40, -58), tilt=1.6, rear=(22, 26))
     one = bend(one, "RightHand", SPIN, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
     k.keep("kit__combo_1", "Gideon Primary_Attack_C, revers de la main droite", settle(one, 0.26), impact=0.102, how="fixe", feet=False)
 

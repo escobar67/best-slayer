@@ -1091,9 +1091,10 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
 	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;
-	// Un coup reçu fige le corps dans la même image : sans cette mise à jour, l'arrêt montrerait la pose d'avant le coup
+	// Un coup reçu fige le corps dans la même image, souvent juste après cet ordre : sans cette mise à jour, l'arrêt montrerait
+	// la pose d'avant le coup. La foule, elle, n'est calculée d'avance que si elle est déjà figée.
 	USkeletalMeshComponent* Body = Instance->GetSkelMeshComponent();
-	if (Body && Body->bPauseAnims && Command.Blend <= 0.f)
+	if (Body && (Body->bPauseAnims || !Foe) && Command.Blend <= 0.f)
 	{
 		Body->TickAnimation(0.f, false);
 		Body->RefreshBoneTransforms(nullptr);
