@@ -152,16 +152,19 @@ def tireur(k):
     k.keep("hit", "à la main : la cuve sonne et tangue", k.meet(k.pose(n, drop=[(0, 0), (0.05, 8), (0.2, 0)], y=[(0, 0), (0.05, -13), (0.3, 0)], pitch=[(0, 0), (0.05, -13), (0.17, 5), (0.3, 0)], roll=[(0, 0), (0.05, 9), (0.18, -4), (0.3, 0)],
            turns=(("lip", SPIN, [(0, 0), (0.06, 22), (0.2, -8), (0.32, 0)]), ("valve", SIDE, [(0, 0), (0.06, 24), (0.2, -10), (0.32, 0)])), shake=([(0, 2.5), (0.3, 0)], 20)), head=0.02, tail=0.08))
 
-    # Mort : les pattes lâchent l'une après l'autre, la cuve tombe sur le ventre, rebondit, roule sur le côté, le canon pend
-    n = frames(1.5)
+    # Mort : le coup la soulève, les pattes cèdent une à une et se couchent à plat, le ventre tape le sol, rebondit, roule ; le canon tombe le nez par terre
+    n = frames(1.7)
+    HIT = 0.56
     give = {}
-    for b, at, out in (("leg_FL", 0.10, 30), ("leg_MR", 0.18, 34), ("leg_BL", 0.26, 30), ("leg_FR", 0.24, 30), ("leg_ML", 0.30, 32), ("leg_BR", 0.34, 30)):
+    for b, at, out in (("leg_FL", 0.10, 62), ("leg_MR", 0.18, 66), ("leg_FR", 0.27, 62), ("leg_BL", 0.34, 58), ("leg_ML", 0.40, 66), ("leg_BR", 0.46, 58)):
         side = 1 if b.endswith("L") else -1
-        w = ramp(n, (at, 0), (at + 0.26, 1.12), (at + 0.36, 1))
-        give[b] = np.stack([side * out * w, 12 * w * (1 if "F" in b[4:5] else -1 if "B" in b[4:5] else 0), 8 * np.sin(np.pi * np.clip(w, 0, 1))], 1)
-    fall = k.pose(n, drop=[(0, 0), (0.10, -7), (0.44, 30), (0.52, 25), (0.62, 30)], x=[(0.2, 0), (0.7, 6)], y=[(0, 0), (0.1, -10), (0.45, 2)], pitch=[(0, 0), (0.1, -20), (0.3, 14), (0.44, 9), (0.55, 4), (0.7, 7)], roll=[(0.05, 0), (0.28, -12), (0.46, 7), (0.62, 15), (0.8, 11), (1.0, 13)], twist=[(0, 0), (0.5, 8)],
-                  turns=(("lip", SIDE, [(0, 0), (0.1, -14), (0.44, 8), (0.56, 26), (0.68, 17), (0.82, 22)]), ("lip", SPIN, [(0.2, 0), (0.6, -10)]), ("valve", SIDE, [(0, 0), (0.12, 20), (0.46, -24), (0.62, 14), (0.8, 4)]), ("valve", SPIN, [(0, 0), (0.9, 160)])), feet=give, shake=([(0, 2.5), (0.3, 1), (0.44, 3), (0.7, 0)], 17))
-    k.keep("death", "à la main : les pattes lâchent, la cuve tombe et roule", k.settle(k.meet(fall, head=0.04), 0.46))
+        w = ramp(n, (at, 0), (at + 0.16, 0.8), (HIT + 0.03, 0.9), (HIT + 0.12, 1.1), (HIT + 0.24, 1))
+        give[b] = np.stack([side * out * w, 22 * w * (1 if "F" in b[4:5] else -1 if "B" in b[4:5] else 0.2), ramp(n, (at, 0), (at + 0.1, 12), (at + 0.24, 2), (HIT, 24), (HIT + 0.2, 34))], 1)
+    fall = k.pose(n, drop=[(0, 0), (0.09, -9), (0.22, 4), (0.36, 8), (HIT, 60), (HIT + 0.1, 50), (HIT + 0.2, 60)], x=[(0.2, 0), (0.9, 9)], y=[(0, 0), (0.1, -12), (0.5, 0), (0.8, 5)], pitch=[(0, 0), (0.1, -19), (0.28, 8), (0.42, 4), (HIT, 12), (HIT + 0.12, 6), (HIT + 0.26, 12)],
+                  roll=[(0.05, 0), (0.2, 11), (0.36, -13), (HIT, 6), (HIT + 0.2, 27), (HIT + 0.38, 19), (HIT + 0.55, 23)], twist=[(0, 0), (0.6, 10), (0.9, 16)],
+                  turns=(("lip", SIDE, [(0, 0), (0.1, -16), (0.35, 6), (HIT, -4), (HIT + 0.09, 44), (HIT + 0.2, 30), (HIT + 0.34, 42), (HIT + 0.5, 39)]), ("lip", SPIN, [(0.2, 0), (0.7, -14)]), ("valve", SIDE, [(0, 0), (0.12, 20), (HIT - 0.06, -24), (HIT + 0.1, 30), (HIT + 0.3, 12)]), ("valve", SPIN, [(0, 0), (1.1, 200)])),
+                  shift=(("lip", (0, [(HIT, 0), (HIT + 0.1, -7), (HIT + 0.3, -5)], [(HIT, 0), (HIT + 0.1, -8), (HIT + 0.3, -7)])),), feet=give, shake=([(0, 2.5), (0.4, 1.5), (HIT, 4), (HIT + 0.3, 0)], 17))
+    k.keep("death", "à la main : les pattes cèdent, le ventre tape le sol, le canon tombe", k.settle(k.meet(fall, head=0.04), HIT))
 
 
 def petard(k):
