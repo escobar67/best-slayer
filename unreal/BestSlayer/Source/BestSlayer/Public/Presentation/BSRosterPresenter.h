@@ -56,6 +56,10 @@ private:
 	/** Brèche : secondes pendant lesquelles ses remparts s'écartent pour laisser voir les poings, et leur ouverture (0 à 1). */
 	float PropOpenS = 0.f;
 	float PropOpen = 0.f;
+	/** Ultime de Brèche : les remparts montent avec les poings (secondes restantes, part levée), puis se plantent avec eux. */
+	float PropRaiseS = 0.f;
+	float PropSlamS = 0.f;
+	float PropRaise = 0.f;
 	/** Chute des croissants de Sévère à sa mort : 0 en l'air, 1 au sol. */
 	float ShardFall = 0.f;
 
