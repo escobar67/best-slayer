@@ -298,7 +298,7 @@ def bake(folder, out_json, notes):
     k.keep("kit__hit_front", "Gideon HitReact_Front, recul dès 0,05 s, puis petit dépassement vers l'avant", settle(hit, 0.09), feet=False)
     big = cut("Stun_Start", [(0, 0.08), (0.05, 0.22), (0.18, 0.34), (0.42, 0.46)], legs=0.2)
     n = count(big)
-    for bone, axis, deg in (("Hips", SIDE, -18), ("Spine", SIDE, -8), ("Spine1", SIDE, -6), ("Neck", SIDE, 14), ("Hips", ROLL, 10), ("Spine1", ROLL, 8), ("Hips", SPIN, 20), ("Spine1", SPIN, 36)):
+    for bone, axis, deg in (("Hips", SIDE, -8), ("Spine", SIDE, 4), ("Spine1", SIDE, 8), ("Neck", SIDE, 24), ("Head", SIDE, 12), ("Hips", ROLL, 10), ("Spine1", ROLL, 8), ("Hips", SPIN, 20), ("Spine1", SPIN, 36)):
         big = bend(big, bone, axis, deg * ramp(n, (0, 0.35), (0.05, 1), (0.17, 1), (0.33, -0.25 if axis == SIDE else 0), (0.43, 0)))
     for side, deg in (("Left", 34), ("Right", 20)):      # les jambes restent en arrière du coup : le corps se casse
         big = bend(big, side + "UpLeg", SIDE, -deg * ramp(n, (0, 0.2), (0.06, 1), (0.18, 1), (0.40, 0)))

@@ -245,7 +245,7 @@ void UBSRosterPresenter::HandleBreche(const FBSBrecheEventInfo& BrecheEvent)
 	case EBSBrecheEventKind::Wave:
 		if (BrecheEvent.Name == TEXT("dash_attack") || BrecheEvent.Name == TEXT("belier_blinde"))
 		{
-			Animator->OnMove(EBSRosterAnim::PlungeLand);
+			Animator->OnMove(EBSRosterAnim::DashAttack);   // l'épaule va au bout : la réception de chute coupait le bélier après deux images
 		}
 		break;
 	case EBSBrecheEventKind::ChargeStart: Animator->OnMove(EBSRosterAnim::Charge); break;

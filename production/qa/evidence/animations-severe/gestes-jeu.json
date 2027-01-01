@@ -356,11 +356,11 @@
    "images_par_s": 60,
    "duree_s": 0.4333,
    "boucle": false,
-   "pied_le_plus_bas_cm": 7.1,
-   "secousse_main_cm": 17.4,
+   "pied_le_plus_bas_cm": 7.15,
+   "secousse_main_cm": 13.6,
    "mains_ecart_cm": [
-    76.7,
-    41.9
+    71.2,
+    44.2
    ],
    "bassin_course_cm": [
     6.5,

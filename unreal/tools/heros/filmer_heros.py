@@ -83,6 +83,9 @@ class Film:
             self.combat.reset_combat(1.0, safe)
         elif hasattr(self.combat, "reset_breche"):
             self.combat.reset_breche(safe, 1.0)
+        elif hasattr(self.combat, "respawn_kit"):
+            if SCENE[self.index][0].startswith("_"):
+                self.combat.respawn_kit(safe, 1.0)
         elif SCENE[self.index][0].startswith("_"):      # la réapparition joue l'arrivée : hors film seulement
             self.combat.respawn_hero(self.hero.get_actor_location(), safe, 1.0)
 
