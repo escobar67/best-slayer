@@ -1,12 +1,15 @@
 """Couche d'usure commune aux matières du décor : fissures, éclats, rouille qui perce, coulures, taches (Python de l'éditeur Unreal).
 
-Deux planches cuites par cuire_usure.py à partir de scans CC0, lues par HLSL :
+Quatre planches cuites par cuire_usure.py à partir de scans CC0, lues par HLSL :
   UsureRelief  RG = pente (DirectX), B = fissure (< 0,5) ou éclat (> 0,5)
   UsureTaches  R = coulures, G = rouille, B = taches
+  UsureCasse   RG = pente, B = croûte partie (peau, puis fond), A = ton et ombre des bords (0,5 neutre)
+  UsureGravats RG = pente, B = ton des gravats mis à nu (0,5 neutre)
 
 Une matière appelle brancher() pour ses entrées, met HLSL en tête de son code, puis se sert des fonctions :
   usure.lire(...)  relief et masques d'un endroit ; `zone` (0..1) dit combien l'endroit est abîmé. Elle sert de seuil : au bord d'une
   zone, les fissures fines disparaissent les premières, puis les grandes se resserrent. Aucune frontière ne se voit.
+  usure.casser(...)  plaques parties, gravats au fond, plaques voisines basculées : le vrai relief, lu à dix mètres
 
 En qualité basse (r.MaterialQualityLevel 0), UsureOn vaut 0 : le compilateur retire toute la couche.
 """
@@ -15,11 +18,13 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCES = os.path.normpath(os.path.join(HERE, "..", "..", "..", "BestSlayer", "SourceAssets", "Usure"))
 TEX_ROOT = "/Game/BestSlayer/Textures/usure"
-PLANCHES = {"UsureRelief": "relief", "UsureTaches": "taches"}
+PLANCHES = {"UsureRelief": "relief", "UsureTaches": "taches", "UsureCasse": "casse", "UsureGravats": "gravats"}
 
 HLSL = """
 #define US_RELIEF(q) Texture2DSample(UsureRelief, UsureReliefSampler, q).rgb
 #define US_TACHES(q) Texture2DSample(UsureTaches, UsureTachesSampler, q).rgb
+#define US_CASSE(q) Texture2DSample(UsureCasse, UsureCasseSampler, q).rgba
+#define US_GRAVATS(q) Texture2DSample(UsureGravats, UsureGravatsSampler, q).rgb
 struct FUsure
 {
     // x : fissure, y : éclat, zw : pente à ajouter à la normale (repère des uv, comme une carte de relief importée)
@@ -30,6 +35,16 @@ struct FUsure
         float fissure = max(smoothstep(bord, bord + 0.30, creux), min(creux, 0.3) * 1.1 * smoothstep(0.0, 0.5, zone));
         float eclat = smoothstep(1.15 - zone, 1.30 - zone, saturate(2.0 * s.b - 1.0));   // la pierre fend avant de sauter
         return float4(fissure, eclat, (s.rg * 2.0 - 1.0) * smoothstep(0.0, 0.45, zone));
+    }
+    // x : fond de gravats, y : ton à multiplier, zw : pente. `c`, `g` : planches casse et gravats
+    float4 casser(float4 c, float3 g, float zone)
+    {
+        float k = smoothstep(0.25, 0.55, zone);
+        float fond = smoothstep(0.50, 0.80, c.b) * k;
+        float ton = lerp(1.0, 2.0 * c.a, k) * lerp(1.0, 0.25 + 1.3 * g.b, fond) * (1.0 + 0.16 * k * smoothstep(0.15, 0.38, c.b) * (1.0 - fond));
+        // pierre restée en place : la même lecture, très adoucie, donne une taille irrégulière ; aucune surface n'est lisse de près
+        ton *= 1.0 + 0.24 * (2.0 * g.b - 1.0) * (1.0 - fond);
+        return float4(fond, ton, (c.rg * 2.0 - 1.0) * k + (g.rg * 2.0 - 1.0) * lerp(0.16, 1.0, fond));
     }
     // arête ébréchée le long d'une fissure ou d'un éclat : la pierre y est à nu, plus claire
     float bord(float4 u) { return smoothstep(0.12, 0.45, length(u.zw)) * (1.0 - u.x) * (1.0 - 0.6 * u.y); }
@@ -50,8 +65,19 @@ PROJ = """
 """
 
 
-def pierre(zone, par_m=0.4, frais=1.45, creux=0.85, pente=1.0, coulures=0.8, taches=0.35, graine="0.0", ton="float3(0.36, 0.33, 0.30)"):
-    """Pierre, béton, bitume : fissures, éclats plus clairs, coulures des murs, taches du sol. `zone`, `graine` : expressions HLSL."""
+# Les gravats suivent leur propre échelle (un motif tous les 2,4 m) : des cailloux de 3 à 30 cm
+CASSER = """
+    float4 us_k = usure.casser(US_CASSE(us_q * {lire:.5f} + {graine}), US_GRAVATS(us_q * 0.42), saturate({casse}));
+    col = lerp(col, (0.6 * us_gris + 0.4 * col) * {fond}, us_k.x) * us_k.y;
+    us_fente = max(us_fente, us_k.x);
+    us.zw = us.zw * (1.0 - us_k.x) + us_k.zw * {relief};
+"""
+
+
+def pierre(zone, par_m=0.4, frais=1.45, creux=0.85, pente=1.0, coulures=0.8, taches=0.35, graine="0.0", ton="float3(0.36, 0.33, 0.30)",
+           casse=None, casse_m=12.0, fond=0.80, relief=1.0):
+    """Pierre, béton, bitume : fissures, éclats plus clairs, coulures des murs, taches du sol. `zone`, `graine` : expressions HLSL.
+    `casse` : zone (HLSL) des plaques parties, None = aucune ; `casse_m` : côté de la planche en mètres ; `fond` : clarté des gravats (nombre ou float3) ; `relief` : force de leur pente."""
     return """
 float us_fente = 0.0;   // pour ce qui se peint par-dessus : la peinture part avec la pierre
 if (UsureOn > 0.5)
@@ -70,10 +96,11 @@ if (UsureOn > 0.5)
     col = lerp(col, (0.5 * us_gris + 0.5 * col) * 1.45, 0.75 * usure.bord(us));
     col *= 1.0 - {creux} * us.x;
     us_fente = max(us.x, us.y);
-    tex_r = lerp(tex_r, 0.93, us_fente);
+{casser}    tex_r = lerp(tex_r, 0.93, us_fente);
     tilt += (us_sol ? float3(us.z, 0.0, us.w) : (us_est ? float3(0.0, -us.w, us.z) : float3(us.z, -us.w, 0.0))) * {pente};
 }}
-""".format(zone=zone, par_m=par_m, frais=frais, creux=creux, pente=pente, coulures=coulures, taches=taches, graine=graine, ton=ton)
+""".format(zone=zone, par_m=par_m, frais=frais, creux=creux, pente=pente, coulures=coulures, taches=taches, graine=graine, ton=ton, casser="" if casse is None else CASSER.format(
+    casse=casse, lire=1.0 / casse_m, graine=graine, fond=fond, relief=relief))
 
 
 def fer(zone, valeur=1.0, coulures=0.6, graine="0.0"):
@@ -110,7 +137,10 @@ float metal = Met;
 float3 tilt = float3(0.0, 0.0, 0.0);
 if (Abime.x > 0.0)
 {
-""" + en_uv(pierre("Abime.x * (0.45 + smoothstep(0.30, 0.60, usure.lent(G * 0.75)))", 0.19, 1.55, 0.82, 1.4, 1.1, 0.6)) + """
+""" + en_uv(pierre("Abime.x * (0.45 + smoothstep(0.30, 0.60, usure.lent(G * 0.75)))", 0.19, 1.55, 0.82, 1.4, 1.1, 0.6,
+                      casse="Abime.x * (0.10 + 0.90 * smoothstep(0.42, 0.66, usure.lent(G * 0.40 + 5.0)))", casse_m=9.0)) + """
+    // pied des murs : boue et humidité remontées, bord irrégulier ; le mur tient au sol au lieu de flotter
+    if (abs(N.y) < 0.7) col *= lerp(float3(0.50, 0.49, 0.44), float3(1.0, 1.0, 1.0), smoothstep(0.0, 1.0, G.y + 0.7 * (usure.lent(G * 1.9) - 0.5)));
 }
 if (Abime.y > 0.0)
 {
@@ -126,7 +156,8 @@ ARENA_SOL = """
     float tex_r = rough;
     float3 dalle = tilt;
     tilt = float3(0.0, 0.0, 0.0);
-""" + pierre("0.42 + smoothstep(0.28, 0.56, usure.lent(G * 0.50 + 1.7))", 0.17, 1.60, 0.86, 1.4, 0.0, 0.65) + """
+""" + pierre("0.42 + smoothstep(0.28, 0.56, usure.lent(G * 0.50 + 1.7))", 0.17, 1.60, 0.86, 1.4, 0.0, 0.65,
+             casse="0.22 + 0.78 * smoothstep(2.0, 5.5, length(G.xz)) * smoothstep(0.30, 0.52, usure.lent(G * 0.33 + 2.6))") + """
     rough = tex_r;
     tilt = dalle + float3(-tilt.z, tilt.x, tilt.y);
 }

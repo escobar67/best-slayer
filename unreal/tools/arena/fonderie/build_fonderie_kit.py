@@ -268,6 +268,8 @@ float fissure = 0.0;
 float eclat = 0.0;
 float rouille = 0.0;
 float2 pente = 0.0;
+float fond = 0.0;     // plaque partie : gravats à nu
+float ton = 1.0;
 if (UsureOn > 0.5)
 {
     float2 la = float2(frac(tone * 37.31), frac(tone * 71.93));
@@ -276,6 +278,11 @@ if (UsureOn > 0.5)
     fissure = us.x;
     eclat = us.y;
     pente = us.zw;
+    float cassee = (smoothstep(""" + num(look.USURE["casse_from"]) + """, """ + num(look.USURE["casse_to"]) + """, FN_TRI(FN_N1, 0.17)) + 0.25 * worn) * Abime.x;
+    float4 k = usure.casser(US_CASSE(Uv0 / """ + num(look.USURE["casse_m"]) + """ + la), US_GRAVATS(Uv0 * 0.42), saturate(cassee));
+    fond = k.x;
+    ton = k.y;
+    pente = pente * (1.0 - fond) + k.zw;
     // coulures : l'eau part du haut et traverse les pièces, d'où la position dans l'arène
     float3 tache = US_TACHES(float2(lerp(P.x, P.y, side) * 0.24, -P.z * 0.19));
     float coule = tache.r * (1.0 - abs(VN.z)) * smoothstep(0.30, 0.62, FN_TRI(FN_N1, 0.13)) * Abime.z;
@@ -291,9 +298,10 @@ col = lerp(col, """ + f3(look.USURE["rust"]) + """ * dot(Teinte.rgb, float3(0.33
 // éclat : pierre fraîche, plus claire et mate ; fissure : creux sans lumière
 col = lerp(col, Usure.rgb * """ + num(look.USURE["wall_fresh"]) + """ * (0.55 + 0.45 * grey), eclat);
 col *= 1.0 - fissure * """ + num(look.USURE["wall_crack"]) + """;
+col = lerp(col, Usure.rgb * """ + num(look.USURE["casse_fond"]) + """ * (0.55 + 0.45 * grey), fond) * ton;
 col *= 0.35 + 0.65 * ao;
 float rough = saturate(lerp(Matiere.x, Matiere.y, Texture2DSample(Rugosite, RugositeSampler, uv).r) + 0.12 * (1.0 - ao));
-rough = lerp(rough, 0.95, max(rouille, max(eclat, fissure)));
+rough = lerp(rough, 0.95, max(max(rouille, fond), max(eclat, fissure)));
 float metal = Matiere.z * (1.0 - rouille);
 // brume de profondeur : le château se détache des remparts, et du ciel
 float haze = smoothstep({near}, {far}, max(abs(P.x), abs(P.y))) * lerp(1.0, {top}, smoothstep({low}, {high}, P.z));
@@ -443,6 +451,7 @@ float2 lip = 0.0;
 float grease = 0.0;
 float pale = 0.0;
 float flake = 0.0;
+float fond = 0.0;
 if (UsureOn > 0.5 && Joint < 0.5)
 {{
     float2 at = float2(frac(tone * 37.31), frac(tone * 71.93));
@@ -459,6 +468,14 @@ if (UsureOn > 0.5 && Joint < 0.5)
     col = lerp(col, {wear} * {fresh} * (0.55 + 0.45 * grey), saturate(chip * {chip_gain} + side * 0.35));
     col *= 1.0 - (crack - 0.6 * side) * {crack_dark};
     col = lerp(col, {wear} * {fresh} * (0.55 + 0.45 * grey), 0.6 * usure.bord(us));
+    // plaques parties : une dalle sur deux en porte, jamais au centre ; le fond descend sous le regard
+    float cassee = smoothstep({casse_from}, {casse_from} + 0.25, frac(tone * 51.91)) * (0.65 + 0.9 * FN_N1(p * 0.19 + 3.3)) * smoothstep({casse_near}, {casse_far}, length(p));
+    float2 k_q = Uv0 + at * 7.0;
+    float4 k = usure.casser(US_CASSE(k_q / {casse_m}), US_GRAVATS((k_q - slope.yx * 0.05 * saturate(VN.z * 10.0 - 9.0)) * 0.42), saturate(cassee));
+    fond = k.x;
+    col = lerp(col, {wear} * {casse_fond} * (0.55 + 0.45 * grey), fond) * k.y;
+    lip = lip * (1.0 - fond) + k.zw / {lip_gain};
+    chip = max(chip, fond);
     // graisse tombée des machines, et sels blanchis là où l'eau a séché
     float3 tache = US_TACHES(p * 0.155);
     float where = FN_N1(p * 0.12 + 2.6);
@@ -493,7 +510,7 @@ rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * {harm_rough
                f3(look.MOULD["iron"]), f3(look.MOULD["rust"]), f3(look.MOULD["lip"]), num(look.MOULD["groove"])) if mould else "",
            mould_rough="rough = lerp(lerp(lerp(rough, {} + 0.16 * spot, plate * (1.0 - pud)), {}, rim * (1.0 - pud)), 0.9, groove * (1.0 - pud));".format(num(look.MOULD["rough"]), num(look.MOULD["lip_rough"])) if mould else "",
            tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
-           torn_from=num(1.0 - f["crack_share"]), crack_tile=num(f["crack_tile"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), calm=num(f["harm"][0]), torn=num(f["harm"][1]),
+           torn_from=num(1.0 - f["crack_share"]), crack_tile=num(f["crack_tile"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), casse_m=num(f["casse_m"]), casse_from=num(1.0 - f["casse_share"]), casse_fond=num(f["casse_fond"]), casse_near=num(f["casse_calm"][0]), casse_far=num(f["casse_calm"][1]), lip_gain=num(f["lip"]), calm=num(f["harm"][0]), torn=num(f["harm"][1]),
            fresh=num(f["fresh"]), grease=num(f["grease"]), pale=num(f["pale"]), harm_rough=num(f["harm_rough"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),

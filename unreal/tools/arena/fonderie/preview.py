@@ -190,6 +190,21 @@ def usure_lire(uv, zone):
     return (crack, step(1.15 - zone, 1.30 - zone, (2.0 * b - 1.0).sat()), (r * 2.0 - 1.0) * k, (1.0 - g * 2.0) * k)
 
 
+def casser(uv, uv_gravats, zone):
+    """usure.HLSL > casser : fond de gravats, ton à multiplier, pente (x, y vers le haut de l'image)."""
+    img = bpy.data.images.load(os.path.join(USURE, "casse.png"), check_existing=True)
+    img.colorspace_settings.name, img.alpha_mode = "Non-Color", "CHANNEL_PACKED"
+    t = S.node("ShaderNodeTexImage", {0: uv}, image=img)
+    r, g, b = split(S(t.outputs[0]))
+    a = S(t.outputs[1])
+    gr, gg, gb = planche("gravats", uv_gravats)
+    k = step(0.25, 0.55, zone)
+    bed = step(0.50, 0.80, b) * k
+    tone = (1.0 + k * (2.0 * a - 1.0)) * (1.0 + bed * (1.3 * gb - 0.75)) * (1.0 + 0.16 * k * step(0.15, 0.38, b) * (1.0 - bed)) * (1.0 + 0.24 * (2.0 * gb - 1.0) * (1.0 - bed))
+    part = 0.16 + 0.84 * bed
+    return bed, tone, (r * 2.0 - 1.0) * k + (gr * 2.0 - 1.0) * part, (1.0 - g * 2.0) * k + (1.0 - gg * 2.0) * part
+
+
 def penche(name, uv, force, keep, px, py):
     """Carte de relief d'une photo, plus la pente de l'usure, dans le même repère."""
     r, g, _ = split(tex(name, "normal", uv, False))
@@ -254,6 +269,8 @@ def surface(m, slot):
     cu, cv, _ = split(uvs(0))
     zone = ((step(U["wall_calm"], U["wall_torn"], noise(pos, 0.23, 4.0)) + 0.35 * worn + 0.45 * step(0.62, 0.95, oy)) * crack_k).sat()
     crack, chip, sx, sy = usure_lire(vec(cu * per_m + ox, cv * per_m - oy), zone)
+    bed, tone_k, kx, ky = casser(vec(cu / U["casse_m"] + ox, cv / U["casse_m"] - oy), vec(cu * 0.42, cv * 0.42), ((step(U["casse_from"], U["casse_to"], noise(pos, 0.17, 4.0)) + 0.25 * worn) * crack_k).sat())
+    sx, sy = sx * (1.0 - bed) + kx, sy * (1.0 - bed) + ky
     along = px + (py - px) * side
     runs = planche("taches", vec(along * 0.24, pz * 0.19))[0] * (1.0 - S.math("ABSOLUTE", nz)) * step(0.30, 0.62, noise(pos, 0.13, 4.0)) * run_k
     c = cmul(c, cmix((1.0, 1.0, 1.0), U["run"], runs.sat()))
@@ -267,6 +284,8 @@ def surface(m, slot):
     c = cmix(c, cscale(cscale(U["rust"], sum(m["albedo"]) / 3.0 * (0.55 + 0.9 * grey)), 0.6 + 0.8 * spot), rust)
     c = cmix(c, cscale(wear, U["wall_fresh"] * (0.55 + 0.45 * grey)), chip)
     c = cscale(c, 1.0 - crack * U["wall_crack"])
+    c = cscale(cmix(c, cscale(wear, U["casse_fond"] * (0.55 + 0.45 * grey)), bed), tone_k)
+    chip = S.math("MAXIMUM", chip, bed)
     c = cscale(c, 0.35 + 0.65 * ao)
     r = tex(m["tex"], "rough", uv, False)
     rough = (m["rough"][0] + (m["rough"][1] - m["rough"][0]) * r + (0.12 * (1.0 - ao))).sat()
@@ -351,6 +370,13 @@ def floor(joint):
         c = cmix(c, cscale(f["wear"], f["fresh"] * (0.55 + 0.45 * grey)), chip * f["chip"])
         c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
         c = cmix(c, cscale(f["wear"], f["fresh"] * (0.55 + 0.45 * grey)), step(0.12, 0.45, S.math("SQRT", sx * sx + sy * sy)) * (1.0 - crack) * (1.0 - 0.6 * chip) * 0.6)
+        share = 1.0 - f["casse_share"]
+        torn_k = step(share, share + 0.25, S.math("FRACT", tone * 51.91)) * (0.65 + 0.9 * noise(vec(px + 3.3, py + 3.3), 0.19, 4.0)) * step(f["casse_calm"][0], f["casse_calm"][1], S.math("SQRT", px * px + py * py))
+        ku, kv = cu + 7.0 * S.math("FRACT", tone * 37.31), cv - 7.0 * S.math("FRACT", tone * 71.93)
+        bed, tone_k, kx, ky = casser(vec(ku / f["casse_m"], kv / f["casse_m"]), vec(ku * 0.42, kv * 0.42), torn_k.sat())
+        c = cscale(cmix(c, cscale(f["wear"], f["casse_fond"] * (0.55 + 0.45 * grey)), bed), tone_k)
+        sx, sy = sx * (1.0 - bed) + kx * (1.0 / f["lip"]), sy * (1.0 - bed) + ky * (1.0 / f["lip"])
+        chip = S.math("MAXIMUM", chip, bed)
         _, flake, stain = planche("taches", cscale(vec(py, -1.0 * px), 0.155))
         where = noise(vec(px + 20.0, py + 20.0), 0.12, 4.0)
         grease = step(0.50, 0.74, stain) * step(0.44, 0.60, where)

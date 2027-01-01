@@ -98,9 +98,9 @@ def usure(mat, name, spec, uv, color, rough, normal):
         link(u, c.inputs[0])
         link(v, c.inputs[1])
         t.image = bpy.data.images.load(os.path.join(REPO, "unreal/BestSlayer/SourceAssets/Usure", sheet + ".png"), check_existing=True)
-        t.image.colorspace_settings.name = "Non-Color"
+        t.image.colorspace_settings.name, t.image.alpha_mode = "Non-Color", "CHANNEL_PACKED"   # A de casse.png est une donnée, pas une découpe
         link(c.outputs[0], t.inputs[0])
-        return split(t.outputs[0])
+        return split(t.outputs[0]) + [t.outputs[1]]
 
     def scale(c, k):
         x = n.new("ShaderNodeVectorMath")
@@ -140,7 +140,7 @@ def usure(mat, name, spec, uv, color, rough, normal):
         zone = add(0.42, step(0.28, 0.56, slow(0.50, 1.7))) if floor else mul(stone, add(0.45, step(0.30, 0.60, slow(0.75, 0.0))))
         zone = m("MINIMUM", zone, 1.0)
         per_m, fresh = (0.17, 1.60) if floor else (0.19, 1.55)
-        r, g, b = read("relief", mul(u, per_m), mul(v, per_m))
+        r, g, b, _ = read("relief", mul(u, per_m), mul(v, per_m))
         deep = m("MAXIMUM", sub(1.0, mul(2.0, b)), 0.0)
         edge = m("MAXIMUM", sub(1.0, zone), 0.3)
         crack = m("MAXIMUM", step(edge, add(edge, 0.30), deep), mul(mul(m("MINIMUM", deep, 0.3), 1.1), step(0.0, 0.5, zone)))
@@ -161,8 +161,28 @@ def usure(mat, name, spec, uv, color, rough, normal):
         rim = mul(mul(step(0.12, 0.45, m("SQRT", add(mul(px, px), mul(py, py)))), sub(1.0, crack)), sub(1.0, mul(0.6, chip)))
         color = mix(mul(0.75, rim), color, scale(mix(0.5, color, lum.outputs[0]), m("ADD", 1.45, 0.0)))
         color = scale(color, sub(1.0, mul(0.86 if floor else 0.82, crack)))
-        wear = m("MAXIMUM", crack, chip)
+        # usure.HLSL > casser : plaques parties, gravats au fond
+        if floor:
+            far = m("SQRT", add(mul(G[0], G[0]), mul(G[2], G[2])))
+            torn, per_m = add(0.22, mul(mul(0.78, step(2.0, 5.5, far)), step(0.30, 0.52, slow(0.33, 2.6)))), 1 / 12.0
+        else:
+            torn, per_m = mul(stone, add(0.10, mul(0.90, step(0.42, 0.66, slow(0.40, 5.0))))), 1 / 9.0
+        cr, cg, cb, ca = read("casse", mul(u, per_m), mul(v, per_m))
+        gr, gg, gb, _ = read("gravats", mul(u, 0.42), mul(v, 0.42))
+        k = step(0.25, 0.55, torn)
+        bed = mul(step(0.50, 0.80, cb), k)
+        tone = mul(mul(add(1.0, mul(k, sub(mul(2.0, ca), 1.0))), add(1.0, mul(bed, sub(add(0.25, mul(1.3, gb)), 1.0)))), add(1.0, mul(mul(mul(0.16, k), step(0.15, 0.38, cb)), sub(1.0, bed))))
+        tone = mul(tone, add(1.0, mul(mul(0.24, sub(mul(2.0, gb), 1.0)), sub(1.0, bed))))
+        part = add(0.16, mul(0.84, bed))
+        color = scale(mix(bed, color, scale(mix(0.6, color, lum.outputs[0]), m("ADD", 0.80, 0.0))), tone)
+        keep = sub(1.0, bed)
+        px = add(mul(px, keep), add(mul(k, sub(mul(2.0, cr), 1.0)), mul(part, sub(mul(2.0, gr), 1.0))))
+        py = add(mul(py, keep), add(mul(k, sub(1.0, mul(2.0, cg))), mul(part, sub(1.0, mul(2.0, gg)))))
+        wear = m("MAXIMUM", m("MAXIMUM", crack, chip), bed)
         rough = add(mul(rough, sub(1.0, wear)), mul(0.93, wear))
+        if not floor:
+            foot = mul(sub(1.0, step(0.0, 1.0, add(G[1], mul(0.7, sub(slow(1.9, 0.0), 0.5))))), sub(1.0, flat))
+            color = mix(foot, color, mix(1.0, color, (0.50, 0.49, 0.44), "MULTIPLY"))
         bend = n.new("ShaderNodeCombineXYZ")
         a, b, c = split(normal)
         link(add(a, mul(px, 0.7)), bend.inputs[0])

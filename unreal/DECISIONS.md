@@ -825,5 +825,6 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 
 ### Imperfections des décors (31/12)
 
-- **Q-120. Tout le décor s'use avec les deux mêmes planches** (fissures et éclats, coulures, rouille et taches), lues en mètres dans le monde. Fonderie, hub, Cour et Radôme vieillissent donc pareil, et une fissure traverse deux dalles au lieu de s'arrêter au joint. `tools/arena/usure/usure.py`.
+- **Q-120. Tout le décor s'use avec les quatre mêmes planches** (fissures et éclats, coulures, rouille et taches), lues en mètres dans le monde. Fonderie, hub, Cour et Radôme vieillissent donc pareil, et une fissure traverse deux dalles au lieu de s'arrêter au joint. `tools/arena/usure/usure.py`.
+- **Q-123. La casse est un vrai relief, pas un dessin.** Des plaques manquent par grappes, leurs voisines ont basculé, des gravats tapissent le fond (`casse.png`, `gravats.png`, `usure.casser`). Le centre des arènes reste presque intact : on s'y bat.
 - **Q-122. L'usure va par zones, jamais partout.** Une surface également fendue redevient un motif. La rouille reste brune et sombre : l'orange reste au feu qui blesse. En qualité basse, la couche est retirée du calcul.

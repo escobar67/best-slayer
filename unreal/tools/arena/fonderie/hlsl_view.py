@@ -33,7 +33,7 @@ def load(path, srgb):
 
 NOISE = load(os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Fonderie", "bruit_fonderie.png"), False)
 USURE = {name: load(os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Usure", png + ".png"), False)
-         for name, png in (("UsureRelief", "relief"), ("UsureTaches", "taches"))}
+         for name, png in (("UsureRelief", "relief"), ("UsureTaches", "taches"), ("UsureCasse", "casse"), ("UsureGravats", "gravats"))}
 TEXEL = """
 struct FTex { StructuredBuffer<float4> data; };
 struct FNone { int unused; };

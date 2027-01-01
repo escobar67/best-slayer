@@ -37,12 +37,13 @@ copier la matière ici sous un nom de surface (`<surface>_<matière>/`) et ajout
 
 ## Planches d'usure d'Unreal
 
-`unreal/BestSlayer/SourceAssets/Usure/` (`relief.png`, `taches.png`), cuites par `unreal/tools/arena/usure/cuire_usure.py`. Toutes les sources sont en CC0.
+`unreal/BestSlayer/SourceAssets/Usure/` (`relief.png`, `taches.png`, `casse.png`, `gravats.png`), cuites par `unreal/tools/arena/usure/cuire_usure.py`. Toutes les sources sont en CC0.
 
 | Source | Ce qu'on en tire |
 |---|---|
 | Poly Haven, https://polyhaven.com/a/cracked_concrete | fissures (hauteur) |
 | Poly Haven, https://polyhaven.com/a/rock_boulder_cracked | éclats (hauteur) |
 | Poly Haven, https://polyhaven.com/a/concrete_floor_damaged_01 | taches (couleur) |
+| Poly Haven, https://polyhaven.com/a/rubble | gravats au fond des trous (hauteur, couleur) |
 | ambientCG, https://ambientcg.com/view?id=Leaking003 | coulures (opacité) |
 | ambientCG, https://ambientcg.com/view?id=Metal053C | rouille (couleur) |

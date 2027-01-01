@@ -78,14 +78,17 @@ def load_textures():
              for k, kind in (("albedo", "color"), ("normal", "normal"), ("rough", "grey"))} if RADOME else built.script["TEXTURES"]
     usure = built.script["usure"]
     for key, (path, kind) in {**table, **{k: (os.path.join(usure.SOURCES, v + ".png"), "linear") for k, v in usure.PLANCHES.items()}}.items():
-        a = np.asarray(Image.open(os.path.join(REPO, "assets/textures", path)).convert("RGB"), dtype="f") / 255
+        im = Image.open(os.path.join(REPO, "assets/textures", path))
+        alpha = np.asarray(im.getchannel("A"), dtype="f")[..., None] / 255 if im.mode == "RGBA" and kind == "linear" else None
+        a = np.asarray(im.convert("RGB"), dtype="f") / 255
         if kind == "color":
             a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
         if kind == "normal":
             a = a * (1, -1, 1) + (0, 1, 0)   # flip_green_channel
         place[key] = (at, a.shape[0])
+        a = np.concatenate([a, np.ones(a.shape[:2] + (1,), "f") if alpha is None else alpha], 2)
         while True:
-            rows.append(np.concatenate([a, np.ones(a.shape[:2] + (1,), "f")], 2).reshape(-1, 4))
+            rows.append(a.reshape(-1, 4))
             at += len(rows[-1])
             if a.shape[0] == 1:
                 break
@@ -150,7 +153,7 @@ def run(name, data, only=None):
                 src = e.links[key]
                 if src.cls == "MaterialExpressionTextureObjectParameter":
                     at, size = tex_place[key if key.startswith("Usure") else src.props["texture"].name.split("/")[-1] if RADOME else src.props["parameter_name"]]
-                    tile = {"UsureRelief": 2.4, "UsureTaches": 5.0}[key] if key.startswith("Usure") else 13.0 if src.props["parameter_name"] == "Bruit" else float(values["Tile"])
+                    tile = {"UsureRelief": 5.5, "UsureTaches": 6.0, "UsureCasse": 10.0, "UsureGravats": 2.4}[key] if key.startswith("Usure") else 13.0 if src.props["parameter_name"] == "Bruit" else float(values["Tile"])
                     consts += "Tx {} = {{ {}, {}, {} }};\n".format(key, at, size, tile)
                 elif src.cls == "MaterialExpressionQualitySwitch":
                     consts += "const float {} = {};\n".format(key, 0.0 if "sans-usure" in opts else 1.0)

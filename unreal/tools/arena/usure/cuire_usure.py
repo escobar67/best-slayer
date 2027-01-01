@@ -1,14 +1,16 @@
-"""Cuit les deux planches d'usure communes à toutes les arènes, à partir de photos CC0 (voir assets/textures/pbr/LICENCES.md).
+"""Cuit les quatre planches d'usure communes à toutes les arènes, à partir de photos CC0 (voir assets/textures/pbr/LICENCES.md).
 
-  python3 cuire_usure.py <dossier des photos>       (pip install numpy pillow scipy scikit-image)
+  python3 cuire_usure.py <dossier des photos> [fissures] [casse]       (pip install numpy pillow scipy scikit-image)
 
 Le dossier contient les cartes 2K de Poly Haven (cracked_concrete_Displacement.png, rock_boulder_cracked_Displacement.png,
-concrete_floor_damaged_01_Diffuse.jpg) et les archives ambientCG décompressées (Leaking003, Metal053C). Sorties, dans unreal/BestSlayer/SourceAssets/Usure/ :
+concrete_floor_damaged_01_Diffuse.jpg, rubble_Displacement.png, rubble_Diffuse.jpg) et les archives ambientCG décompressées (Leaking003, Metal053C). Sorties, dans unreal/BestSlayer/SourceAssets/Usure/ :
 
   relief.png  RG = pente (format DirectX : vert vers le bas de l'image, rien à retourner dans Unreal), B = 0,5 pierre saine ; plus sombre = crasse (jusqu'à 0,35) puis fissure ; plus clair = éclat
   taches.png  R = coulures (le haut de l'image est le départ de l'eau), G = rouille qui perce la peinture, B = taches et auréoles du sol
+  casse.png   RG = pente, B = croûte partie (0 = intacte ; plus clair = plus profond), A = 0,5 neutre ; ton de chaque plaque, ombre au pied des bords et joints ouverts
+  gravats.png RG = pente, B = ton (0,5 = moyenne) des gravats mis à nu au fond des trous
 
-Les deux se répètent sans couture. Lues par usure.py (matières d'Unreal) et par les aperçus.
+Toutes se répètent sans couture. Lues par usure.py (matières d'Unreal) et par les aperçus.
 """
 import os
 import sys
@@ -16,6 +18,7 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 from skimage.morphology import skeletonize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,8 +100,78 @@ def tracer(mask, longueur, seed, large, fort):
     return crack, np.exp(-d / (6.0 + 3.0 * w)) * np.clip(w / large, 0, 1) * p
 
 
-def main(src):
-    os.makedirs(OUT, exist_ok=True)
+def plaques(cote, seed, tordu):
+    """Plaques anguleuses qui pavent la planche, `cote` par côté : (numéro, distance au bord en pixels, x et y depuis le centre)."""
+    rng = np.random.default_rng(seed)
+    pas = N / cote
+    i, j = np.meshgrid(np.arange(cote), np.arange(cote))
+    pts = (np.stack((i, j), -1).reshape(-1, 2) + 0.5 + rng.uniform(-0.46, 0.46, (cote * cote, 2))) * pas % N
+    y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+    x, y = x + tordu * (bruit(32, seed + 1) + 0.35 * bruit(128, seed + 2)), y + tordu * (bruit(32, seed + 3) + 0.35 * bruit(128, seed + 4))
+    q = np.stack((x, y), -1).reshape(-1, 2) % N
+    _, near = cKDTree(pts, boxsize=N).query(q, k=2, workers=-1)
+    d = (q - pts[near[:, 0]] + N / 2) % N - N / 2
+    axe = (pts[near[:, 1]] - pts[near[:, 0]] + N / 2) % N - N / 2
+    long = np.maximum(np.linalg.norm(axe, axis=1), 1e-3)
+    bord = long / 2 - (d * axe).sum(1) / long   # distance à la médiatrice : un vrai bord droit
+    return near[:, 0].reshape(N, N), bord.reshape(N, N).astype(np.float32), d[:, 0].reshape(N, N), d[:, 1].reshape(N, N)
+
+
+def casse(metres=12.0):
+    """Croûte brisée : des plaques manquent par grappes, celles d'à côté ont basculé, une lèvre plus mince borde le trou. Hauteurs en mètres."""
+    px = metres / N
+    gros, bord, dx, dy = plaques(13, 41, 7.0)
+    petit, bord_p, _, _ = plaques(44, 51, 5.0)
+    rng = np.random.default_rng(61)
+    grappe = bruit(8, 71) + 0.45 * bruit(16, 72)
+    par = lambda ids, a: (np.bincount(ids.ravel(), a.ravel()) / np.maximum(np.bincount(ids.ravel()), 1))[ids]
+    rang = par(petit, grappe) + 0.55 * rng.standard_normal(petit.max() + 1)[petit] * 0.6 + 0.35 * par(gros, grappe)
+    trou = rang > np.quantile(rang, 0.885)
+    trou = nd.binary_opening(trou, iterations=3)
+    mince = (rang > np.quantile(rang, 0.80)) | nd.binary_dilation(trou, iterations=5)   # seule la peau est partie
+    ronge = 2.2 * bruit(256, 81) + 1.4 * bruit(512, 82)
+    def signe(m):
+        m = np.pad(m, 200, mode="wrap")
+        return (nd.distance_transform_edt(m) - nd.distance_transform_edt(~m))[200:-200, 200:-200]
+    dans, dans_m = signe(trou), signe(mince)
+    loin = np.maximum(-dans, 0)
+    fond, peau = ramp(dans + ronge, 0.0, 9.0), ramp(dans_m + ronge, 0.0, 5.0)
+    pres = np.exp(-loin / (0.75 / px))                                 # les plaques voisines d'un trou ont bougé
+    k = gros.max() + 1
+    bx, by, bas, ton = (rng.normal(0, v, k)[gros] for v in (0.050, 0.050, 0.008, 1.0))
+    pres_k = par(gros, pres)
+    bascule = (bx * dx + by * dy) * px * pres_k + bas * pres_k
+    ouvert = ramp(4.2 * pres_k + 0.7 * bruit(128, 83) - bord, 0.0, 2.6) * ramp(pres_k, 0.10, 0.30)   # joint ouvert entre deux plaques
+    eclats = ramp(2.2 - bord_p, 0.0, 2.0) * peau * (1 - fond)
+    h = (1 - fond) * bascule - 0.016 * peau - 0.050 * fond - 0.030 * ouvert * (1 - fond) - 0.006 * eclats
+    h = soft(h, 0.8)
+    nx, ny = slope(h, 1.0 / px)
+    ombre = np.clip((soft(h, 14) - h) / 0.022, 0, 1)                   # au pied des bords, la lumière entre mal
+    clair = np.clip((h - soft(h, 5)) / 0.012, 0, 1)                    # arête vive, pierre fraîche
+    a = 0.5 + 0.075 * ton * pres_k * (1 - fond) - 0.42 * ombre - 0.30 * ouvert * (1 - fond) + 0.30 * clair
+    b = np.clip(0.38 * peau + 0.62 * fond, 0, 1)
+    kn = 1.0 / np.sqrt(nx * nx + ny * ny + 1)
+    return np.stack((nx * kn * 0.5 + 0.5, 0.5 - ny * kn * 0.5, b, a), -1), fond.mean(), peau.mean()
+
+
+def ecrire(nom, a):
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, nom + ".png"), optimize=True)
+
+
+def cuire_casse(src):
+    a, trous, peau = casse()
+    ecrire("casse", a)
+    n = 1024
+    h = grey(os.path.join(src, "rubble_Displacement.png"), n)
+    nx, ny = slope(soft(h, 0.6), 62.0)
+    k = 1.0 / np.sqrt(nx * nx + ny * ny + 1)
+    f = np.asarray(Image.open(os.path.join(src, "rubble_Diffuse.jpg")).convert("L").resize((n, n), Image.LANCZOS), np.float32) / 255
+    f = f ** 2.2 * (0.55 + 0.9 * ramp(h, *np.quantile(h, (0.05, 0.9))))   # les creux entre les cailloux restent sombres
+    ecrire("gravats", np.stack((nx * k * 0.5 + 0.5, 0.5 - ny * k * 0.5, 0.5 * f / f.mean()), -1))
+    print("trous {:.1%}  peau partie {:.1%}".format(trous, peau))
+
+
+def cuire_fissures(src):
     h_big, h_rock = (grey(os.path.join(src, k + "_Displacement.png")) for k in ("cracked_concrete", "rock_boulder_cracked"))
     # grandes fissures aux bords émiettés (béton éclaté), puis un réseau plus fin (roche fendue) dans les plaques restées saines
     veins = soft(ramp(creux(h_big, 40), 0.06, 0.60), 9) > 0.19
@@ -140,4 +213,7 @@ def main(src):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    os.makedirs(OUT, exist_ok=True)
+    for nom, cuire in (("fissures", cuire_fissures), ("casse", cuire_casse)):
+        if nom in (sys.argv[2:] or ("fissures", "casse")):
+            cuire(sys.argv[1])

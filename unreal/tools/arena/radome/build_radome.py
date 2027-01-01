@@ -406,7 +406,9 @@ col = lerp(col, crack * 0.5, open_crack * CRACKS);
 float r = length(G.xz);
 float metal = 0.0;
 // bitume éclaté : fissures et nids-de-poule scannés, à la suite des grandes fissures
-""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.15, 1.20, 0.94, 0.55, 0.0, 0.40, "0.61") + """
+""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.15, 1.20, 0.94, 0.55, 0.0, 0.40, "0.61",
+                            casse="0.20 + 0.80 * smoothstep(5.0, 10.0, r) * smoothstep(0.38, 0.58, usure.lent(G * 0.29 + 6.0))", fond="float3(1.95, 1.78, 1.5)") + """
+col *= float3(1.16, 1.02, 0.86);   // bitume cuit par le soleil : sous le ciel doré, un gris neutre tournait au violet, couleur de la Faille
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
 ring += (1.0 - smoothstep(INNER_W * 0.5, INNER_W * 0.5 + 0.02, abs(r - INNER_R))) * 0.8;
@@ -455,7 +457,8 @@ float flake = smoothstep(0.435, 0.45, keep) * (1.0 - 0.9 * open_crack) * (1.0 - 
 float quiet = lerp(0.55, 1.0, smoothstep(3.0, 8.0, r));
 float inside = smoothstep(0.012, -0.012, coat);
 col *= 1.0 - 0.30 * inside * (1.0 - flake) * quiet;
-col = lerp(col, PAINT * 0.86 * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * 0.75 * quiet);
+float grimy = smoothstep(0.30, 0.66, 0.6 * rd.fbm(p * 1.1 + 27.0) + 0.4 * rd.fbm(p * 6.0 + 2.0));   // peinture encrassée par plaques, pas un aplat blanc
+col = lerp(col, PAINT * lerp(float3(0.34, 0.31, 0.27), float3(0.86, 0.84, 0.80), grimy) * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * 0.75 * quiet);
 tex_r = lerp(tex_r, 0.62, inside * flake * quiet);
 col = lerp(col, crack * 0.32, skid * (0.55 + 0.45 * rd.noise(p * 9.0)) * 0.85 * quiet);
 // usure large : dalles refaites plus sombres, plages poncées par le vent
@@ -572,7 +575,8 @@ else
 {
     col = lerp(col, DIRT, smoothstep(0.45, 0.75, rd.fbm(G * 0.5)) * 0.5);
 }
-""" + usure.pierre("0.50 + 0.50 * smoothstep(0.32, 0.60, usure.lent(G * 0.62)) + 0.25 * smoothstep(1.4, 0.0, G.y)", 0.17, 1.35, 0.80, 1.1, 0.95, 0.40, "float2(frac(shade * 37.31), frac(shade * 71.93))", "float3(0.44, 0.33, 0.25)") + """
+""" + usure.pierre("0.50 + 0.50 * smoothstep(0.32, 0.60, usure.lent(G * 0.62)) + 0.25 * smoothstep(1.4, 0.0, G.y)", 0.17, 1.35, 0.80, 1.1, 0.95, 0.40, "float2(frac(shade * 37.31), frac(shade * 71.93))", "float3(0.44, 0.33, 0.25)",
+                                casse="smoothstep(0.42, 0.66, usure.lent(G * 0.47 + 1.0)) + 0.35 * smoothstep(1.2, 0.0, G.y)", casse_m=7.0) + """
 float spec = 0.4;
 """).replace("DIRT", f3((0.24, 0.24, 0.22))).replace("MOSS", f3((0.30, 0.33, 0.22)))
 
