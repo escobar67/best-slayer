@@ -1657,7 +1657,7 @@ void UBSMenuSubsystem::ApplySettings()
 	APlayerController* PC = Player();
 	if (ABSMatchPlayerController* MatchPC = Cast<ABSMatchPlayerController>(PC))
 	{
-		MatchPC->SetLookOptions(Settings.MouseSensitivity, Settings.PadSensitivity, Settings.bInvertY);
+		MatchPC->SetLookOptions(BSCoreMenuBridge::LookOf(Settings));
 	}
 	if (UBSMatchHeroRig* Rig = PC != nullptr ? UBSMatchHeroRig::Of(PC->GetPawn()) : nullptr)
 	{

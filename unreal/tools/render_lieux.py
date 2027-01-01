@@ -1,9 +1,9 @@
-"""Lieux des écrans : l'étal du Marchand Louche, l'atelier du Banc d'épreuve, le buste de Vulcain 2.0. Bâtis avec les vrais
+"""Lieux des écrans : l'étal du Marchand Louche, l'atelier du Banc d'épreuve. Bâtis avec les vrais
 objets du jeu (unreal/tools/props) et rendus une fois : l'écran pose dessus ses textes et ses boutons.
 
-  python3 unreal/tools/render_lieux.py [etal] [banc] [vulcain]      (demande le paquet bpy)
+  python3 unreal/tools/render_lieux.py [etal] [banc]      (demande le paquet bpy)
 
-Écrit unreal/BestSlayer/Data/lieux/<nom>.jpg (2560 × 1080, le centre 1440 suffit en 4:3) et vulcain.png (fond transparent).
+Écrit unreal/BestSlayer/Data/lieux/<nom>.jpg (2560 × 1080, le centre 1440 suffit en 4:3).
 """
 import math
 import random
@@ -127,25 +127,6 @@ def ring(mat, at, radius, thick, turn=(0, 0, 0)):
 def ball(mat, at, radius, squash=(1, 1, 1)):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=24, radius=radius, location=at)
     bpy.context.object.scale = squash
-    return shaped(mat)
-
-
-def patch(mat, keep):
-    """Un morceau de peau tendu sur le ventre de la chaudière."""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=320, ring_count=200, radius=0.62, location=(0, 0, 0.18))
-    obj = bpy.context.object
-    obj.scale = (1.085, 0.835, 0.885)
-    import bmesh
-    mesh = bmesh.new()
-    mesh.from_mesh(obj.data)
-    gone = [v for v in mesh.verts if not keep(v.co.x * 1.085, v.co.y * 0.835, v.co.z * 0.885)]
-    bmesh.ops.delete(mesh, geom=gone, context="VERTS")
-    mesh.to_mesh(obj.data)
-    mesh.free()
-    calm = obj.modifiers.new("bord", "SMOOTH")
-    calm.factor, calm.iterations = 0.5, 14
-    thick = obj.modifiers.new("épaisseur", "SOLIDIFY")
-    thick.thickness = 0.022
     return shaped(mat)
 
 
@@ -437,69 +418,7 @@ def banc():
     wide("banc", (0.1, -4.4, 1.75), (0.1, 0.4, 1.30), 30)
 
 
-def vulcain():
-    """Vulcain 2.0, l'automate forgeron : une chaudière pour buste, une porte de foyer pour bouche, une loupe sur l'œil droit."""
-    fresh((0.10, 0.13, 0.18), 0.7)
-    iron = skin("fonte", PBR / "metal_plaques_rouille", 1.6, (0.50, 0.50, 0.55), 0.75, 0.5, bump=0.6)
-    dark = skin("fer noir", None, 1, (0.035, 0.035, 0.04), 0.85, 0.45)
-    copper = skin("cuivre", PBR / "cuivre_patine", 1.8, (1.0, 0.78, 0.62), 0.9, 0.38, bump=0.4)
-    hide = skin("cuir", None, 1, (0.050, 0.021, 0.010), 0.0, 0.55)
-    fire = skin("feu", None, 1, (1.0, 0.16, 0.008), 0, 1, 1.5)
-    glass = skin("loupe", None, 1, (1.0, 0.30, 0.03), 0.1, 0.1, 1.2)
-    rng = random.Random(20)
-    # Buste : un ventre de chaudière cerclé
-    ball(iron, (0, 0, 0.18), 0.62, (1.06, 0.80, 0.86))
-    for z, r in ((0.09, 0.645), (0.40, 0.595)):
-        obj = ring(copper, (0, 0, z), r, 0.022)
-        obj.scale = (1.06, 0.80, 1)
-    for k in range(18):
-        a = math.tau * k / 18
-        ball(copper, (0.655 * math.cos(a), 0.50 * math.sin(a), 0.225 + 0.004 * rng.uniform(-1, 1)), 0.021)
-    # Tablier de cuir et sa bretelle, en travers comme celle d'un forgeron pressé
-    patch(hide, lambda x, y, z: y < 0 and abs(x) < 0.37 - 0.25 * max(z + 0.05, 0) and z < 0.07 + 0.02 * math.sin(9 * x))
-    patch(hide, lambda x, y, z: y < 0.1 and abs(x + 0.02 + 0.62 * (z - 0.02)) < 0.045 and z > 0.02)
-    # Épaules inégales : la gauche a été remplacée
-    ball(iron, (-0.74, 0, 0.44), 0.235, (1, 0.95, 0.9))
-    ball(copper, (0.74, 0, 0.40), 0.205)
-    ring(dark, (0.74, 0, 0.40), 0.21, 0.02, (0, 78, 0))
-    tube(iron, (-0.93, -0.02, 0.10), 0.115, 0.5, (0, 14, 0))
-    tube(dark, (0.90, -0.02, 0.10), 0.085, 0.5, (0, -12, 0))
-    # Cou en soufflet
-    for k in range(5):
-        ring(hide, (0, -0.01, 0.70 + 0.036 * k), 0.185 - 0.006 * (k % 2) * 3, 0.026)
-    # Tête : un petit foyer couché, sa porte pour bouche
-    tube(iron, (0, -0.02, 1.13), 0.30, 0.46, (90, 0, 0), 0.285, soft=0.03)
-    ring(copper, (0, -0.255, 1.13), 0.298, 0.022, (90, 0, 0))
-    for k in range(12):
-        a = math.tau * (k + 0.5) / 12
-        ball(dark, (0.262 * math.cos(a), -0.262, 1.13 + 0.262 * math.sin(a)), 0.014)
-    block(fire, (0, -0.258, 1.015), (0.27, 0.02, 0.115), soft=0.004)
-    for k in range(6):
-        block(dark, (-0.125 + 0.05 * k + 0.004 * rng.uniform(-1, 1), -0.275, 1.015), (0.014, 0.022, 0.135), (0, rng.uniform(-3, 3), 0), 0.004)
-    block(dark, (0, -0.277, 1.083), (0.31, 0.024, 0.018), soft=0.005)
-    block(dark, (0, -0.277, 0.947), (0.31, 0.024, 0.018), soft=0.005)
-    # Yeux : une fente à gauche, une loupe d'horloger à droite
-    ball(dark, (-0.115, -0.25, 1.205), 0.062, (1, 0.5, 1))
-    ball(glass, (-0.115, -0.283, 1.20), 0.026)
-    block(iron, (-0.12, -0.285, 1.262), (0.15, 0.05, 0.024), (0, 14, 0), 0.006)
-    tube(copper, (0.118, -0.315, 1.21), 0.078, 0.15, (90, 0, 0), 0.066)
-    tube(glass, (0.118, -0.392, 1.21), 0.052, 0.008, (90, 0, 0), soft=0)
-    ring(dark, (0.118, -0.394, 1.21), 0.066, 0.011, (90, 0, 0))
-    # Cheminée tordue, le chapeau de travers
-    tube(dark, (0.10, 0.02, 1.52), 0.072, 0.30, (0, 9, 0))
-    tube(copper, (0.128, 0.02, 1.70), 0.135, 0.075, (0, 17, 0), 0.03)
-    # Marteau sur l'épaule
-    tube(skin("manche", REPO / "unreal/BestSlayer/Data/hub_textures/bois", 2.0, (0.8, 0.65, 0.5)), (-0.80, -0.14, 0.86), 0.026, 1.0, (10, -20, 0))
-    block(iron, (-0.965, -0.055, 1.33), (0.36, 0.17, 0.17), (10, -20, 0), 0.02)
-    # La forge éclaire d'en bas à droite, la nuit dans le dos
-    area((1.5, -1.5, 0.1), (0, 0, 0.8), 60, 0.8, WARM)
-    area((-1.6, -1.7, 2.2), (0, 0, 0.8), 55, 1.2, (0.85, 0.90, 1.0))
-    area((-1.2, 1.7, 1.8), (0, 0, 0.9), 90, 0.8, COLD)
-    flame((0, -0.42, 1.0), 1.6, (1.0, 0.36, 0.08), 0.06)
-    shot("vulcain", (0.75, -3.9, 1.05), (0, 0, 0.78), 70, (560, 620) if QUICK else (840, 930), 40 if QUICK else 80, clear=True)
-
-
 if __name__ == "__main__":
-    names = [a for a in sys.argv[1:] if not a.startswith("--")] or ["etal", "banc", "vulcain"]
+    names = [a for a in sys.argv[1:] if not a.startswith("--")] or ["etal", "banc"]
     for one in names:
-        {"etal": etal, "banc": banc, "vulcain": vulcain}[one]()
+        {"etal": etal, "banc": banc}[one]()

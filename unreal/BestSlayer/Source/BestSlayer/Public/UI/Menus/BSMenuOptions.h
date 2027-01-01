@@ -34,7 +34,12 @@ struct FBSMenuSettings
 	bool bPhotosensitive = false;
 	float MouseSensitivity = 1.f;
 	float PadSensitivity = 1.f;
+	/** Vitesse verticale de la caméra, 0,3 à 2 fois l'horizontale. */
+	float VerticalLook = 1.f;
 	bool bInvertY = false;
+	bool bInvertX = false;
+	/** Course d'un stick sans effet, 0,05 à 0,5. */
+	float StickDeadZone = 0.2f;
 	/** Champ de vision vertical, en degrés. */
 	float Fov = 70.f;
 	/** 3D à la taille de l'écran : l'échelle de rendu n'est plus plafonnée en 1080p. */
@@ -56,6 +61,14 @@ struct FBSMenuSettings
 	/** −1 suit la qualité graphique, puis 0 à 2. */
 	int32 Shadows = -1;
 	int32 EffectsQuality = -1;
+	int32 Textures = -1;
+	int32 ViewDistance = -1;
+	int32 Reflections = -1;
+	int32 GlobalLight = -1;
+	/** Accentuation des contours, 0 à 1. */
+	float Sharpness = 0.f;
+	bool bMotionBlur = false;
+	bool bShowFps = false;
 	/** Taille de tous les textes, 1 à 1,5. */
 	float TextScale = 1.f;
 	bool bHighContrast = false;
@@ -68,6 +81,8 @@ struct FBSMenuSettings
 	/** Sons du monde pareils aux deux oreilles ; mode nuit : le fort baisse, le faible monte. */
 	bool bMono = false;
 	bool bNight = false;
+	/** Le son continue quand une autre fenêtre est devant. */
+	bool bBackgroundSound = false;
 	/** Sons importants écrits, avec leur direction. */
 	bool bCaptions = false;
 	/** Vitesse du jeu en solo, 0,8 à 1. */
@@ -128,6 +143,8 @@ struct FBSMenuMachine
 	/** Hauteurs de fenêtre proposées, 0 d'abord. */
 	TArray<int32> WindowLines = {0, 720, 900, 1080, 1440};
 	bool bRays = true;
+	/** Faux dans l'éditeur : la fenêtre est la sienne, ni mode ni taille à choisir. */
+	bool bWindow = true;
 	/** Ce qu'a donné la mesure, en une ligne ; vide : ce PC n'a pas été mesuré. */
 	FString Bench;
 	/** Réglages d'un profil sur ce PC ; absent : pas de profil proposé. */
@@ -145,7 +162,7 @@ public:
 	/** À poser avant le premier dessin, et après une mesure. */
 	void SetMachine(const FBSMenuMachine& InMachine) { Machine = InMachine; Rebuild(); }
 	void SetSettings(const FBSMenuSettings& New) { Settings = BSMenuOptions::Clamp(New); Rebuild(); }
-	/** 0 audio, 1 vidéo, 2 jeu, 3 confort, 4 commandes. */
+	/** 0 jeu, 1 écran, 2 graphismes, 3 audio, 4 confort, 5 commandes. */
 	int32 GetTab() const { return Tab; }
 	/** Touches du joueur, à poser avant le premier dessin ; nul : la page montre celles de départ, sans les changer. */
 	std::unique_ptr<FBSMenuKeyEditor> Keys;
@@ -171,6 +188,14 @@ private:
 	/** Ouvert depuis la pause : le jeu reste visible derrière. */
 	bool bOverGame;
 	int32 Tab = 0;
+	/** Voile posé sur le jeu ; il s'éclaircit sur les pages d'image, où l'effet du réglage doit se voir. */
+	float Veil = 0.72f;
+	float VeilWanted() const;
+	/** La page ouverte reprend ses valeurs de départ ; les autres onglets et la langue restent. */
+	void RestoreTab();
+	/** Témoins de luminosité, sous le curseur. */
+	FBSMenuRect Gauge;
+	void PaintGauge(IBSMenuCanvas& C) const;
 
 	/** Page des commandes : lignes et titres de groupe, sur deux colonnes. */
 	struct FKeyLine
@@ -204,7 +229,8 @@ private:
 	void PaintKeys(IBSMenuCanvas& C) const;
 	void PaintCapture(IBSMenuCanvas& C) const;
 
-	FBSMenuRect Frame() const { return FBSMenuRect{Width * 0.5f - 620.f, 50.f, 1240.f, 980.f}; }
+	/** Sur la partie, la plaque se range à gauche : un tiers du jeu reste visible pour juger luminosité et qualité. */
+	FBSMenuRect Frame() const { return FBSMenuRect{bOverGame ? FMath::Min(48.f, Width * 0.5f - 620.f) : Width * 0.5f - 620.f, 50.f, 1240.f, 980.f}; }
 	FBSMenuMachine Machine;
 	/** Pages en deux colonnes : titres au-dessus des lignes. */
 	TArray<FKeyGroup> Heads;
@@ -212,7 +238,7 @@ private:
 	/** Un réglage d'image touché à la main : le profil devient « Personnalisée ». */
 	void Touched(const FString& Id);
 	/** Pages en deux colonnes : haut et bas suivent l'ordre de lecture. */
-	bool HasColumns() const { return Tab == 1 || Tab == 3; }
+	bool HasColumns() const { return Tab != 3 && Tab != 5; }
 	void PickProfile(int32 Profile);
 	void Changed(bool bSound);
 	float* SliderOf(const FString& Id, float& Lo, float& Hi, float& Step);

@@ -9,11 +9,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 
-namespace BSInputBinderDetail
-{
-	/** Même zone morte que le reste du jeu : un stick usé ne dérive pas. */
-	constexpr float StickDeadZone = 0.2f;
-}
+float UBSInputBinder::StickDeadZone() { return static_cast<float>(UBSSettingsSubsystem::Current().StickDeadZone); }
 
 std::string UBSInputBinder::NameOf(const FKey& Key) { return BSSaveJson::ToUtf8(Key.GetFName().ToString()); }
 
@@ -166,7 +162,8 @@ void UBSInputBinder::Map(UInputAction* Action, const FKey& Key, EBSMapKind Kind)
 	if (Kind == EBSMapKind::Stick || bSide)
 	{
 		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Context);
-		Dead->LowerThreshold = BSInputBinderDetail::StickDeadZone;
+		Dead->LowerThreshold = StickDeadZone();
+		PosedZone = Dead->LowerThreshold;
 		Dead->UpperThreshold = 1.f;
 		Dead->Type = EDeadZoneType::Radial;
 		Line.Modifiers.Add(Dead);
@@ -192,7 +189,8 @@ void UBSInputBinder::Map(UInputAction* Action, const FKey& Key, EBSMapKind Kind)
 
 void UBSInputBinder::HandleSettings(EBSSettingsPart Part)
 {
-	if (BSHasPart(Part, EBSSettingsPart::Bindings))
+	// La zone morte est écrite dans chaque ligne de stick : la changer refait les lignes
+	if (BSHasPart(Part, EBSSettingsPart::Bindings) || (PosedZone >= 0.f && PosedZone != StickDeadZone()))
 	{
 		Rebuild();
 	}
