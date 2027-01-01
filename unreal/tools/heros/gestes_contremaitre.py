@@ -105,6 +105,17 @@ def bake(folder, out_json, notes):
             goals[side][:, 2] += min(5 + far * 0.25, 16) * np.sin(np.pi * s) * (far > 3)
         return pack.reach(tracks, goals)
 
+    def proud(tracks, lift=0.0, back=0.0, face=0.0):
+        """Un boss domine : bassin remonté, buste redressé, poitrine tournée vers le joueur (le four du ventre se voit)."""
+        n, feet = count(tracks), feet_of(tracks)
+        tracks = hold(tracks, feet, np.full(n, -float(lift)))
+        dst = pack.world(tracks, tracks)
+        wide = dst[M + "LeftArm"][:, :2] - dst[M + "RightArm"][:, :2]
+        yaw = np.degrees(np.arctan2(wide[:, 1], wide[:, 0]))
+        for bone, share in (("Spine", 0.4), ("Spine1", 0.35), ("Spine2", 0.25)):
+            tracks = bend(bend(tracks, bone, SPIN, -share * face * yaw.mean()), bone, SIDE, -share * back)
+        return bend(tracks, "Head", SIDE, 0.55 * back)
+
     def shiver(tracks, bone, axis, size, t0, t1, hz=11):
         n = count(tracks)
         t = np.arange(n) / FPS
@@ -116,7 +127,8 @@ def bake(folder, out_json, notes):
     idle = sample((span, idle), np.linspace(0, span, int(round(span * FPS)) + 1), True)
     idle = {b: np.concatenate([v[:-1], v[:1]]) for b, v in idle.items()}
     a = 2 * np.pi * np.arange(count(idle)) / (count(idle) - 1)
-    idle = bend(bend(idle, "Spine1", SIDE, 4 + 2.5 * np.sin(2 * a)), "Head", SPIN, 8 * np.sin(a + 0.6))
+    idle = proud(idle, 9, 20, 0.6)
+    idle = bend(bend(idle, "Spine1", SIDE, 2.5 * np.sin(2 * a)), "Head", SPIN, 8 * np.sin(a + 0.6))
     k.keep("idle", "Riktor Idle_Combat, respiration appuyée", idle, loop=True)
     span = k.report["idle"]["duree_s"]
     idle = k.ready["idle"]
@@ -142,10 +154,11 @@ def bake(folder, out_json, notes):
     b = 2 * np.pi * np.arange(n + 1) / n
     for bone in walk:
         if not any(x in bone for x in ("Hips", "UpLeg", "Leg", "Foot", "Toe")):
-            walk[bone] = between(idle[bone][:1].repeat(n + 1, 0), torso[bone], 0.55)
+            walk[bone] = between(idle[bone][:1].repeat(n + 1, 0), torso[bone], 0.18 if "Left" in bone else 0.5)          # main gauche basse : le crochet ne cache pas le four
     walk = stride(walk, 2.8 / SCALE * n / FPS / 2.69, 0.9)
     walk = bend(bend(walk, "Spine", ROLL, 6 * np.sin(b)), "Spine1", SPIN, 7 * np.sin(b + 0.4))
-    walk = bend(walk, "Spine", SIDE, 6 + 3 * np.sin(2 * b))
+    walk = proud(walk, 17, 24, 0.9)
+    walk = bend(walk, "Spine", SIDE, 3 * np.sin(2 * b))
     k.keep("move", "Steel_Walk_Fwd_Combat pour les jambes (foulée raccourcie), Riktor Jog_Fwd pour le buste", walk, loop=True)
 
     def wound(pose_stops, name, n, arrive, goals_at, steps, mirrored=False):
@@ -236,8 +249,11 @@ def bake(folder, out_json, notes):
     n = count(haul)
     t = np.arange(n) / FPS
     tug = np.clip((t - 0.45) / 0.15, 0, 1) * np.clip((2.1 - t) / 0.15, 0, 1) * np.maximum(np.sin(2 * np.pi * (t - 0.45) / 0.55), 0) ** 0.7      # il tire par à-coups sur la chaîne tendue
-    haul = bend(bend(haul, "Spine", SIDE, -13 * tug), "Spine1", SPIN, 12 * tug)
-    haul = hold(haul, {s: np.repeat(v, n, 0) for s, v in reach_feet.items()}, 5 * tug, np.stack([0 * tug, -13 * tug], 1))
+    dragged = np.clip((t - 0.40) / 0.15, 0, 1) * np.clip((2.1 - t) / 0.15, 0, 1) - tug                   # entre deux efforts, le poids de la chaîne l'emporte vers l'avant
+    haul = bend(bend(haul, "Spine", SIDE, -24 * tug + 9 * dragged), "Spine1", SPIN, 26 * tug - 6 * dragged)
+    haul = bend(bend(haul, "LeftForeArm", SPIN, 34 * tug), "Head", SIDE, 12 * tug)
+    haul = shiver(haul, "LeftArm", SIDE, 1.6, 0.35, 2.05, 9)
+    haul = hold(haul, {s: np.repeat(v, n, 0) for s, v in reach_feet.items()}, 11 * tug, np.stack([0 * tug, -30 * tug + 9 * dragged], 1))
     k.keep("attack_hook", "Riktor Ability_Hook_Cast, 0,22 à 0,5 s, en miroir, puis il hale la chaîne", back(haul, 2.1, 2.58, {"Left": 2.16, "Right": 2.36}, reach_feet))
 
     # --- Moulinet : la main tourne au-dessus de la tête, le buste contrebalance. Un tour en 0,9 s, comme le crochet -----
@@ -286,10 +302,10 @@ def bake(folder, out_json, notes):
     run = bend(run, "Spine", ROLL, 5 * np.sin(b))
     k.keep("attack_ram", "Riktor Jog_Fwd à la vitesse de la charge, épaule en avant", run, loop=True)
     n = 60
-    wind = wound([(0, 0.02), (0.34, 0.12), (0.92, 0.10), (1.0, 0.10)], "Ability_Ultimate", n, 0.30, None, None)
-    wind = bend(wind, "Spine1", SPIN, ramp(n + 1, (0.1, 0), (0.4, -18)))
-    wind = bend(wind, "Head", SIDE, ramp(n + 1, (0.1, 0), (0.4, -16)))
-    wind = bend(wind, "RightArm", SIDE, ramp(n + 1, (0.1, 0), (0.45, 38)))
+    up = ramp(n + 1, (0.04, 0), (0.34, 1))
+    wind = onward(n + 1)
+    for bone, axis, deg in (("Spine", SIDE, 10), ("Spine1", SIDE, 4), ("Spine1", SPIN, -16), ("Head", SIDE, -12), ("RightArm", SIDE, 62), ("RightArm", ROLL, 22)):
+        wind = bend(wind, bone, axis, deg * up)                                                         # il se tasse sur ses appuis, marteau armé derrière : buste et four restent face au joueur
     wind = step(wind, rest, coil_feet, {"Left": 0.04, "Right": 0.20})
     t = np.arange(n + 1) / FPS
     goals = feet_of(wind)
@@ -298,10 +314,11 @@ def bake(folder, out_json, notes):
         goals["Right"][:, 1] += 30 * np.sin(np.pi * s) ** 1.0
         goals["Right"][:, 2] += 11 * np.sin(np.pi * np.clip(s * 2, 0, 1))
     wind = hold(wind, goals, 0.0, np.stack([0 * t, ramp(n + 1, (0.3, 0), (0.85, -12), (1.0, 14))], 1))
+    wind = hold(wind, feet_of(wind), 15 * up)
     wind = shiver(wind, "Spine1", ROLL, 1.3, 0.4, 0.9)
     go = still(run, n + 1)
     wind = {b_: between(v, go[b_], 0.8 * ramp(n + 1, (0.90, 0), (1.0, 1))) for b_, v in wind.items()}
-    k.keep("windup_ram", "Riktor Ability_Ultimate, pose ramassée, pied qui racle", wind)
+    k.keep("windup_ram", "Riktor Idle_Combat tassé à la main, pied qui racle", wind)
 
     # --- Bond : accroupi, détente, bras armés au sommet, puis écrasement à 1,0 s ------------------------------------
     deep_feet = {s: v[:1] for s, v in feet_of(sample(ULT, [0.14])).items()}
