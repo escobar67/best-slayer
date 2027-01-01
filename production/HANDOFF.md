@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01, après-midi (Claude, PR 602, même fil) : **la 602 a tourné une fois sur le PC (courte scène), relue 5,5/10 ; passe « combat de boss ».** Q-136, Q-137, à juger P135 et P136.
+  Boss qui s'effaçait en entier : `FBSAaaHole` (à refaire sur le PC : `setup_aaa_materials.py`). Caméra d'un boss à genoux : `FBSBossFraming::Kneel`. Cassures du ciel : hachage entier dans `build_fonderie_kit.py > build_sky` (à refaire sur le PC ; les nuages changent de dessin). Cause probable, pas encore prouvée à l'image.
+  Exécution du Fantassin : lame plus mince, plus brève. Reste à trouver : des éclairs cyan fins autour du boss, source inconnue.
 - 2027-01-01 (Claude, fil « plaisir et AAA », posé sur la PR 582, contient la PR 593) : **les cinq manques de l'audit plaisir, sauf les gestes des héros** (fil des animations). Décisions Q-130 à Q-135, à juger P130 à P134. **Rien compilé ni joué dans Unreal : tests cloud et aperçus seulement.**
   Rythme : `BSWaveTables`, `reglages/arena_waves.json > modes.*.rhythm` ; mesure `BestSlayer.CourbeVagues.Rapport` (`BS_SANS_RYTHME=1` donne l'avant). Temps à 3 ennemis ou moins : 54 à 20 % en complète, 61 à 27 % en rapide. Bornes de test changées exprès : complète 12 min au moins (13 avant), gain de temps des pièges 0,85 min (0,75 avant).
   Boss : `BSBossExecution` (règles), `BSBossExecutionStage` (bond, caméra, arrêt), `BSExecutionSign`, `BSVfxRecipes::BossExecution` (une forme par héros). **Reste : un vrai clip `kit__execution` par héros**, sinon repli ; portée des lames de Sévère, Demain-9 et Brèche supposée (`bosses.json > execution > heroes`).

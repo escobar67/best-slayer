@@ -3578,7 +3578,7 @@ namespace BSVfxRecipes
 			const FBSVfxRamp& R = Cfg.FantassinRamp;
 			const FVector Cut = (UpZ * 0.72 - E.Side).GetSafeNormal(); // de bas à droite vers haut à gauche : le retour de sa grande épée
 			const FVector Belly = (UpZ * 1.0 + E.Side * 0.72).GetSafeNormal();
-			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.86f, 52.f, E.H * 0.17f, 0.42f, 2.7f, 1.f);
+			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.8f, 50.f, E.H * 0.11f, 0.3f, 2.f, 1.f);
 			Sim.Add(Great);
 			// La plaie : un trait mince et blanc qui tient, une fois la lame passée
 			FBSVfxSpear Wound;
@@ -3791,7 +3791,7 @@ namespace BSVfxRecipes
 		E.Feet = Feet;
 		E.F = Flat(Dir);
 		E.Side = Yaw(E.F, 90.f);
-		E.H = FMath::Clamp(HeightCm, 300.f, 900.f);
+		E.H = FMath::Clamp(HeightCm, 300.f, 620.f); // le boss est à genoux et la caméra tout près : à sa taille debout, le coup blanchissait l'image et cachait le corps
 		E.R = RadiusCm;
 		// Le point que la lame touche vraiment, sur la peau du torse effondré, côté caméra ; le cœur du corps est derrière lui
 		E.Face = Impact;

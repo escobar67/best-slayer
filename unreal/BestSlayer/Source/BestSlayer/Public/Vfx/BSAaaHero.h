@@ -16,6 +16,19 @@ struct BESTSLAYER_API FBSAaaScreenBox
 	float CoveredBy(const FBSAaaScreenBox& Other) const;
 };
 
+/** Trou ouvert dans un grand corps, autour du héros seulement : centre et demi-tailles en tangentes du champ (M_AaaFade > HoleX, HoleY, HoleW, HoleH). */
+struct BESTSLAYER_API FBSAaaHole
+{
+	/** Assez grand pour tout l'écran : le corps s'efface en entier. */
+	static constexpr float Whole = 1000.f;
+	float X = 0.f, Y = 0.f, W = Whole, H = Whole;
+
+	/** Autour du héros ; Wider : marge, en part de sa boîte. */
+	static FBSAaaHole Around(const FBSAaaScreenBox& Hero, float TanHalf, float Wider);
+	/** Part du voile reçue par un point de l'écran (tangentes du champ) : 1 au centre, 0 passé le bord fondu. Même formule que M_AaaFade. */
+	float OpenAt(float AtX, float AtY) const;
+};
+
 /** Occultation du héros (feedback.json > hero_readability > occlusion), sans moteur (`hero_occlusion.gd`). */
 struct BESTSLAYER_API FBSAaaOcclusion
 {

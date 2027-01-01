@@ -62,7 +62,9 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 		Lens.Forget();
 		Kept = Framed;
 	}
-	FightShare = FMath::Lerp(FightShare, Framed ? 1.f : 0.f, 1.f - FMath::Exp(-Data.BossFightK * DeltaSeconds));
+	// À genoux, il ne menace plus : l'image revient vers le héros, qui va frapper
+	const bool bKneels = Framed && Framed->GetBossState() == EBSBossState::Stunned;
+	FightShare = FMath::Lerp(FightShare, bKneels ? FBSBossFraming::KneelFightShare : Framed ? 1.f : 0.f, 1.f - FMath::Exp(-Data.BossFightK * DeltaSeconds));
 
 	// Un bras plus court ne traverse aucun mur, et la visée ne bouge pas : le joueur garde sa caméra
 	const FBSBossExecutionConfig* Execution = UBSBossExecutionStage::Rules(Hero.GetWorld());
@@ -141,6 +143,10 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 		{
 			if (Mesh->DoesSocketExist(Bone)) { Scene.Points.Add(Place(Mesh->GetSocketLocation(Bone), P.BossBonePadM)); }
 		}
+	}
+	if (Execution && bKneels)
+	{
+		FBSBossFraming::Kneel(Scene, Place(UBSBossExecutionStage::ChestOf(*Framed, *Execution, nullptr), 0.f));
 	}
 	const FBSBossFraming::FPoint Middle = Place(BossAt, 0.f);
 	Scene.AsideDeg = FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(Middle.SideM), Middle.AheadM));

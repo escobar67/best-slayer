@@ -548,6 +548,17 @@ BS_TEST(FBSAaaOcclusionTest, "BestSlayer.Aaa.Heros.Occultation")
 	BS_TRUE("Bloc contre l'objectif : voilé", FBSAaaOcclusion::BlockNear(FVector(-250, 0, 160), Block, 100.f) > 0.7f);
 	BS_TRUE("Bloc à mi-chemin : voilé en partie", FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) > 0.1f && FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) < 0.65f);
 	BS_TRUE("Bloc au loin : entier", FBSAaaOcclusion::BlockNear(FVector(-600, 0, 160), Block, 100.f) <= 0.001f);
+	// Un boss ne s'ouvre qu'autour du héros : sa tête et ses bras restent pleins
+	{
+		FBSAaaScreenBox Small;
+		Small.X0 = -0.1f; Small.X1 = 0.1f; Small.Y0 = -0.4f; Small.Y1 = 0.f;
+		const FBSAaaHole Hole = FBSAaaHole::Around(Small, 0.5f, 1.5f);
+		BS_NEAR("Trou centré sur le héros", Hole.Y, -0.2f, 0.0001f);
+		BS_NEAR("Le héros se voit", Hole.OpenAt(0.f, -0.2f), 1.f, 0.0001f);
+		BS_NEAR("Au-dessus de lui, le boss est plein", Hole.OpenAt(0.f, 0.25f), 0.f, 0.0001f);
+		BS_NEAR("À côté de lui aussi", Hole.OpenAt(0.3f, -0.2f), 0.f, 0.0001f);
+		BS_NEAR("Sans trou, tout le corps s'efface", FBSAaaHole().OpenAt(1.5f, 1.f), 1.f, 0.0001f);
+	}
 	float F = 0.f;
 	for (int32 I = 0; I < 12; ++I) { F = O.Approach(F, 0.65f, 1.f / 60.f); }
 	BS_TRUE("Efface vite", F > 0.6f);

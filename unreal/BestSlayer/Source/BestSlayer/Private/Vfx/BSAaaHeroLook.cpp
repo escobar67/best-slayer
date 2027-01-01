@@ -398,7 +398,7 @@ void UBSAaaHeroLook::Restore(FVeil& Veil)
 	Veil.Slots.Reset();
 }
 
-void UBSAaaHeroLook::StepVeil(AActor& Foe, float Want, bool bDead, float Dt)
+void UBSAaaHeroLook::StepVeil(AActor& Foe, float Want, bool bDead, float Dt, const FBSAaaHole& Hole)
 {
 	FVeil* Mine = Veils.FindByPredicate([&Foe](const FVeil& V) { return V.Foe.Get() == &Foe; });
 	if (!Mine)
@@ -422,6 +422,10 @@ void UBSAaaHeroLook::StepVeil(AActor& Foe, float Want, bool bDead, float Dt)
 		if (One.Skin.IsValid())
 		{
 			One.Skin->SetScalarParameterValue(TEXT("Veil"), Mine->Now);
+			One.Skin->SetScalarParameterValue(TEXT("HoleX"), Hole.X);
+			One.Skin->SetScalarParameterValue(TEXT("HoleY"), Hole.Y);
+			One.Skin->SetScalarParameterValue(TEXT("HoleW"), Hole.W);
+			One.Skin->SetScalarParameterValue(TEXT("HoleH"), Hole.H);
 		}
 	}
 	if (Want > 0.f)
@@ -460,14 +464,23 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 		}
 		StepVeil(*Enemy, Want, Enemy->IsDead(), Dt);
 	}
-	// Un boss ne s'efface que s'il bouche vraiment la vue : sinon il garde toute sa masse
+	// Un boss ne s'ouvre que là où il couvre le héros : effacé en entier, le géant disparaissait au corps à corps, et son exécution avec lui
+	constexpr float HoleWider = 1.5f;
+	FBSAaaHole Hole = bHero ? FBSAaaHole::Around(Hero, TanHalf, HoleWider) : FBSAaaHole();
+	// Le bond de l'exécution déplace son image, pas sa capsule : le trou suit le corps que l'on voit
+	const ACharacter* Leaper = Cast<ACharacter>(&Pawn);
+	if (const USkeletalMeshComponent* Body = Leaper ? Leaper->GetMesh() : nullptr)
+	{
+		FBSAaaScreenBox Seen;
+		const FVector Low = Body->Bounds.Origin - FVector(0, 0, Occlusion.HeroHeightCm * 0.5);
+		if (FBSAaaScreenBox::Of(View, Low, Occlusion.HeroHeightCm, Occlusion.HeroWidthCm, TanHalf, Seen)) { Hole = FBSAaaHole::Around(Seen, TanHalf, HoleWider); }
+	}
 	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
 	{
 		ABSBossBase* Boss = *It;
 		const float Half = Boss->GetSimpleCollisionHalfHeight();
 		const bool bBlocks = bHero && bPlay && !Boss->IsDead() && Occlusion.Blocks(View.At, Feet, Boss->GetActorLocation() - FVector(0, 0, Half), Half * 2.f, Boss->GetSimpleCollisionRadius() * Wider);
-		// Moins effacé qu'un ennemi : à 0,8 le géant disparaissait, et son coup avec lui
-		StepVeil(*Boss, bBlocks ? FBSAaaOcclusion::BlockTarget(true) : 0.f, Boss->IsDead(), Dt);
+		StepVeil(*Boss, bBlocks ? FBSAaaOcclusion::BlockTarget(true) : 0.f, Boss->IsDead(), Dt, Hole);
 	}
 	// Blocs du Recycleur : hauts comme le héros, ils restent solides mais laissent voir le combat
 	for (TActorIterator<ABSRecycleurCube> It(GetWorld()); It; ++It)

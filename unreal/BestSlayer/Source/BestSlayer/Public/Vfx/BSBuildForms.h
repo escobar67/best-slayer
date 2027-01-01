@@ -192,7 +192,8 @@ public:
 	void Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& Solid, FBSVfxMesh* Veil = nullptr) const;
 
 	/** Plus de coups, puis de gestes, en vol à la fois : le plus vieux cède. Un coup dure moins d'une demi-seconde, trois se croisent au plus. */
-	static constexpr int32 MaxStrokes = 3, MaxFlights = 4;
+	static constexpr int32 MaxStrokes = 3;
+	static constexpr int32 MaxFlights = 4;
 
 private:
 	struct FWorn

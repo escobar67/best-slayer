@@ -2793,7 +2793,8 @@ BS_TEST(FBSMenusCreditsTest, "BestSlayer.Menus.Credits")
 #endif
 					BS_FALSE("aucune mention Godot", L.Contains(TEXT("Godot")));
 					bNotice = bNotice || L == FString(TEXT("Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere."));
-					bYear = bYear || L == FString(TEXT("Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved."));
+					// L'année est celle du jour : seule la phrase autour est exigée
+					bYear = bYear || (L.StartsWith(TEXT("Unreal® Engine, Copyright 1998 – 20")) && L.EndsWith(TEXT(", Epic Games, Inc. All rights reserved.")));
 				}
 			}
 		}

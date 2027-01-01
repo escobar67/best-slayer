@@ -43,6 +43,8 @@ namespace
 	constexpr float FramingRestTop = 1.2f;
 	/** Place des pieds du héros qui exécute, du centre (0) au bord bas de l'image (1). */
 	constexpr float FramingFeetShare = 0.74f;
+	/** Haut de la tête d'un boss à genoux, en part de la hauteur de son torse. */
+	constexpr float FramingKneelHead = 1.4f;
 	/** Sous cette part de bras, la descente n'est plus allongée : elle passerait trop loin sous le sol. */
 	constexpr float FramingLeastLeft = 0.3f;
 }
@@ -67,6 +69,16 @@ float FBSBossFraming::BetweenDeg(const FScene& Scene, const FShot& Shot, float R
 	const float Feet = FramingElevationDeg(RiseM - Height, Back) + Edge(FramingFeetShare);
 	const float There = FramingElevationDeg(Point.HeightM - Height, FMath::Max(Point.AheadM + Back, 0.5f)) - Edge(FramingFeetShare);
 	return FMath::Max(Feet, There) - Scene.PitchDeg;
+}
+
+void FBSBossFraming::Kneel(FScene& Scene, const FPoint& Chest)
+{
+	FPoint Head = Chest;
+	Head.HeightM = Chest.HeightM * FramingKneelHead;
+	if (Scene.TallM > 0.f) { Head.HeightM = FMath::Min(Head.HeightM, Scene.TallM); }
+	Scene.TallM = Head.HeightM;
+	Scene.Points.Reset();
+	Scene.Points.Add(Head);
 }
 
 bool FBSBossFraming::Project(const FScene& Scene, const FShot& Shot, const FPoint& Point, FVector2D& OutScreen)
