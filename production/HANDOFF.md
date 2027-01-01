@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01, nuit (Claude, tâche de nuit, PR vers nyxdc1) : **règles des kits des héros et des effets d'objets d'Unreal comparées au jeu Godot, 0 écart** (tests seulement, aucun fichier du jeu changé).
+  Module cloud `kits_golden` (`BestSlayer.KitsGolden.*`), 2 388 cas écrits par Godot (`kits_golden.golden.gd` → `Private/Tests/Golden/BSKitsGolden.h`) : Acier résonant, Blindage réactif, Parade parfaite, charge et garde frontale (Brèche),
+  recharge raccourcie, Second souffle, éventail des lames du Fantassin, Éventail de Sévère, éventails de tirs, recul du héros touché, onde tranchante, onde vitale, carapace, Égide, éventail de lames des objets. Chaque règle vue rouge sur une valeur faussée.
+  Écarts voulus, non comparés : l'éventail de lames des objets range ses lames dans l'autre sens (lames identiques, invisible en jeu) ; la liste `IsEffectTag` d'Unreal diffère de `TAGS` (Unreal nourrit les objets par étiquette de coup, Godot seulement depuis la mêlée).
+  PC : `Automation RunTests BestSlayer.KitsGolden`.
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
