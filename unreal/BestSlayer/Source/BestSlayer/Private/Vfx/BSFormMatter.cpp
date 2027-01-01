@@ -531,7 +531,7 @@ void BSFormMatter::Masonry(const FPen& Pen, const FShard& In, float Rise, int32 
 			const double Share = bShift ? (I == 0 || I == Blocks - 1 ? 0.5 : 1.0) : 1.0;
 			double Y1 = I + 1 == Blocks ? Half : Y + 2.0 * Half * Share / Wide * (0.55 + 0.9 * static_cast<double>(Roll(Seed, 2)));
 			Y1 = FMath::Min(Y1, Half);
-			// Le noyau, en retrait : le sombre des joints et des trous 
+			// Le noyau, en retrait : le sombre des joints et des trous
 			const auto Deep = [&](double Yy, double Xx) { return FSpot{S.Base + S.Y * Yy + S.X * Xx + S.Z * (Front - 7.0), 0.3f, S.Forge * 0.8f}; };
 			const double Full = High + Drop + (C + 1 == Courses ? -1.0 : 1.5); // il chevauche l'assise suivante : aucun jour dans les joints
 			// Quelques blocs manquent : un trou dans le mur
