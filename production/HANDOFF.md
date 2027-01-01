@@ -16,7 +16,7 @@
   Boss : `BSBossExecution` (règles), `BSBossExecutionStage` (bond, caméra, arrêt), `BSExecutionSign`, `BSVfxRecipes::BossExecution` (une forme par héros). **Reste : un vrai clip `kit__execution` par héros**, sinon repli ; portée des lames de Sévère, Demain-9 et Brèche supposée (`bosses.json > execution > heroes`).
   Builds : `BSBuildForms`, `BSFormMatter`, `UBSBuildFormComponent`, module `formes`, aperçu `unreal/tools/formes-preview`. Restent : les cinq transformations de famille sans forme, métal et cristal sans vrai reflet.
   Impact : `vfx.json > clear_view`, hiérarchie des coups dans `BSAaaExtra`. Restent violets : icônes, portraits et lueur des modèles de Brèche et de Demain-9.
-  Protocole réseau 119 (118 pris par la PR 586).
+  Protocole réseau 119 (118 pris par la PR 586). Relecteur neuf : 6,5/10. Sous AAA : impact de Brèche à l’exécution, coup léger petit, zones au sol dominantes en foule, aucune preuve dans Unreal.
 - 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
   `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
   Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.
