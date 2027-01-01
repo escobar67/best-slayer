@@ -41,7 +41,7 @@ namespace
 	{
 		FEnhancedActionKeyMapping& M = Ctx->MapKey(Action, Key);
 		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Ctx);
-		Dead->LowerThreshold = 0.2f;
+		Dead->LowerThreshold = UBSInputBinder::StickDeadZone();
 		Dead->UpperThreshold = 1.f;
 		Dead->Type = EDeadZoneType::Radial;
 		M.Modifiers.Add(Dead);
@@ -240,13 +240,6 @@ ABSMatchDirector* ABSMatchPlayerController::FindDirector() const
 	return Mode ? Mode->GetDirector() : nullptr;
 }
 
-void ABSMatchPlayerController::SetLookOptions(float Mouse, float Pad, bool bInvertY)
-{
-	MouseScale = Mouse;
-	PadScale = Pad;
-	LookUpSign = bInvertY ? -1.f : 1.f;
-}
-
 void ABSMatchPlayerController::AddLook(float YawDeg, float PitchDeg)
 {
 	const FBSPresentationData& P = FBSPresentationData::Get();
@@ -276,9 +269,9 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	const FVector2D D = Value.Get<FVector2D>();
 	if (bStartMenu) { return; }
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
-	const float YawDeg = static_cast<float>(D.X) * DegPerPx;
-	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * LookUpSign;
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+	const float YawDeg = static_cast<float>(D.X) * DegPerPx * LookScale.MouseX;
+	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * LookScale.MouseY;
 	NoteLook(YawDeg, PitchDeg);
 	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
 	if (!Lock || !Lock->TakeLook(YawDeg, PitchDeg)) { AddLook(YawDeg, PitchDeg); }
@@ -539,12 +532,12 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	}
 	const UBSHeroViewComponent* Look = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
 	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
-	const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
-	NoteLook(static_cast<float>(StickLook.X) * DegS * DeltaTime, static_cast<float>(StickLook.Y) * DegS * DeltaTime);
+	const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
+	NoteLook(static_cast<float>(StickLook.X) * DegS * LookScale.PadX * DeltaTime, static_cast<float>(StickLook.Y) * DegS * LookScale.PadY * DeltaTime);
 	if (!StickLook.IsNearlyZero() && !(Lock && Lock->IsLocked()))
 	{
-		float YawDeg = static_cast<float>(StickLook.X) * DegS * DeltaTime;
-		float PitchDeg = static_cast<float>(StickLook.Y) * DegS * DeltaTime * LookUpSign;
+		float YawDeg = static_cast<float>(StickLook.X) * DegS * LookScale.PadX * DeltaTime;
+		float PitchDeg = static_cast<float>(StickLook.Y) * DegS * LookScale.PadY * DeltaTime;
 		if (Look) { Look->AssistStick(YawDeg, PitchDeg, FMath::Min(static_cast<float>(StickLook.Size()), 1.f), DeltaTime); }
 		AddLook(YawDeg, PitchDeg);
 	}
@@ -559,7 +552,7 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	{
 		const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
 		const bool bCanAct = !bHalted && !bOfferShown && !bStickLookOff && !IsChoosing() && !(Menus && Menus->IsMenuOpen());
-		Lock->Drive(*this, StickLook, LookUpSign, bCanAct, DeltaTime);
+		Lock->Drive(*this, StickLook, LookScale, bCanAct, DeltaTime);
 	}
 	// Déplacement relatif au lacet de la caméra ; la visée suit la caméra
 	const FRotator View = GetControlRotation();

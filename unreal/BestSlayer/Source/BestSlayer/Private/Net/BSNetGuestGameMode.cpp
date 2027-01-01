@@ -6,6 +6,7 @@
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/BSInputBinder.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -52,7 +53,7 @@ namespace BSNetGuestModeImpl
 	{
 		FEnhancedActionKeyMapping& M = Ctx->MapKey(What, Key);
 		UInputModifierDeadZone* Dead = NewObject<UInputModifierDeadZone>(Ctx);
-		Dead->LowerThreshold = 0.2f;
+		Dead->LowerThreshold = UBSInputBinder::StickDeadZone();
 		Dead->UpperThreshold = 1.f;
 		Dead->Type = EDeadZoneType::Radial;
 		M.Modifiers.Add(Dead);
@@ -219,10 +220,7 @@ void ABSNetGuestController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ABSNetGuestController::ReadLookOptions()
 {
-	const FBSMenuSettings Options = BSMenuDataLoader::LoadSettings();
-	MouseSpeed = Options.MouseSensitivity;
-	StickSpeed = Options.PadSensitivity;
-	UpSign = Options.bInvertY ? -1.f : 1.f;
+	LookScale = BSSettingsModel::LookOf(UBSSettingsSubsystem::Current());
 }
 
 void ABSNetGuestController::ResumeGuestKeys()
@@ -280,14 +278,14 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	UBSHeroLockComponent* Lock = Hero ? Hero->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
 	if (bMay && !bStickLookOff && !GuestTurn.IsNearlyZero() && !(Lock && Lock->IsLocked()))
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * StickSpeed;
-		float YawDeg = static_cast<float>(GuestTurn.X) * DegS * DeltaTime;
-		float PitchDeg = static_cast<float>(GuestTurn.Y) * DegS * DeltaTime * UpSign;
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
+		float YawDeg = static_cast<float>(GuestTurn.X) * DegS * LookScale.PadX * DeltaTime;
+		float PitchDeg = static_cast<float>(GuestTurn.Y) * DegS * LookScale.PadY * DeltaTime;
 		if (Eye) { Eye->AssistStick(YawDeg, PitchDeg, FMath::Min(static_cast<float>(GuestTurn.Size()), 1.f), DeltaTime); }
 		TurnLook(YawDeg, PitchDeg);
 	}
 	// Seul le regard de cet invité tourne : l'hôte ne reçoit que la visée habituelle
-	if (Lock) { Lock->Drive(*this, GuestTurn, UpSign, bMay && !bStickLookOff, DeltaTime); }
+	if (Lock) { Lock->Drive(*this, GuestTurn, LookScale, bMay && !bStickLookOff, DeltaTime); }
 	if (!Guest || !Guest->IsAttached())
 	{
 		Pressed = 0;
@@ -351,9 +349,9 @@ void ABSNetGuestController::OnGuestMouse(const FInputActionValue& Value)
 {
 	if (!MayPlay()) { return; }
 	const FVector2D D = Value.Get<FVector2D>();
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseSpeed;
-	const float YawDeg = static_cast<float>(D.X) * DegPerPx;
-	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * UpSign;
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+	const float YawDeg = static_cast<float>(D.X) * DegPerPx * LookScale.MouseX;
+	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * LookScale.MouseY;
 	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
 	if (!Lock || !Lock->TakeLook(YawDeg, PitchDeg)) { TurnLook(YawDeg, PitchDeg); }
 }
