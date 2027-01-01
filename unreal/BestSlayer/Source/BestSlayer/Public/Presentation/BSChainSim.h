@@ -51,6 +51,8 @@ struct BESTSLAYER_API FBSChainInput
 	bool bTaut = false;
 	/** Le crochet s'est planté : il finit au sol, la chaîne retombe derrière lui. */
 	bool bPlanted = false;
+	/** Le boss est à terre : elle s'affale avec lui, sans fouetter l'air. */
+	bool bCalm = false;
 };
 
 /**

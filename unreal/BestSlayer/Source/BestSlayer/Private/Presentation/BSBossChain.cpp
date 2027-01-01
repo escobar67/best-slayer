@@ -138,6 +138,7 @@ void FBSBossChain::Tick(ABSBossBase& Boss, float Dt)
 		In.bThrown = In.bTaut = true;
 		In.Hook = Foreman->GetWhirlPoint();
 	}
+	In.bCalm = Boss.GetBossState() == EBSBossState::Stunned;
 	Sim.Tick(In, Dt);
 
 	FBSBoneRope Rope;

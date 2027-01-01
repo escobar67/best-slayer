@@ -468,17 +468,19 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 	// Un boss ne s'ouvre que là où il couvre le héros : effacé en entier, le géant disparaissait au corps à corps, et son exécution avec lui
 	constexpr float HoleWider = 1.5f;
 	// La coupe passe juste devant le héros : ce qu'il touche ou qu'il a derrière lui reste plein
-	constexpr float HoleSkinCm = 45.f;
+	constexpr float HoleSkinCm = 25.f;
+	float ShownDepth = HeroDepth;
 	FBSAaaHole Hole = bHero ? FBSAaaHole::Around(Hero, TanHalf, HoleWider) : FBSAaaHole();
 	// Le bond de l'exécution déplace son image, pas sa capsule : le trou suit le corps que l'on voit
 	const ACharacter* Leaper = Cast<ACharacter>(&Pawn);
 	if (const USkeletalMeshComponent* Body = Leaper ? Leaper->GetMesh() : nullptr)
 	{
+		ShownDepth = FMath::Max(ShownDepth, View.Depth(FVector(Body->GetComponentLocation().X, Body->GetComponentLocation().Y, Body->GetComponentLocation().Z + Occlusion.HeroHeightCm * 0.5)));
 		FBSAaaScreenBox Seen;
 		const FVector Low = Body->Bounds.Origin - FVector(0, 0, Occlusion.HeroHeightCm * 0.5);
 		if (FBSAaaScreenBox::Of(View, Low, Occlusion.HeroHeightCm, Occlusion.HeroWidthCm, TanHalf, Seen)) { Hole = FBSAaaHole::Around(Seen, TanHalf, HoleWider); }
 	}
-	Hole.Depth = HeroDepth - HoleSkinCm;
+	Hole.Depth = ShownDepth - HoleSkinCm;
 	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
 	{
 		ABSBossBase* Boss = *It;

@@ -1,6 +1,7 @@
 // Chaîne du Contremaître (Presentation/BSChainSim) : elle pend, traîne, se lance avec ses propres maillons et revient.
 // Cloud : unreal/tools/cloud-tests/run.sh depouilles.
 
+#include <cstdio>
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
 #include "Presentation/BSChainSim.h"
@@ -71,6 +72,34 @@ BS_TEST(FBSChainHangTest, "BestSlayer.Presentation.Chain.HangsAndTrails")
 	In.Hand = FVector(3000, 2000, 600);
 	Sim.Tick(In, 1.f / 60.f);
 	BS_NEAR("remise sous le poing", Sim.GetJoints().Last().X, 3000.0, 5.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSChainCalmTest, "BestSlayer.Presentation.Chain.NeFouettePasBossATerre")
+{
+	using namespace BSChainSimTestKit;
+	// Le poing s'abat en un tiers de seconde, puis un coup le soulève : le crochet ne monte jamais au-dessus de lui
+	const auto Highest = [](bool bCalm)
+	{
+		FBSChainSim Sim;
+		if (!Make(Sim)) { return 1.0e6; }
+		FBSChainInput In;
+		In.Hand = FVector(0, 0, 515);
+		for (int32 I = 0; I < 60; ++I) { Sim.Tick(In, 1.f / 60.f); }
+		In.bCalm = bCalm;
+		double Top = -1.0e6;
+		for (int32 I = 0; I < 120; ++I)
+		{
+			if (I < 20) { In.Hand = In.Hand + FVector(14, 0, -20); }
+			else if (I >= 50 && I < 56) { In.Hand = In.Hand + FVector(18, 0, 30); }
+			else if (I >= 60 && I < 78) { In.Hand = In.Hand + FVector(-6, 0, -10); }
+			Sim.Tick(In, 1.f / 60.f);
+			if (I > 20) { Top = FMath::Max(Top, Sim.GetJoints().Last().Z); }
+		}
+		return Top;
+	};
+	std::printf("  crochet au plus haut : %.0f cm, a terre %.0f cm\n", Highest(false), Highest(true));
+	BS_TRUE("le crochet reste près du sol", Highest(true) < 120.0);
 	BS_PASS;
 }
 
