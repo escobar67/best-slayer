@@ -467,8 +467,8 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 	}
 	// Un boss ne s'ouvre que là où il couvre le héros : effacé en entier, le géant disparaissait au corps à corps, et son exécution avec lui
 	constexpr float HoleWider = 1.5f;
-	// La coupe passe juste devant le héros : ce qu'il touche ou qu'il a derrière lui reste plein
-	constexpr float HoleSkinCm = 25.f;
+	// La coupe passe juste derrière le héros : casque penché et cape compris, rien ne reste posé sur lui ; ce qu'il frappe est bien plus loin
+	constexpr float HoleBehindCm = 20.f;
 	float ShownDepth = HeroDepth;
 	FBSAaaHole Hole = bHero ? FBSAaaHole::Around(Hero, TanHalf, HoleWider) : FBSAaaHole();
 	// Le bond de l'exécution déplace son image, pas sa capsule : le trou suit le corps que l'on voit
@@ -480,7 +480,7 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 		const FVector Low = Body->Bounds.Origin - FVector(0, 0, Occlusion.HeroHeightCm * 0.5);
 		if (FBSAaaScreenBox::Of(View, Low, Occlusion.HeroHeightCm, Occlusion.HeroWidthCm, TanHalf, Seen)) { Hole = FBSAaaHole::Around(Seen, TanHalf, HoleWider); }
 	}
-	Hole.Depth = ShownDepth - HoleSkinCm;
+	Hole.Depth = ShownDepth + HoleBehindCm;
 	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
 	{
 		ABSBossBase* Boss = *It;

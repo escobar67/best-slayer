@@ -7,9 +7,11 @@ namespace BSChainSimDetail
 	constexpr int32 PathSteps = 48;
 	/** En dessous de cette vitesse, ce qui touche le sol y reste (cm/s). */
 	constexpr double StickCmS = 60.0;
-	/** Chaîne d'un boss à terre : freinée, et jamais plus vive que sa propre chute (cm/s). */
+	/** Chaîne d'un boss à terre : freinée de côté et vers le haut (cm/s au plus) ; sa chute reste libre, le fer pèse. */
 	constexpr double CalmDrag = 1.5;
 	constexpr double CalmCmS = 450.0;
+	/** Elle s'abat avec lui. */
+	constexpr double CalmPull = 2.0;
 
 	double Smooth(double T)
 	{
@@ -178,10 +180,11 @@ void FBSChainSim::Substep(const FVector& Hand, const FBSChainInput& In, double D
 {
 	using namespace BSChainSimDetail;
 	const TArray<FVector> Was = Joints;
-	const double Keep = FMath::Exp(-4.0 * (In.bCalm ? FMath::Max(Drag, CalmDrag) : Drag) * Dt);
+	const double Keep = FMath::Exp(-4.0 * Drag * Dt);
+	const double Aside = In.bCalm ? FMath::Exp(-4.0 * FMath::Max(Drag, CalmDrag) * Dt) : Keep;
 	for (int32 I = 1; I < Joints.Num(); ++I)
 	{
-		Speed[I] = Speed[I] * Keep + ChainDown * (GravityCm * Dt);
+		Speed[I] = FVector(Speed[I].X * Aside, Speed[I].Y * Aside, Speed[I].Z * (Speed[I].Z > 0.0 ? Aside : Keep)) + ChainDown * (GravityCm * (In.bCalm ? CalmPull : 1.0) * Dt);
 		Joints[I] = Joints[I] + Speed[I] * Dt;
 	}
 	Joints[0] = Hand;
@@ -230,8 +233,8 @@ void FBSChainSim::Substep(const FVector& Hand, const FBSChainInput& In, double D
 		if (In.bCalm)
 		{
 			// Le poing qui s'abat ou se relève d'un coup la tire sans la lancer vers le ciel
-			Speed[I] = Speed[I].GetSafeNormal() * FMath::Min(Speed[I].Size(), CalmCmS);
-			Speed[I].Z = FMath::Min(Speed[I].Z, 0.0);
+			const FVector Across = FVector(Speed[I].X, Speed[I].Y, 0.0);
+			Speed[I] = Across.GetSafeNormal() * FMath::Min(Across.Size(), CalmCmS) + FVector(0.0, 0.0, FMath::Min(Speed[I].Z, 0.0));
 		}
 		if ((Down & (1 << I)) != 0)
 		{

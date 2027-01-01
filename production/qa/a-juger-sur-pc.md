@@ -150,6 +150,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P135 | Boss au contact, puis étourdi et exécuté | son corps reste plein, ouvert seulement autour du héros ; héros entier, peu de ciel ; l'image ne saute pas quand il se relève | Q-136, Q-137 |
 | P137 | Contremaître étourdi, puis exécuté | on voit tout de suite qu'il est à terre ; le marteau ne cache ni le héros ni le coup ; le morceau de vie perdu se remarque | Q-138 |
 | P138 | Combat du Contremaître : chaîne lancée, pilon, puis exécution | il ne disparaît jamais pendant ses attaques à la chaîne ; le héros se voit dans la poussière du pilon et pendant tout son bond, pieds compris | Q-139 |
+| P139 | Exécution du Contremaître et pilon de près | le héros reste en couleurs, sans points ni gris sur lui ; sa lame se distingue de lui ; le crochet touche le sol quand le boss tombe | Q-140 |
 | P136 | Ciel de la Fonderie, caméra levée | aucune cassure droite dans les nuages ; la lune garde sa place | |
 
 ## Ensuite

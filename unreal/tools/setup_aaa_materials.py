@@ -249,10 +249,10 @@ q = fmod(q, 4.0);
 float2 lo = fmod(q, 2.0);
 float2 hi = floor(q * 0.5);
 float b = 4.0 * (2.0 * abs(lo.x - lo.y) + lo.y) + (2.0 * abs(hi.x - hi.y) + hi.y);
-// Ouvert autour du héros seulement, bord fondu : même formule que FBSAaaHole::OpenAt
+// Ouvert autour du héros seulement, bord net (fondu, sa trame se posait sur le héros) : même formule que FBSAaaHole::OpenAt
 float3 p = float3(dot(Pos, View.ViewRight), dot(Pos, View.ViewUp), dot(Pos, View.ViewForward));
 float2 s = (p.xy / max(p.z, 1.0) - float2(HoleX, HoleY)) / max(float2(HoleW, HoleH), 0.0001);
-float here = Veil * (1.0 - smoothstep(0.85, 1.1, length(s))) * (p.z > HoleZ ? 0.0 : 1.0);
+float here = Veil * (1.0 - smoothstep(0.97, 1.0, length(s))) * (p.z > HoleZ ? 0.0 : 1.0);
 return saturate(1.0 - here) > (b + 0.5) / 16.0 ? 1.0 : 0.0;
 #endif
 """
