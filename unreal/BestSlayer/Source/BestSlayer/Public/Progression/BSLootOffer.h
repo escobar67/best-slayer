@@ -106,7 +106,7 @@ namespace BSLootOffer
 
 	/** Carte qui change la façon de jouer : elle porte un effet, pas seulement des pourcentages. */
 	BESTSLAYER_API bool ChangesPlay(const FBSItemDef& Item);
-	/** Sans carte à effet, l'une des cartes ordinaires cède sa place à la moins rare qui en porte un ; tirage dans le flux de l'offre. */
+	/** Sans carte à effet, la moins rare des cartes ordinaires cède sa place à la moins rare qui en porte un ; tirage sur une copie du flux de l'offre. */
 	BESTSLAYER_API TArray<FString> EnsureTurning(FBSGameRng& Rng, const TArray<FString>& Offer, const TArray<FBSItemDef>& Items, const FBSInventory& Owned);
 
 	/**

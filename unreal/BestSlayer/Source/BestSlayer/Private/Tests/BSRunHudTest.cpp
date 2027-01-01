@@ -719,16 +719,15 @@ BS_TEST(FBSRunHudLookTest, "BestSlayer.Interface.CardSaysWhatChanges")
 	// Les cas serrés, aux trois formats : rien ne déborde, avec la phrase au-dessus de la jauge ou au bas de l'image
 	for (const float Width : {1440.f, 1920.f, 2520.f})
 	{
-		const FString Tail = Width < 1500.f ? TEXT("_4_3") : Width > 2000.f ? TEXT("_21_9") : TEXT("");
 		FPlay Dawn(TEXT("fantassin"), {TEXT("puissance_commun"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});
 		FBSRunOfferView V = Offer(Dawn, {TEXT("canalisation_super_rare"), TEXT("recall_rust_marks_epique"), TEXT("puissance_rare")});
 		FRecorder C(Width);
 		BSRunOfferBoard::Paint(C, V);
-		BS_TRUE("offre lisible", Fault(C, *(FString(TEXT("offre_builds_apres")) + Tail)).IsEmpty());
+		BS_TRUE("offre lisible", Fault(C, Width < 1500.f ? "offre_builds_apres_4_3" : (Width > 2000.f ? "offre_builds_apres_21_9" : "offre_builds_apres")).IsEmpty());
 		for (FBSRunOfferExtra& E : V.Extras) { E.Look = FString(); }
 		FRecorder Old(Width);
 		BSRunOfferBoard::Paint(Old, V);
-		BS_TRUE("offre d'avant lisible", Fault(Old, *(FString(TEXT("offre_builds_avant")) + Tail)).IsEmpty());
+		BS_TRUE("offre d'avant lisible", Fault(Old, Width < 1500.f ? "offre_builds_avant_4_3" : (Width > 2000.f ? "offre_builds_avant_21_9" : "offre_builds_avant")).IsEmpty());
 	}
 	BS_PASS;
 }

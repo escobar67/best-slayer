@@ -1007,11 +1007,11 @@
 		},
 		"geste_aube": {
 			"points": 1.35, "on": "finisher", "cooldown": 0.4,
-			"shape": "line", "at": "hero", "length": 7, "half_width": 1.1, "damage": 17, "knockback": 2
+			"shape": "line", "at": "hero", "length": 7, "half_width": 1.1, "damage": 15, "knockback": 2
 		},
 		"geste_couronne": {
 			"points": 1.75, "on": "finisher", "cooldown": 0.4,
-			"shape": "back", "at": "blow", "half_width": 1.0, "damage": 9, "delay": 0.2
+			"shape": "back", "at": "blow", "half_width": 1.0, "damage": 10, "delay": 0.2
 		},
 		"geste_muraille": {
 			"points": 1.2, "on": "finisher", "cooldown": 0.4,

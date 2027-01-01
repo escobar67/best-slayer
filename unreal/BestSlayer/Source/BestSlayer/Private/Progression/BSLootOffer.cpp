@@ -230,8 +230,12 @@ TArray<FString> BSLootOffer::EnsureTurning(FBSGameRng& Rng, const TArray<FString
 		(Card->IsKitItem() ? Kit : Plain).Add(i);
 	}
 	// L'augment du héros reste, tant qu'une autre carte peut céder sa place
-	const TArray<int32>& Places = Plain.Num() > 0 ? Plain : Kit;
+	TArray<int32> Places = Plain.Num() > 0 ? Plain : Kit;
 	if (Places.Num() == 0) { return Offer; }
+	// La moins rare cède : la meilleure carte de l'offre n'est jamais perdue
+	int32 Cheapest = 99;
+	for (const int32 i : Places) { Cheapest = FMath::Min(Cheapest, FindIn(Items, Offer[i])->RarityRank()); }
+	Places.RemoveAll([&](int32 i) { return FindIn(Items, Offer[i])->RarityRank() != Cheapest; });
 	const int32 Place = Places[Rng.PickIndex(Places.Num())];
 	TArray<int32> Candidates = Available(Items, Owned, Without(Offer, Place));
 	const int32 Floor = FindIn(Items, Offer[Place])->RarityRank(); // jamais moins rare que la carte remplacée
@@ -283,7 +287,12 @@ TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const
 	TArray<FString> Ids = Generate(*Rng, Weights, Items, Request.Inventory, Request.Count, Catalog.FindAffinity(Request.HeroId));
 	Ids = EnsureKitCard(*Rng, Ids, Items, Request.Inventory, Tuning.KitOfferChance);
 	Ids = ApplyPity(*Rng, Ids, Items, Request.Inventory, Request.PityMisses, Tuning.PityAfterOffers);
-	if (Request.bTurning) { Ids = EnsureTurning(*Rng, Ids, Items, Request.Inventory); }
+	if (Request.bTurning)
+	{
+		// Sur une copie du flux : la règle ne décale aucun tirage suivant de la partie
+		FBSGameRng Aside = *Rng;
+		Ids = EnsureTurning(Aside, Ids, Items, Request.Inventory);
+	}
 
 	const auto AddUnique = [&]()
 	{
