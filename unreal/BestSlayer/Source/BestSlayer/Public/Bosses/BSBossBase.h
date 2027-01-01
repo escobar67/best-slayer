@@ -160,7 +160,7 @@ public:
 	bool bRareStagger = false;
 
 	/** Jauge de déséquilibre, de 0 à 1 (coop : montrée aux invités). */
-	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetValue() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
+	float GetStaggerRatio() const { return Stagger.GetThreshold() > 0.f ? FMath::Clamp(Stagger.GetShown() / Stagger.GetThreshold(), 0.f, 1.f) : 0.f; }
 
 	/** Où en est l'exécution de l'étourdissement en cours, et qui la fait (nul : personne). */
 	EBSExecutionStep GetExecutionStep() const { return Execution.GetStep(); }

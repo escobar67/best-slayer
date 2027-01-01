@@ -149,6 +149,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P133 | Chaque éveil et l'Arcaniste, pour soi et chez un allié | la forme se reconnaît en une seconde ; la lame de l'Aube tient dans la main du nouveau Fantassin ; cornes de Sévère à leur place pendant les coups | Q-134 |
 | P134 | Cartes après le niveau 9, puis bilan de fin | la phrase se lit sans s'arrêter ; les chiffres du bilan paraissent justes | Q-135 |
 | P135 | Boss au contact, puis étourdi et exécuté | son corps reste plein, ouvert seulement autour du héros ; héros entier, peu de ciel ; l'image ne saute pas quand il se relève | Q-136, Q-137 |
+| P137 | Contremaître étourdi, puis exécuté | on voit tout de suite qu'il est à terre ; le marteau ne cache ni le héros ni le coup ; le morceau de vie perdu se remarque | Q-138 |
 | P136 | Ciel de la Fonderie, caméra levée | aucune cassure droite dans les nuages ; la lune garde sa place | |
 
 ## Ensuite
