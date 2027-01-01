@@ -222,6 +222,10 @@ void UBSRosterPresenter::HandleDemain9(const FBSDemain9EventInfo& DemainEvent)
 	case EBSDemain9EventKind::ChargeCancel:
 	case EBSDemain9EventKind::DiveEnd: Animator->OnReleased(); break;
 	case EBSDemain9EventKind::UltimateLand:
+		// Elle se repose sur ses appuis : sans ce geste, elle passait du coup à l'attente en une image
+		Animator->OnReleased(true);
+		Animator->OnMove(EBSRosterAnim::DiveLand);
+		break;
 	case EBSDemain9EventKind::UltimateCancel: Animator->OnReleased(true); break;
 	default: break;
 	}
@@ -236,7 +240,7 @@ void UBSRosterPresenter::HandleBreche(const FBSBrecheEventInfo& BrecheEvent)
 	}
 	switch (BrecheEvent.Kind)
 	{
-	case EBSBrecheEventKind::SwingStart: Swing(BrecheEvent.Step, false, Breche->GetKit().GetRunner().Phases); break;
+	case EBSBrecheEventKind::SwingStart: Swing(BrecheEvent.Step, false, Breche->GetKit().GetRunner().Phases); PropOpenS = 0.45f; break;
 	case EBSBrecheEventKind::GuardOpen: Animator->OnMove(EBSRosterAnim::Skill); break;
 	case EBSBrecheEventKind::SkillThrow: Animator->OnMove(EBSRosterAnim::SkillAlt); break;
 	case EBSBrecheEventKind::RamStart:
@@ -259,11 +263,11 @@ void UBSRosterPresenter::HandleBreche(const FBSBrecheEventInfo& BrecheEvent)
 		}
 		break;
 	case EBSBrecheEventKind::ChargeStart: Animator->OnMove(EBSRosterAnim::Charge); break;
-	case EBSBrecheEventKind::Push: Animator->OnMove(EBSRosterAnim::ChargeRelease); break;
+	case EBSBrecheEventKind::Push: Animator->OnMove(EBSRosterAnim::ChargeRelease); PropOpenS = 0.5f; break;
 	case EBSBrecheEventKind::Leap: Animator->OnMove(EBSRosterAnim::JumpCancel); break;
 	case EBSBrecheEventKind::Jump: Animator->OnMove(EBSRosterAnim::Jump); break;
 	case EBSBrecheEventKind::PlungeStart: Animator->OnMove(EBSRosterAnim::Plunge); break;
-	case EBSBrecheEventKind::PlungeLand: Animator->OnMove(EBSRosterAnim::PlungeLand); break;
+	case EBSBrecheEventKind::PlungeLand: Animator->OnMove(EBSRosterAnim::PlungeLand); PropOpenS = 0.6f; break;
 	case EBSBrecheEventKind::UltWindup: Animator->OnMove(EBSRosterAnim::UltWindup, BrecheEvent.DurationS > 0.f ? BrecheEvent.DurationS : -1.f); break;
 	case EBSBrecheEventKind::UltRelease: Animator->OnMove(EBSRosterAnim::Ultimate); break;
 	case EBSBrecheEventKind::ChargeCancel:
@@ -489,6 +493,9 @@ void UBSRosterPresenter::TickProps()
 		const bool bRuns = Living && Living->Input.bGround && Living->Input.Kind == EBSBodyClip::Loco && Spread >= 1.f;
 		const float CarryTo = bRuns ? static_cast<float>(RunCm / FMath::Max(Living->Setup->Config.Gait.RefSpeedMS * 100.0, 1.0)) : 0.f;
 		PropCarry = FMath::FInterpTo(PropCarry, CarryTo, Body->GetWorld()->GetDeltaSeconds(), 9.f);
+		// Vus de dos, les remparts cachaient les poings : ils s'ouvrent vite sur le coup et reviennent sans hâte
+		PropOpenS = FMath::Max(PropOpenS - Body->GetWorld()->GetDeltaSeconds(), 0.f);
+		PropOpen = FMath::FInterpTo(PropOpen, PropOpenS > 0.f ? 1.f : 0.f, Body->GetWorld()->GetDeltaSeconds(), PropOpenS > 0.f ? 24.f : 7.f);
 		const double Feet = Body->GetActorLocation().Z - Body->GetSimpleCollisionHalfHeight();
 		const FVector Ahead = Body->GetActorForwardVector().GetSafeNormal2D();
 		const FVector Right(-Ahead.Y, Ahead.X, 0.0);
@@ -515,6 +522,8 @@ void UBSRosterPresenter::TickProps()
 			PropHeld[Side] = FMath::FInterpTo(PropHeld[Side], bFlying ? 0.f : 1.f, Body->GetWorld()->GetDeltaSeconds(), 14.f);
 			const float Lead = Living ? PropCarry * PropHeld[Side] : 0.f;
 			if (Living) { At += Ahead * (Living->Setup->Config.CarryForwardM * 100.0 * Lead); }
+			const double Hand = FVector::DotProduct(At - Body->GetActorLocation(), Right) < 0.0 ? -1.0 : 1.0;
+			At += (Right * (Hand * 42.0) + FVector(0.0, 0.0, 10.0)) * static_cast<double>(PropOpen * PropHeld[Side] * Spread);
 			const float Bow = Living ? -Living->Setup->Config.CarryPitchDeg * Lead : 0.f;
 			PlaceProp(Side, At, FRotator(Bow, static_cast<float>(Body->GetActorRotation().Yaw) + Spin, Roll), Stature);
 		}

@@ -2214,18 +2214,18 @@ namespace BSVfxRecipes
 			Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 1.5f), Hand, F + UpZ * 0.4, Mix(R.Body, R.Core, 0.3f));
 			return;
 		}
-		// Les deux bras s'abattent : une flamme par main, chassée vers la cible, qui laisse voir les mains
+		// Les deux bras s'abattent : une flamme par main, née devant elle et chassée vers la cible : de dos, les bras se lisent
 		const FVector Chest = Feet + UpZ * (S.N(TEXT("aaa.split_cast.height")) * CmPerM);
 		const FVector Side = Yaw(F, 90.f);
 		for (int32 K = -1; K <= 1; K += 2)
 		{
 			const FVector Out = Side * static_cast<float>(K);
 			const FVector Hand = Chest + Out * (S.N(TEXT("aaa.split_cast.reach")) * CmPerM);
-			Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")) * 0.8f, 0.12f * Cfg.SevereHeavy.Girth, 0.24f, 1.7f, F * 1.3 + Out * 0.3);
+			Tongue(Sim, R, Hand - UpZ * 20.0 + F * 70.0, S.N(TEXT("aaa.split_cast.flame_height")) * 0.5f, 0.09f * Cfg.SevereHeavy.Girth, 0.18f, 1.4f, F * 1.8 + Out * 0.2);
 			Sim.Burst(Cfg.Bursts.Embers, Emit(6.f, 1.6f), Hand, F + Out * 0.35 + UpZ * 0.3, Mix(R.Body, R.Core, 0.3f));
 		}
-		Flare(Sim, Cfg, Chest + F * 60.0, R.Core, S.N(TEXT("aaa.split_cast.flare_size")) * 0.75f);
-		if (Cfg.SevereHeavy.Body > 0.f) { SevereBody(Sim, Cfg, Chest + F * 90.0, F, 1.1f); }
+		Flare(Sim, Cfg, Chest + F * 130.0, R.Core, S.N(TEXT("aaa.split_cast.flare_size")) * 0.6f);
+		if (Cfg.SevereHeavy.Body > 0.f) { SevereBody(Sim, Cfg, Chest + F * 150.0, F, 0.75f); }
 	}
 
 	void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir)
@@ -2758,7 +2758,7 @@ namespace BSVfxRecipes
 		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("aaa.wave.motes")), 1.2f), Front + UpZ * 60.0, UpZ, Cfg.Gem);
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("aaa.wave.debris")), 0.9f), Center + UpZ * 30.0, UpZ + F * 0.5, R.Dust);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("aaa.wave.dust")), 1.f + P, 0.5f + R1M * 0.1f, 1.f, 0.8f, RadiusCm * 0.4f), Center + UpZ * 15.0, UpZ + F, R.Dust);
-		if (Soft >= 1.f) { Flare(Sim, Cfg, Center + UpZ * 80.0, Mix(R.Body, Cfg.Gem, 0.5f), S.N(TEXT("aaa.wave.flare_size")) * (0.5f + P * 0.35f)); }
+		if (Soft >= 1.f) { Flare(Sim, Cfg, Front + UpZ * 80.0, Mix(R.Body, Cfg.Gem, 0.5f), S.N(TEXT("aaa.wave.flare_size")) * (0.5f + P * 0.35f)); }
 		Light(Sim, Center + UpZ * 100.0, R.Body, S.N(TEXT("aaa.wave.light_energy")) * FMath::Lerp(0.7f, 1.3f, P), RadiusCm * 2.f, 0.3f);
 	}
 
@@ -3309,7 +3309,7 @@ namespace BSVfxRecipes
 		B.Dir = F;
 		B.R0 = B.R1 = S.N(TEXT("aaa.kick.radius")) * CmPerM * K;
 		B.HalfDeg = S.N(TEXT("aaa.kick.half_deg")) * K;
-		B.WidthCm = S.N(TEXT("aaa.kick.width")) * CmPerM * K * Cfg.DemainHeavy.Girth;
+		B.WidthCm = S.N(TEXT("aaa.kick.width")) * CmPerM * K * Cfg.DemainHeavy.Girth * (bFinisher ? 1.f : 0.6f); // coups légers : plus fin que la jambe qui frappe
 		B.ThickCm = S.N(TEXT("aaa.kick.thickness")) * CmPerM * K * Cfg.DemainHeavy.Girth;
 		B.Side = Step % 2 == 0 ? 1.f : -1.f;
 		B.TiltDeg = S.N(FString(TEXT("aaa.kick.tilt_deg.")) + I);

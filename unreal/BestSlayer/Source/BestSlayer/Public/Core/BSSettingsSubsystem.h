@@ -139,14 +139,18 @@ private:
 	void HandleChanged(EBSSettingsPart Part);
 	void HandleResized(FViewport* Viewport, uint32 Unused);
 	void HandleFullscreen(bool bFullscreen);
-	/** Le jeu tient sa fenêtre : ni éditeur, ni serveur, ni partie automatique. */
+	/** Le jeu tient son image : ni serveur, ni partie automatique. Vrai aussi dans le Play de l'éditeur, qui retrouve la sienne à l'arrêt. */
+	static bool OwnsImage();
+	/** Le jeu tient en plus sa fenêtre et GameUserSettings.ini : jamais dans l'éditeur. */
 	static bool OwnsWindow();
+	/** Pose AppliedScale, sans refaire le reste de la qualité ni écrire de fichier. */
+	void ApplyScale() const;
 	static FIntPoint WindowSize();
 	/** Touches ou clavier changés : ce qui en est gardé est refait. */
 	void RefreshKeys();
 	void ApplyVideo();
 	/** Les options vidéo du joueur sont déjà celles d'Unreal. */
 	bool IsVideoApplied() const;
-	/** Réglages d'image qu'Unreal ne garde pas : lissage, lueur, ombres de contact. */
+	/** Réglages d'image qu'Unreal ne garde pas : lissage, lueur, ombres de contact, luminosité, netteté, flou. */
 	void ApplyRendering() const;
 };

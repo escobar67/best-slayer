@@ -22,6 +22,7 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.Interface, G.Interface);
 		Link(M.bMono, G.bMono);
 		Link(M.bNight, G.bNight);
+		Link(M.bBackgroundSound, G.bBackgroundSound);
 		Link(M.WindowMode, G.WindowMode);
 		Link(M.bVSync, G.bVSync);
 		Link(M.FpsLimit, G.FpsCap);
@@ -42,7 +43,10 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.bPhotosensitive, G.bPhotosensitive);
 		Link(M.MouseSensitivity, G.MouseSensitivity);
 		Link(M.PadSensitivity, G.PadSensitivity);
+		Link(M.VerticalLook, G.VerticalLook);
 		Link(M.bInvertY, G.bInvertY);
+		Link(M.bInvertX, G.bInvertX);
+		Link(M.StickDeadZone, G.StickDeadZone);
 		Link(M.bAimAssist, G.bAimAssist);
 		Link(M.LockMode, G.LockMode);
 		Link(M.bLockNext, G.bLockNext);
@@ -64,6 +68,13 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.bAmbientOcclusion, G.bAmbientOcclusion);
 		Link(M.Shadows, G.Shadows);
 		Link(M.EffectsQuality, G.Effects);
+		Link(M.Textures, G.Textures);
+		Link(M.ViewDistance, G.ViewDistance);
+		Link(M.Reflections, G.Reflections);
+		Link(M.GlobalLight, G.GlobalLight);
+		Link(M.Sharpness, G.Sharpness);
+		Link(M.bMotionBlur, G.bMotionBlur);
+		Link(M.bShowFps, G.bShowFps);
 		Link(M.ScreenShake, G.ScreenShake);
 		Link(M.Vibration, G.Vibration);
 	}
@@ -196,6 +207,8 @@ FBSGameSettings BSCoreMenuBridge::FromMenu(const FBSMenuSettings& Menu, const FB
 	BSCoreMenuBridgeDetail::Pair(Menu, Out, BSCoreMenuBridgeDetail::FToGame());
 	return Out;
 }
+
+FBSLookScale BSCoreMenuBridge::LookOf(const FBSMenuSettings& Menu) { return BSSettingsModel::LookOf(FromMenu(Menu, FBSGameSettings())); }
 
 FBSGameSettings BSCoreMenuBridge::Merge(const FBSMenuSettings& Menu, const FBSMenuSettings& Seen, const FBSGameSettings& Base)
 {

@@ -287,6 +287,18 @@ FBSSaveValue BSSettingsModel::Get(const FBSGameSettings& S, const std::string& K
 	return Slash == std::string::npos ? FBSSaveValue() : Root[Key.substr(0, Slash)][Key.substr(Slash + 1)];
 }
 
+FBSLookScale BSSettingsModel::LookOf(const FBSGameSettings& S)
+{
+	const double X = S.bInvertX ? -1.0 : 1.0;
+	const double Y = S.VerticalLook * (S.bInvertY ? -1.0 : 1.0);
+	FBSLookScale Out;
+	Out.MouseX = static_cast<float>(S.MouseSensitivity * X);
+	Out.MouseY = static_cast<float>(S.MouseSensitivity * Y);
+	Out.PadX = static_cast<float>(S.PadSensitivity * X);
+	Out.PadY = static_cast<float>(S.PadSensitivity * Y);
+	return Out;
+}
+
 double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines)
 {
 	if (bNative)

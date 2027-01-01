@@ -82,6 +82,7 @@ FBSMenuMachine BSCoreMenuBridge::MachineFor(const UBSSettingsSubsystem& Owner)
 	FBSMenuMachine Out;
 	Out.WindowLines = BSMachine::WindowLines(Reading.ScreenLines);
 	Out.bRays = Reading.bRays;
+	Out.bWindow = !GIsEditor;
 	if (Reading.Gpu >= 0.f)
 	{
 		Out.Bench = BS_SAY("Carte : %d. Processeur : %d. Une RTX 3070 fait environ 500.", FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));

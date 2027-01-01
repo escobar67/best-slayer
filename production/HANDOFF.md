@@ -25,6 +25,13 @@
   (os remis au repère du jeu, 53 gestes recalés, poing fermé sur l'épée, lames contre le dos, lueur des fissures), masque de matières recuit, `etoffes.json > fantassin > waiting` : ni os
   ni simulation de cape, bras gauche libre. Preuves : `production/qa/evidence/unreal-fantassin-sans-cape-2026-12-31/`. **Jamais compilé MSVC ni vu en jeu : P120.**
   Reste : modeler la cape sur ce corps (mode d'emploi : `unreal/README.md`) ; la part Fantassin de la PR 588 (ancienne cape) devient caduque ; portraits et splash montrent encore la cape.
+- 2026-12-31, soir (Claude, fil « Ajouter les réglages du menu Échap », PR posée sur la 582) : **options au complet, et qui agissent dans le Play de l'éditeur.**
+  Sensibilité et luminosité existaient, mais l'image ne changeait pas en jouant depuis l'éditeur, et Échap y arrêtait la partie. Décisions S-34 à S-37.
+  Nouveaux : textures, décor lointain, éclairage, reflets, netteté, flou, compteur d'images/s, témoins de luminosité, vitesse verticale, axe horizontal, zone morte, son en arrière-plan.
+  En partie, le panneau se range à gauche et laisse voir le jeu. Deux relecteurs neufs : 6/10 puis 6,5/10 ; corrections de la seconde pas renotées.
+  Images : `production/qa/evidence/unreal-options-2026-12-31/` (interface dessinée au cloud sur une vraie capture du jeu). Témoins refaits par `unreal/tools/temoins_luminosite.py`.
+  Restent : DLSS/FSR, HDR, choix du moniteur, « Garder cet affichage ? » après un changement de fenêtre, libellés trop petits à 150 %.
+  **Jamais compilé avec MSVC ni vu en jeu : P101 à P104.**
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,

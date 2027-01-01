@@ -207,6 +207,9 @@ private:
 	float BrecheEdgeFlash = 1.f;
 	/** Brèche : coup du combo en cours, temps depuis son départ, poings à l'image d'avant et leur vitesse (cm/s). */
 	int32 BrecheStep = -1;
+	/** Poussée ou chute : les poings éclatent à l'image suivante, une fois la pose de frappe prise. */
+	bool bBrecheSlam = false;
+	FVector BrecheSlamDir = FVector::ZeroVector;
 	float BrecheSwingS = 0.f;
 	FVector BrecheFistAt[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	double BrecheFistSpeed[2] = {0.0, 0.0};

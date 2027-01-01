@@ -55,3 +55,27 @@ private:
 	void Judge(float Mean, float BudgetS, float Span);
 	void Restart(float InRest);
 };
+
+/** Images par seconde affichées au joueur : moyenne d'une demi-seconde, pour un chiffre qui se lit. Logique pure. */
+struct FBSFrameRate
+{
+	/** Une image de RealDt secondes. Une coupure (chargement, point d'arrêt) repart de zéro. */
+	void Add(float RealDt)
+	{
+		if (RealDt <= 0.f) { return; }
+		if (RealDt > 1.f) { Sum = 0.f; Count = 0; return; }
+		Sum += RealDt;
+		++Count;
+		if (Sum < 0.5f) { return; }
+		Fps = FMath::RoundToInt(static_cast<float>(Count) / Sum);
+		Sum = 0.f;
+		Count = 0;
+	}
+	/** 0 : pas encore mesuré. */
+	int32 GetFps() const { return Fps; }
+
+private:
+	float Sum = 0.f;
+	int32 Count = 0;
+	int32 Fps = 0;
+};

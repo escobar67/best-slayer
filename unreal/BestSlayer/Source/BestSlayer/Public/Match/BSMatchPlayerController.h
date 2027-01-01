@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/BSHoldLatch.h"
+#include "Core/BSSettingsModel.h"
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
@@ -52,7 +53,7 @@ public:
 	/** Arène choisie, sinon celle où la partie est posée. */
 	FString GetChosenArena() const;
 	/** Options du joueur : sensibilité de la souris et du stick, axe vertical inversé. */
-	void SetLookOptions(float Mouse, float Pad, bool bInvertY);
+	void SetLookOptions(const FBSLookScale& Scale) { LookScale = Scale; }
 
 	/**
 	 * Ce que la main du joueur a demandé au regard depuis la dernière lecture (degrés, sans signe : lacet, tangage). La
@@ -146,9 +147,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> QuitAction;
 
 	/** Réglages du regard choisis dans les Options. */
-	float MouseScale = 1.f;
-	float PadScale = 1.f;
-	float LookUpSign = 1.f;
+	FBSLookScale LookScale;
 	bool bStartMenu = false;
 	EConfirm Armed = EConfirm::None;
 	double ArmedAt = 0.0;
