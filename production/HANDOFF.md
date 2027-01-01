@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
+  `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
+  Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.
 - 2026-12-31, soir (Claude, fil « Ajouter les réglages du menu Échap », PR posée sur la 582) : **options au complet, et qui agissent dans le Play de l'éditeur.**
   Sensibilité et luminosité existaient, mais l'image ne changeait pas en jouant depuis l'éditeur, et Échap y arrêtait la partie. Décisions S-34 à S-37.
   Nouveaux : textures, décor lointain, éclairage, reflets, netteté, flou, compteur d'images/s, témoins de luminosité, vitesse verticale, axe horizontal, zone morte, son en arrière-plan.

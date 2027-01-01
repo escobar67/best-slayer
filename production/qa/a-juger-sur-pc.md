@@ -141,6 +141,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P102 | Play, Options : luminosité à 70 puis 140 %, qualité Basse puis Haute, finesse 50 %, netteté 100 %, textures Basses, flou ; puis arrêter le Play | chaque réglage se voit derrière le menu ; la luminosité ne change pas la couleur du menu lui-même ; après l'arrêt, l'éditeur a son image d'avant ; noter la durée du premier changement de qualité (shaders) | S-34 |
 | P103 | Options, Écran : témoins de luminosité sur l'écran réel ; compteur d'images pendant une vague et un boss | à 100 %, Faucheur deviné, Pétard invisible ; le compteur ne couvre rien du HUD et suit `stat fps` | S-36 |
 | P104 | Souris à 50 puis 200 %, vitesse verticale, deux axes inversés, zone morte des sticks à 5 puis 40 % ; Alt+Tab avec et sans son | chaque ligne se sent aussitôt, cible verrouillée comprise ; valeurs gardées au lancement suivant | — |
+| P121 | Vulcain : finir une partie, revenir au hub, attendre sa phrase ; en 1080p, puis en écran large | le buste touche le bas de l'écran, ne couvre pas le héros ; la lueur respire, des éclats montent du cristal ; aucun carré gris | Q-121 |
 
 ## Ensuite
 
