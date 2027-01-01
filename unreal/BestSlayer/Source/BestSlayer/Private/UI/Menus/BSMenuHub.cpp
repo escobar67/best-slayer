@@ -19,7 +19,7 @@ namespace BSMenuHubDetail
 	const FMove Moves[] = {
 		{TEXT("return_dash"), BS_N("Percée de rappel")}, {TEXT("return_cut"), BS_N("Tranche de rappel")},
 		{TEXT("dash"), BS_N("Reprise de percée")}, {TEXT("plunge_finisher"), BS_N("Finisher de plongée")},
-		{TEXT("charge"), TEXT("move.charge_finisher")}, {TEXT("finisher"), BS_N("Finisher")},
+		{TEXT("charge"), TEXT("move.charge_finisher")}, {TEXT("finisher"), BS_N("Finisher")}, {TEXT("execution"), BS_N("Exécution")},
 		{TEXT("dash_attack"), BS_N("Percée")}, {TEXT("plunge"), BS_N("Plongée")}, {TEXT("blade"), BS_N("Lame boomerang")},
 		{TEXT("remparts"), BS_N("Remparts")}, {TEXT("remparts_charges"), BS_N("Remparts chargés")},
 		{TEXT("breche_belier"), BS_N("Bélier")}, {TEXT("citadelle"), BS_N("Séisme de Faille")},

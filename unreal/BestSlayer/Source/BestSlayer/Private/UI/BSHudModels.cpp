@@ -313,9 +313,13 @@ void FBSBossBarModel::Update(float Current, float Max, float Dt)
 	if (R < HealthRatio - 0.0001f)
 	{
 		SinceHit = 0.f;
-		HoldLeft = Tuning.BossTrailHold;
+		// Arrêt sur image, ralenti, retour de la caméra : le morceau perdu attend qu'on le regarde
+		const bool bHeavy = StunShown && HealthRatio - R >= BossHeavyShare && !IsFilling();
+		if (bHeavy) { SinceHeavy = 0.f; }
+		HoldLeft = FMath::Max(HoldLeft, bHeavy ? BossHeavyS * 0.7f : Tuning.BossTrailHold);
 	}
 	HealthRatio = R;
+	SinceHeavy += Dt;
 	SinceHit += Dt;
 	OpenLeft = FMath::Max(OpenLeft - Dt, 0.f);
 	if (GuardShown > 0.5f && !bGuardClosed)

@@ -59,6 +59,8 @@ public:
 	 */
 	void SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop);
 	void ClearStagedClip();
+	/** La mise en scène de ce nom tient le modèle. */
+	bool IsStagedAs(const FString& Key) const { return !Key.IsEmpty() && StagedKey == Key; }
 
 	/**
 	 * Vrai : UBSEnemyBody tient les clips de cet ennemi (Volant au sol) ; l'animateur garde sa pose et son suivi, mais ne
@@ -90,6 +92,10 @@ public:
 	UBSClipAnimInstance* Anim() const;
 	/** Hauteur du corps au-dessus du sol (cm) : lévitation, sauts de l'ultime. */
 	void SetBodyLift(float LiftCm);
+	/** Écart du corps à sa capsule pendant une mise en scène (cm, monde) : bond d'une exécution. */
+	void SetStagedOffset(const FVector& WorldCm);
+	/** Le rend à sa capsule, en retombant s'il en est loin. */
+	void DropStagedOffset() { bStagedDrop = true; }
 	/** Vrai si les accessoires du kit (remparts, éclats, lames) sont montrés par leurs vrais modèles. */
 	bool ShowsKitProps() const;
 	/** Garde et pointe de l'arme tenue, dans le monde (presentation.json > weapon) ; faux et sorties intactes sans arme. */
@@ -222,6 +228,9 @@ private:
 	FVector CorpseFromOff = FVector::ZeroVector;
 	/** Déplacement du maillage de la dépouille (glissade, soulèvement, secousse), cm, repère de l'acteur. */
 	FVector CorpseOffsetCm = FVector::ZeroVector;
+	FVector StagedOffsetCm = FVector::ZeroVector;
+	float BodyLiftCm = 0.f;
+	bool bStagedDrop = false;
 	/** Variante d'aspect tirée par l'identifiant (looks) : teinte, rugosité, carrure et taille du modèle seul. */
 	void ApplyLook(ABSEnemyBase* Enemy);
 	/** Plan de la mort au premier Tick de la dépouille : face au coup, glissade, une des quatre façons de mourir. */

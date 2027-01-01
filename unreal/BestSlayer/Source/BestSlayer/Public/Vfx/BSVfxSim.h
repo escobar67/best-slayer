@@ -109,6 +109,8 @@ struct BESTSLAYER_API FBSVfxBlade
 	float TiltDeg = 0.f;
 	float Life = 0.25f;
 	/** Coup ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
+	/** Pièce maîtresse d'un ultime ou geste armé : bornée par DriftMaxS au lieu de SwingMaxS. */
+	bool bStays = false;
 	bool bFoe = false;
 	float Sweep = 0.3f;
 	/** Atténuée en deçà de cette distance de l'œil (cm) ; 0 = jamais. */
@@ -135,8 +137,13 @@ struct BESTSLAYER_API FBSVfxSpear
 	float LengthCm = 200.f;
 	float WidthCm = 30.f;
 	float Life = 0.3f;
+	/** Pièce maîtresse d'un ultime ou geste armé : bornée par DriftMaxS au lieu de SwingMaxS. */
+	bool bStays = false;
 	/** Coup ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
 	bool bFoe = false;
+	/** Lance d'un cadran dressé autour de RingAt : celle qui se dresse entre ce point et l'œil s'efface, le héros n'est jamais barré. */
+	bool bRing = false;
+	FVector RingAt = FVector::ZeroVector;
 	float Sweep = 0.25f;
 	float Energy = 2.f;
 	float DelayS = 0.f;
@@ -152,7 +159,7 @@ struct BESTSLAYER_API FBSVfxSpear
 	float TipThin = 1.f;
 };
 
-/** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, améthystes de Brèche). */
+/** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, ivoires de Brèche). */
 struct BESTSLAYER_API FBSVfxSpike
 {
 	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
@@ -263,6 +270,8 @@ struct BESTSLAYER_API FBSVfxSignature
 	float EmberEnergy = 3.5f;
 	float LightEnergy = 3.f;
 	float HeightMult = 1.f;
+	/** Taille des bouffées d'un secteur : sous 1, la poussière rase le sol et laisse voir le corps qui frappe. */
+	float Haze = 1.f;
 	float Sparks = 0.f;
 	float Molten = 0.f;
 	/** Débris : debris, scrap, embers ou smoke. */
@@ -468,6 +477,13 @@ struct BESTSLAYER_API FBSVfxBudget
 	int32 Craters = 6;
 	int32 Lights = 6;
 	float EnergyRef = 4.f;
+	/** Tout effet du héros et du décor s'efface entre 0,4 fois cette distance (cm) à l'œil et cette distance : rien ne passe en grand devant le combat. */
+	float EyeCm = 330.f;
+	/** Même règle, plus courte, pour un effet d'ennemi : il dit où l'on est frappé et ne cède que collé à l'œil. */
+	float FoeEyeCm = 150.f;
+	/** Durée la plus longue d'une lame ou d'une lance du héros, puis d'une volute (s) : le coup se lit, la vue se dégage. */
+	float SwingMaxS = 0.55f;
+	float DriftMaxS = 1.1f;
 	/** Près d'un danger, part de lumière gardée par l'étage Ambient ; 1 = règle éteinte. */
 	float QuietShare = 1.f;
 	/** Distance (cm) au bord d'un danger en deçà de laquelle l'étage Ambient est baissé. */
@@ -560,6 +576,8 @@ public:
 	void ForgetHero() { bHeroAt = false; }
 	/** Part de force (1 : entière) d'une lueur de héros posée ici, quand elle passe devant lui. */
 	float BeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const;
+	/** Même règle pour un débris ou une dalle sans danger, qui ne peut pas s'éclaircir : 0 devant le héros, 1 ailleurs. */
+	float SolidBeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const;
 	/**
 	 * Dangers de cette image : InGap rend la distance à plat (cm) d'un point au danger le plus proche, 0 dedans. Vide : aucun danger ;
 	 * l'étage Ambient remonte alors en douceur.
@@ -628,6 +646,8 @@ public:
 	/** Redresse puis rentre une pierre dans la limite en cours. Add le fait seul ; à appeler avant de poser une arête sur la pierre. */
 	void Fit(FBSVfxSpike& Stone) const;
 
+	/** 1 au loin, 0 contre l'œil. OwnCm : distance propre à la pièce, jamais plus courte que la règle commune. */
+	float EyeFade(const FVector& At, const FVector& Camera, float OwnCm, bool bFoe) const;
 private:
 	float TakeFlash();
 	/** Étage d'une pièce qui se pose : un coup ennemi passe devant tout, un signal du héros n'est jamais de l'ambiance. */

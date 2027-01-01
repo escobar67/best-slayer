@@ -515,4 +515,52 @@ BS_TEST(FBSBossShotSkyTest, "BestSlayer.Camera.UneArmeEnLAirNeFilmePasLeCiel")
 	BS_PASS;
 }
 
+BS_TEST(FBSBossShotKneelTest, "BestSlayer.Camera.BossAGenouxPasLeCiel")
+{
+	const FBSBossFraming Rules = ShotRules();
+	// Torse des boss étourdis au-dessus du sol (m) : mêmes relevés que le test de l'exécution
+	const struct { const char* Boss; float ChestM; } Knees[] = {{"contremaitre", 4.39f}, {"mere_crachat", 1.54f}, {"grand_recycleur", 3.02f}, {"astrarique", 1.88f}};
+	for (const auto& Knee : Knees)
+	{
+		for (const BSCameraFixture::FBoss& Boss : BSCameraFixture::Bosses())
+		{
+			if (std::string(Boss.Name) != Knee.Boss) { continue; }
+			for (const float Gap : {0.4f, 1.1f, 2.5f})
+			{
+				const float BossM = Boss.Radius + 0.38f + Gap;
+				FBSBossFraming::FScene Scene = ShotScene(-10.f, 100.f);
+				Scene.ArmM = ShotBaseArmM + ShotNumber("fight.extra_distance") * FBSBossFraming::KneelFightShare;
+				ShotFill(Scene, Boss, Boss.Poses.front(), BossM, 0.f);
+				FBSBossFraming::Kneel(Scene, {Knee.ChestM, BossM, 0.f});
+				const FBSBossFraming::FShot Shot = Rules.Solve(Scene);
+				FVector2D Head = FVector2D::ZeroVector, Feet = FVector2D::ZeroVector, Top = FVector2D::ZeroVector;
+				FBSBossFraming::Project(Scene, Shot, Scene.Points[0], Head);
+				FBSBossFraming::Project(Scene, Shot, {0.f, 0.f, 0.f}, Feet);
+				FBSBossFraming::Project(Scene, Shot, {1.9f, 0.f, 0.f}, Top);
+				std::printf("  a genoux, %-16s a %.1f m : tete a %+.2f, pieds du heros a %+.2f, heros %.0f %% de l'image, releve %.0f\n", Knee.Boss, static_cast<double>(BossM), Head.Y, Feet.Y, 50.0 * (Top.Y - Feet.Y), static_cast<double>(Shot.TiltDeg));
+				BS_TRUE("le héros entier, pieds compris", Feet.Y > -0.97);
+				BS_TRUE("la tête du boss dans l'image, sous sa barre", Head.Y < 0.76);
+				BS_TRUE("presque pas de relevé", Shot.TiltDeg < 8.f);
+			}
+		}
+	}
+	// Un joueur qui regarde trop haut pendant l'étourdissement : l'image redescend sur ses pieds
+	for (const float Pitch : {-5.f, 0.f, 5.f, 15.f, 24.f})
+	{
+		for (const float Free : {100.f, 4.f, 2.5f})
+		{
+			FBSBossFraming::FScene Scene = ShotScene(Pitch, Free);
+			Scene.ArmM = ShotBaseArmM;
+			Scene.TallM = 8.f;
+			FBSBossFraming::Kneel(Scene, {5.2f, 2.6f, 0.f});
+			const FBSBossFraming::FShot Shot = Rules.Solve(Scene);
+			FVector2D Feet = FVector2D::ZeroVector;
+			FBSBossFraming::Project(Scene, Shot, {0.f, 0.f, 0.f}, Feet);
+			std::printf("  regard a %+.0f, place %.1f m : pieds a %+.2f, releve %.0f\n", static_cast<double>(Pitch), static_cast<double>(Free), Feet.Y, static_cast<double>(Shot.TiltDeg));
+			BS_TRUE("les pieds restent dans l'image", Feet.Y > -0.95);
+		}
+	}
+	BS_PASS;
+}
+
 #endif

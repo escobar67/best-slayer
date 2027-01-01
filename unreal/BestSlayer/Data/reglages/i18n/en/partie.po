@@ -922,3 +922,6 @@ msgstr "The Astrarique's pylons"
 
 msgid "La foudre saute de l'un à l'autre : ne reste pas entre deux"
 msgstr "Lightning jumps from one to the next: don't stand between two"
+
+msgid "Exécution"
+msgstr "Execution"

@@ -76,7 +76,7 @@ namespace BSVfxRecipes
 
 	BESTSLAYER_API void FantassinDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float DistanceCm);
 	BESTSLAYER_API void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm, float Charge = 0.f);
-	BESTSLAYER_API void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm);
+	BESTSLAYER_API void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bShaped = false);
 	BESTSLAYER_API void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 	BESTSLAYER_API void FantassinPlungeDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void FantassinPlungeLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Tip, float RadiusCm);
@@ -135,7 +135,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereSealPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 ZoneId, const FVector& Center, float RadiusCm);
 	/** Braises annonçant une frappe céleste ou un bûcher : elles montent dans la zone pendant Seconds. */
 	BESTSLAYER_API void SevereOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Seconds);
-	BESTSLAYER_API void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher);
+	BESTSLAYER_API void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher, bool bShaped = false);
 	BESTSLAYER_API void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
 	BESTSLAYER_API void SevereDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void SevereComet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
@@ -172,7 +172,7 @@ namespace BSVfxRecipes
 
 	// --- Brèche (`breche_fx.gd`) ---
 
-	BESTSLAYER_API void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step);
+	BESTSLAYER_API void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bShaped = false);
 	BESTSLAYER_API void BrecheLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, bool bSkill);
 	/** Traîne du rempart qui vole, à chaque image. */
 	BESTSLAYER_API void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
@@ -191,7 +191,7 @@ namespace BSVfxRecipes
 	 * restant (0..1), déjà passé par le quota de flashs.
 	 */
 	BESTSLAYER_API void BrecheChargeEdge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall, const FVector& Facing, int32 Side, float SpinDeg, float Ratio, float PopK);
-	/** La charge vient d'être prête : quelques éclats d'améthyste au bord d'un rempart. */
+	/** La charge vient d'être prête : quelques éclats d'ivoire au bord d'un rempart. */
 	BESTSLAYER_API void BrecheChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall);
 	BESTSLAYER_API void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull);
 	BESTSLAYER_API void BrechePush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg);
@@ -204,7 +204,7 @@ namespace BSVfxRecipes
 	// --- Demain-9 (`demain_fx.gd`) ---
 
 	/** Lame de temps et ses échos, de plus en plus pâles. */
-	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
+	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher, bool bShaped = false);
 	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
 	/** Écho mûr : quatre aiguilles de temps se dressent autour des pieds, à l'endroit où il frappera. */
 	BESTSLAYER_API void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
@@ -220,6 +220,13 @@ namespace BSVfxRecipes
 	/** Onde de la Citadelle : des pans de rempart jaillissent devant Brèche jusqu'à la portée, tiennent, puis tombent vers l'ennemi. Un pan qui cacherait un ennemi ou un danger reste bas (FBSVfxSim::Sight). */
 	BESTSLAYER_API void BrecheCitadelWalls(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Facing, float RadiusCm, float DurS);
 	BESTSLAYER_API void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
+
+	/**
+	 * Coup d'exécution d'un boss étourdi (bosses.json > execution) : une entaille immense, à la taille du boss et dans la couleur
+	 * du héros, le traverse en biais ; sa ferraille part derrière lui et la pierre se lève dans le sens de son recul.
+	 * Feet : sous le boss. Impact : point frappé, sur la peau de son torse, du côté du héros. Dir : du héros vers lui. HeightCm, RadiusCm : sa taille.
+	 */
+	BESTSLAYER_API void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Impact, const FVector& Dir, float HeightCm, float RadiusCm);
 
 	// --- Objets (Items/) : couleur de l'effet, `vfx.json > items` ---
 
@@ -273,7 +280,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void ItemHeldCracked(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 
 	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
-	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises violettes entre elles, jamais un trait continu. */
+	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises vert-de-gris entre elles, jamais un trait continu. */
 	/** Matière du laser de l'Astrarique pendant qu'il brûle, à relancer toutes les 0,07 s : la Faille se déchire autour du rayon. */
 	BESTSLAYER_API void AstralBeam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float HalfWidthCm, int32 Serial);
 	BESTSLAYER_API void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power);

@@ -992,6 +992,17 @@ void FBSNetHostWorld::ScanBosses(int64 Tick)
 			Bosses.RemoveAt(I);
 			continue;
 		}
+		if (const int32 Step = static_cast<int32>(Boss->GetExecutionStep()); Step != B.Execution.Step)
+		{
+			// Avant sa mort : le coup qui l'achève se voit aussi, et le héros reprend ses mains partout
+			const FSeat* By = nullptr;
+			for (const TUniquePtr<FSeat>& Each : Seats)
+			{
+				if (Each->Body.IsValid() && Each->Body.Get() == Boss->GetExecutioner()) { By = Each.Get(); }
+			}
+			B.Execution = FBSNetExecution{B.Id, Step, By ? By->Slot : -1};
+			R.Push(B.Execution.ToEvent());
+		}
 		if (Boss->IsDead())
 		{
 			if (!B.bDead)
@@ -1083,6 +1094,7 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 	for (const FBoss& B : Bosses)
 	{
 		if (!B.bDead) { Lasting.Add(FBSNetStagger{B.Id, B.StaggerShare}.ToEvent()); }
+		if (!B.bDead && B.Execution.Step == static_cast<int32>(EBSExecutionStep::Open)) { Lasting.Add(B.Execution.ToEvent()); }
 	}
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{

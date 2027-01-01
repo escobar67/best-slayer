@@ -144,6 +144,21 @@ struct BESTSLAYER_API FBSNetStagger
 	static bool FromEvent(const FBSNetEvent& Event, FBSNetStagger& Out);
 };
 
+/**
+ * Exécution d'un boss étourdi : où elle en est (EBSExecutionStep) et quel joueur la fait. L'hôte seul la décide ; l'invité tient le
+ * même héros et rejoue le même geste, sans dégât.
+ */
+struct BESTSLAYER_API FBSNetExecution
+{
+	int32 Boss = 0;
+	int32 Step = 0;
+	/** Emplacement du héros ; -1 tant que personne ne l'a prise. */
+	int32 Slot = -1;
+
+	FBSNetEvent ToEvent() const;
+	static bool FromEvent(const FBSNetEvent& Event, FBSNetExecution& Out);
+};
+
 /** Hôte : quand redire une jauge. Un coup se voit en un dixième de seconde ; vide et pleine partent tout de suite. */
 struct BESTSLAYER_API FBSNetGaugeFeed
 {

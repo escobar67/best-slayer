@@ -135,6 +135,12 @@ public:
 	/** Fin de partie : plus aucune entrée n'arrive au kit, et rien de ce qui se préparait ne part. */
 	void SetInputLocked(bool bLocked);
 	bool IsInputLocked() const { return bInputLocked; }
+	/**
+	 * Un geste imposé tient le héros (exécution d'un boss) : ni commande ni coup ne l'atteint, la caméra reste au joueur. Il
+	 * se relâche seul après Seconds et une marge, même si l'ordre de fin se perd en route ; 0 : tout de suite.
+	 */
+	void HoldForGesture(float Seconds);
+	bool IsHeldByGesture() const { return GestureS > 0.f; }
 	/** Commandes reçues depuis le dernier appel : l'hôte d'une partie en ligne les fait rejouer chez ses invités. */
 	FBSMatchCommands TakeCommands();
 
@@ -327,6 +333,10 @@ private:
 	float CrownHoldS = 0.f;
 	bool bHidden = false;
 	bool bInputLocked = false;
+	/** Temps qui reste au geste imposé (s). */
+	float GestureS = 0.f;
+	/** Aucune commande ne passe. */
+	bool IsDeaf() const { return bInputLocked || GestureS > 0.f; }
 	bool bLastStaggered = false;
 	FString Striker;
 	void NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag);

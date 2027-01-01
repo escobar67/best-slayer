@@ -9,6 +9,7 @@
 #include "Combat/BSHeroCombatComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
+#include "Components/LocalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGamePaths.h"
@@ -20,11 +21,13 @@
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetBossStrikes.h"
@@ -265,12 +268,14 @@ void ABSVfxWorld::BeginPlay()
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
 	}
 	Sim.Budget = Config.Budget;
+	// Les gestes d'un allié sont de l'ambiance pour moi : ils s'effacent près d'un danger. Un adversaire (part entière) garde tout
+	if (bCompanion && CompanionShare < 1.f) { Sim.NowTier = EBSVfxTier::Ambient; }
 	// Une seule limite de flashs pour l'écran, quel que soit le nombre de héros
 	Sim.FlashGate = Leader.IsValid() ? &Leader->FlashGate : &FlashGate;
 
 	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
-	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
+	if (Dress(SolidMesh, BSVfxActor::SolidPath, nullptr)) { GlowBuffer.Metal = &SolidBuffer; }
 	if (UMaterialInstanceDynamic* Slab = Dress(SlabMesh, BSVfxActor::SlabPath, nullptr))
 	{
 		Slab->SetScalarParameterValue(TEXT("Gain"), Config.SlabGain);
@@ -929,7 +934,7 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		}
 		else if (Event.IsFirstActive() && Event.bFinisher && !Event.bDisc)
 		{
-			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		}
 		if (Event.IsFirstActive() && Event.bMoulinet && Combat->GetCombat().IsReturnCutActive())
 		{
@@ -1150,6 +1155,12 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 	int32 Cracked = 0;
 	for (int32 I = 0; I < Marked.Num(); ++I)
 	{
+		// Un boss à genoux n'est plus dans sa capsule : ses fissures flottaient à côté de lui. Le signe d'exécution parle seul
+		const ABSBossBase* Chief = Cast<ABSBossBase>(Marked[I]);
+		if (Chief && (Chief->IsDead() || Chief->GetBossState() == EBSBossState::Stunned))
+		{
+			continue;
+		}
 		FVector Middle;
 		FVector Extent;
 		Marked[I]->GetActorBounds(true, Middle, Extent);
@@ -1158,7 +1169,8 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 			BSVfxRecipes::FantassinEmpriseSeep(Sim, Config, Middle - FVector(0, 0, Extent.Z), BSVfxActor::BodyRadius(Marked[I]),
 				static_cast<float>(2.0 * Extent.Z), Marks[I]);
 		}
-		if (Cracked < MaxCracked && (Middle - Camera).SizeSquared() < 1800.0 * 1800.0)
+		// Une capsule de boss est bien plus large que lui : tracées sur elle, les fissures flottaient dans le vide
+		if (!Chief && Cracked < MaxCracked && (Middle - Camera).SizeSquared() < 1800.0 * 1800.0)
 		{
 			++Cracked;
 			BSVfxRecipes::FantassinCracks(Sim, Config, Middle, BSVfxActor::BodyRadius(Marked[I]), static_cast<float>(2.0 * Extent.Z), Camera, Marks[I],
@@ -1187,7 +1199,7 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	switch (Event.Kind)
 	{
 	case EBSSevereEventKind::CrescentThrown:
-		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet(), Event.Direction, Event.Step >= 2);
+		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet(), Event.Direction, Event.Step >= 2, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		break;
 	case EBSSevereEventKind::CrescentSplit:
 		BSVfxRecipes::SevereSplit(Sim, Config, At, Event.Direction);
@@ -1317,7 +1329,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		{
 			// L'axe du coup : Direction n'est que la première tranche balayée
 			const FVector Axis = Demain.IsValid() ? Demain->GetKit().AttackDir() : Event.Direction;
-			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher);
+			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		}
 		break;
 	case EBSDemain9EventKind::DashStart:
@@ -1445,7 +1457,7 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	switch (Event.Kind)
 	{
 	case EBSBrecheEventKind::SwingStart:
-		BSVfxRecipes::BrecheSwing(Sim, Config, Feet, Dir, Event.Step);
+		BSVfxRecipes::BrecheSwing(Sim, Config, Feet, Dir, Event.Step, UBSBuildFormComponent::Replaces(HeroPawn.Get()));
 		break;
 	case EBSBrecheEventKind::RempartLaunch:
 		BSVfxRecipes::BrecheLaunch(Sim, Config, Event.From, Event.To - Event.From, Event.bFlag);
@@ -1763,8 +1775,32 @@ void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, F
 	}
 }
 
+/** Mise au point : `-ExecCmds="bs.Lumieres 1"` écrit au journal, deux fois par seconde, les lampes qui éclairent le héros. */
+static TAutoConsoleVariable<int32> CVarBSLights(TEXT("bs.Lumieres"), 0, TEXT("1 : lampes allumées à moins de 8 m du héros, avec leur propriétaire, au journal"));
+
+void ABSVfxWorld::TellLights() const
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (CVarBSLights.GetValueOnGameThread() == 0 || !HeroPawn.IsValid() || FMath::FloorToInt(Now * 2.0) == FMath::FloorToInt((Now - GetWorld()->GetDeltaSeconds()) * 2.0))
+	{
+		return;
+	}
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		It->ForEachComponent<ULocalLightComponent>(false, [this, &It, Now](const ULocalLightComponent* Lamp)
+		{
+			const double Away = FVector::Dist(Lamp->GetComponentLocation(), HeroPawn->GetActorLocation());
+			if (Lamp->IsVisible() && Lamp->Intensity > 0.1f && Away < FMath::Min(800.0, static_cast<double>(Lamp->AttenuationRadius)))
+			{
+				UE_LOG(LogBestSlayer, Display, TEXT("LUMIERE %.2f s : %s > %s, %.0f cm, %.1f cd, portée %.0f, %s"), Now, *It->GetName(), *Lamp->GetName(), Away, Lamp->Intensity, Lamp->AttenuationRadius, *Lamp->LightColor.ToString());
+			}
+		});
+	}
+}
+
 void ABSVfxWorld::PushLights()
 {
+	TellLights();
 	TArray<FBSVfxLight> Wanted;
 	for (const FBSVfxLight& L : Sim.GetLights())
 	{

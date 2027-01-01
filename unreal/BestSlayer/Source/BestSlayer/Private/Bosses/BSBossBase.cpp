@@ -19,6 +19,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/BSNetFixedZone.h"
+#include "Hero/Common/BSUltimateGauge.h"
+#include "Presentation/BSBossExecutionStage.h"
 #include "PvP/BSHeroRoster.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -81,6 +83,8 @@ void ABSBossBase::BeginPlay()
 	Selector = FBSBossAttackSelector(Boss.Attacks, Common.RepeatWeightMult, Common.MaxRepeats);
 	Phases = FBSBossPhases(Boss.PhaseThresholds);
 	Stagger = FBSBossStagger(Common, TeamSize, Common.CoopStaggerPerHero);
+	ExecutionRules = UBSBossExecutionStage::Rules(GetWorld());
+	if (bRareStagger) { Stagger.MakeRare(Common, StaggerCap); }
 	MaxHealth = Health = Boss.Health * BSBossRules::CoopHealthMult(TeamSize, Common.CoopHealthPerHero);
 	// Armure à paliers : boss final seulement (final_only), réglages de bosses.json.
 	Armor.bEnabled = bFinalBoss && Boss.bArmor;
@@ -106,6 +110,12 @@ void ABSBossBase::BeginPlay()
 	OnBossSetup();
 	Enter(EBSBossState::Intro);
 	OnBossHealthChanged.Broadcast(Health, MaxHealth);
+}
+
+void ABSBossBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	CancelExecution();
+	Super::EndPlay(EndPlayReason);
 }
 
 void ABSBossBase::Tick(float DeltaSeconds)
@@ -143,11 +153,7 @@ void ABSBossBase::AddStaggerAmount(float Amount)
 	}
 	if (Stagger.AddAmount(Amount))
 	{
-		CleanupEffects();
-		ClearZones();
-		DropBarrages();
-		Enter(EBSBossState::Stunned);
-		OnStaggered.Broadcast();
+		FallStunned();
 	}
 	EmitStagger();
 }
@@ -192,6 +198,11 @@ void ABSBossBase::StepBoss(float Dt)
 	}
 	TickPhaseTimer();
 	TickPatience(Dt);
+	StepExecution(Dt);
+	if (IsDead())
+	{
+		return; // le coup d'exécution l'a achevé
+	}
 	BossTick(Dt);
 	TickBarrages(Dt);
 	if (IsDead())
@@ -233,10 +244,17 @@ void ABSBossBase::StepBoss(float Dt)
 		if (bStunOver || !Stagger.IsStunned())
 		{
 			BP_OnStunEnded();
+			Execution.StunEnded();
 			// Seuil atteint pendant l'Étourdi : l'Étourdi se termine d'abord, puis la phase change.
 			if (Phases.bPending)
 			{
 				StartPhaseChange();
+			}
+			else if (Common.RiseTime > 0.f)
+			{
+				// Il se relève d'abord : aucune annonce de coup tant qu'il est encore à genoux
+				Enter(EBSBossState::Reposition);
+				bRising = true;
 			}
 			else
 			{
@@ -258,6 +276,11 @@ void ABSBossBase::StepBoss(float Dt)
 		}
 		break;
 	case EBSBossState::Reposition:
+		if (bRising)
+		{
+			if (StateTicks >= BSBossRules::ToTicks(Common.RiseTime)) { Enter(EBSBossState::Choose); }
+			break;
+		}
 		if (StateTicks >= BSBossRules::ToTicks(Common.RepositionTime))
 		{
 			Enter(EBSBossState::Choose);
@@ -622,6 +645,7 @@ void ABSBossBase::Enter(EBSBossState NewState)
 {
 	State = NewState;
 	StateTicks = 0;
+	bRising = false;
 	if (NewState != EBSBossState::Windup)
 	{
 		SetGlow(0.f);
@@ -685,14 +709,22 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 	const bool bBack = FBSBossStagger::IsBackHit(Forward(), GetActorLocation(), From, Stagger.GetBackAngleDeg());
 	if (Stagger.AddHit(Tag.IsNone() ? FName(TEXT("normal")) : Tag, bBack))
 	{
-		CleanupEffects();
-		ClearZones();
-		DropBarrages();
-		Enter(EBSBossState::Stunned);
-		OnStaggered.Broadcast();
+		FallStunned();
 	}
 	EmitStagger();
+	const float Applied = LoseHealth(Damage, From, Tag, Source, bBack);
+	// Étourdi, un coup de la touche d'attaque porté d'assez près devient l'exécution. Elle part au pas suivant : le kit qui
+	// vient de frapper finit d'abord son propre pas
+	if (State == EBSBossState::Stunned && ExecutionRules && !Challenger.IsValid() && ABSEnemyBase::IsHero(Source))
+	{
+		const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Source);
+		if (Rig && Execution.Accepts(*ExecutionRules, Rig->HeroId, Tag, GapTo(*Source) / BSUnits::CmPerMeter)) { Challenger = Source; }
+	}
+	return Applied;
+}
 
+float ABSBossBase::LoseHealth(float Damage, const FVector& From, FName Tag, AActor* Source, bool bBack)
+{
 	// Pas de saut de phase : les PV s'arrêtent au seuil, le reste du coup est perdu.
 	const float NextT = Phases.NextThresholdHP(MaxHealth);
 	const float Applied = Phases.ClampDamage(Health, MaxHealth, Damage);
@@ -740,8 +772,137 @@ float ABSBossBase::ApplyResolvedHit(float Damage, const FVector& From, FName Tag
 	return Applied;
 }
 
+// --- Étourdissement et exécution --------------------------------------------------------------------------------------
+
+void ABSBossBase::FallStunned()
+{
+	CleanupEffects();
+	ClearZones();
+	DropBarrages();
+	Enter(EBSBossState::Stunned);
+	Challenger.Reset();
+	if (bRareStagger && ExecutionRules) { Execution.StunBegan(*ExecutionRules); }
+	OnStaggered.Broadcast();
+}
+
+float ABSBossBase::GapTo(const AActor& Hero) const
+{
+	return static_cast<float>(FVector::Dist2D(GetActorLocation(), Hero.GetActorLocation())) - GetCapsuleComponent()->GetScaledCapsuleRadius() - HeroRadius(&Hero);
+}
+
+void ABSBossBase::StepExecution(float Dt)
+{
+	if (RecoilTicksLeft > 0)
+	{
+		--RecoilTicksLeft;
+		AddActorWorldOffset(RecoilStep, true); // balayé : un mur l'arrête
+	}
+	if (!ExecutionRules)
+	{
+		return;
+	}
+	AActor* Ready = Challenger.Get();
+	Challenger.Reset();
+	if (Ready && State == EBSBossState::Stunned) { BeginExecution(*Ready); }
+	AActor* Hero = Executioner.Get();
+	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+	if (Execution.IsPlaying() && (State != EBSBossState::Stunned || !Rig || Rig->IsDead()))
+	{
+		CancelExecution();
+		return;
+	}
+	if (Execution.GetStep() == EBSExecutionStep::Rush && RushTicksLeft > 0)
+	{
+		const FBSExecutionGesture* Gesture = ExecutionRules->Of(Rig->HeroId);
+		const float Left = GapTo(*Hero) - BSUnits::Meters(Gesture ? Gesture->StandM : 0.f);
+		if (Left > 0.f)
+		{
+			// Droit sur lui, balayé : ni mur ni caisse ne se traverse, et personne n'est repoussé s'il est déjà plus près
+			Hero->AddActorWorldOffset(BossBaseFlat(GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal() * (Left / static_cast<float>(RushTicksLeft)), true);
+		}
+		--RushTicksLeft;
+	}
+	const EBSExecutionBeat Beat = Execution.Tick();
+	if (Beat == EBSExecutionBeat::Blow) { StrikeExecution(); }
+	else if (Beat == EBSExecutionBeat::Over) { ReleaseExecutioner(); }
+}
+
+void ABSBossBase::BeginExecution(AActor& Hero)
+{
+	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(&Hero);
+	if (!Rig || Rig->IsDead() || !Execution.Begin(*ExecutionRules, Rig->HeroId))
+	{
+		return;
+	}
+	const FBSExecutionGesture& Gesture = *ExecutionRules->Of(Rig->HeroId);
+	Executioner = &Hero;
+	RushTicksLeft = BSBossRules::ToTicks(Gesture.RushS);
+	Rig->HoldForGesture(Gesture.EndS);
+	// À genoux jusqu'au bout du geste, puis un souffle : ni relevé sous la lame, ni étourdi plus longtemps que voulu
+	Stagger.HoldStun(Execution.TicksLeft() + BSBossRules::ToTicks(ExecutionRules->AfterS));
+}
+
+void ABSBossBase::StrikeExecution()
+{
+	AActor* Hero = Executioner.Get();
+	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+	if (!Rig)
+	{
+		return;
+	}
+	static const FName Tag(TEXT("execution"));
+	const FVector From = Hero->GetActorLocation();
+	const FVector Away = BossBaseFlat(GetActorLocation() - From).GetSafeNormal();
+	RecoilTicksLeft = FMath::Max(BSBossRules::ToTicks(ExecutionRules->RecoilS), 1);
+	RecoilStep = Away * (BSUnits::Meters(ExecutionRules->RecoilM) / static_cast<float>(RecoilTicksLeft));
+	const float Due = ExecutionRules->HealthShare * MaxHealth * Armor.DamageMult();
+	float Applied = LoseHealth(Due, From, Tag, Hero, false);
+	// Le seuil de phase l'a coupée : la phase attend la fin de l'étourdissement, le reste du coup passe donc tout de suite
+	if (Phases.bPending && Health > 0.f && Due - Applied > 1.f) { Applied += LoseHealth(Due - Applied, From, Tag, Hero, false); }
+	FBSMatchHit Hit;
+	Hit.Target = this;
+	Hit.Damage = FMath::RoundToInt(Applied);
+	Hit.bEmpowered = true;
+	Hit.Tag = Tag;
+	Hit.Direction = Away;
+	Rig->Land(Hit);
+	// Sa récompense ; la jauge de l'hôte fait foi, l'invité la suit
+	if (FBSUltimateGauge* Gauge = Rig->MutableGauge()) { Gauge->Add(ExecutionRules->UltShare * Gauge->MaxCharge); }
+}
+
+void ABSBossBase::CancelExecution()
+{
+	Challenger.Reset();
+	Execution.Cancel();
+	ReleaseExecutioner();
+}
+
+void ABSBossBase::ReleaseExecutioner()
+{
+	if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Executioner.Get())) { Rig->HoldForGesture(0.f); }
+	Executioner.Reset();
+}
+
+void ABSBossBase::FollowExecution(EBSExecutionStep Told, AActor* Hero)
+{
+	const bool bWas = Execution.IsPlaying();
+	Execution.Follow(Told);
+	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+	const FBSExecutionGesture* Gesture = Rig && ExecutionRules ? ExecutionRules->Of(Rig->HeroId) : nullptr;
+	if (Execution.IsPlaying() && Gesture && !bWas)
+	{
+		Executioner = Hero;
+		Rig->HoldForGesture(Gesture->EndS);
+	}
+	else if (!Execution.IsPlaying())
+	{
+		ReleaseExecutioner();
+	}
+}
+
 void ABSBossBase::StartPhaseChange()
 {
+	CancelExecution();
 	Phases.Advance();
 	CleanupEffects();
 	ClearZones();
@@ -802,7 +963,7 @@ void ABSBossBase::UpdatePhasePush(float Dt)
 
 void ABSBossBase::EmitStagger()
 {
-	const float V = Stagger.GetValue();
+	const float V = Stagger.GetShown();
 	if (!FMath::IsNearlyEqual(V, LastStaggerSent))
 	{
 		LastStaggerSent = V;
@@ -813,6 +974,7 @@ void ABSBossBase::EmitStagger()
 void ABSBossBase::Die(AActor* Killer)
 {
 	Vanquisher = Killer;
+	CancelExecution();
 	CleanupEffects();
 	ClearZones();
 	DropBarrages();

@@ -275,7 +275,7 @@ int main(int Argc, char** Argv)
 	FBSVfxSources Src;
 	FBSVfxConfig C;
 	TArray<FString> E;
-	if (!BSVfxTestData::LoadAll(Src) || !C.Load(Src, E))
+	if (!BSVfxTestData::LoadAll(Src) || (Src.Feedback = FBSFlatJson(), !BSVfxTestData::Load(TEXT("feedback_regle.json"), Src.Feedback)) || !C.Load(Src, E))
 	{
 		std::printf("données illisibles\n");
 		return 1;
@@ -297,13 +297,13 @@ int main(int Argc, char** Argv)
 		FVector From = FVector(0, 0, 0), To = FVector(0, 0, 0);
 	};
 	FBSFlatJson Bosses;
-	BSVfxTestData::Load(TEXT("bosses.json"), Bosses);
+	BSVfxTestData::Load(TEXT("bosses_regle.json"), Bosses);
 	FBSVfxSheet ToadCfg, ScrapCfg;
 	ToadCfg.Take(Bosses, TEXT("mere_crachat.model.shatter"), TEXT("ventre"));
 	ScrapCfg.Take(Bosses, TEXT("grand_recycleur.model.shatter"), TEXT("ferraille"));
 	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg, RisenCfg;
 	FBSFlatJson Feel;
-	BSVfxTestData::Load(TEXT("feedback.json"), Feel);
+	BSVfxTestData::Load(TEXT("feedback_regle.json"), Feel);
 	RisenCfg.Take(Feel, TEXT("boss_arrival"), TEXT("sortie"));
 	RiftCfg.Take(Bosses, TEXT("astrarique.arrival"), TEXT("faille"));
 	LeapCfg.Take(Bosses, TEXT("mere_crachat.arrival"), TEXT("saut"));
@@ -326,7 +326,7 @@ int main(int Argc, char** Argv)
 	const auto EndBegin = [&](const TCHAR* Block)
 	{
 		FBSFlatJson Feedback;
-		BSVfxTestData::Load(TEXT("feedback.json"), Feedback);
+		BSVfxTestData::Load(TEXT("feedback_regle.json"), Feedback);
 		EndCfg = FBSVfxSheet();
 		EndCfg.Take(Feedback, FString(Block), FString(Block));
 		EndAir = FBSEndMotes();
@@ -385,6 +385,17 @@ int main(int Argc, char** Argv)
 		Props = [At] {
 			Box(At, 20.f, 30.f, 0.f, 150.f, FLinearColor(.2f, .06f, .05f));
 			Box(At, 13.f, 13.f, 152.f, 180.f, FLinearColor(.2f, .06f, .05f));
+		};
+	};
+	// Un boss de 5,60 m sur 3 m, affaissé : l'exécution se juge sur lui, pas sur un ennemi de 1,80 m
+	const auto BossFoe = [&](const FVector& At)
+	{
+		const FLinearColor Hide(.16f, .06f, .055f), Dark(.09f, .035f, .035f);
+		Props = [=] {
+			Box(At + FVector(0, -62, 0), 55.f, 46.f, 0.f, 170.f, Dark); Box(At + FVector(0, 62, 0), 55.f, 46.f, 0.f, 170.f, Dark);
+			Box(At, 105.f, 130.f, 170.f, 430.f, Hide);
+			Box(At + FVector(-30, -175, 0), 50.f, 42.f, 130.f, 400.f, Dark); Box(At + FVector(-30, 175, 0), 50.f, 42.f, 130.f, 400.f, Dark);
+			Box(At + FVector(-35, 0, 0), 60.f, 62.f, 430.f, 560.f, Hide);
 		};
 	};
 	const auto D9Run = [&](FBSVfxSim& S, float T, const FVector& Way, float SpeedCm, bool bDash)
@@ -610,6 +621,10 @@ int main(int Argc, char** Argv)
 			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
 			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }
 			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
+		{"fantassin_tempete_suite", {.4f, .46f, .52f, .8f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
+			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
 		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
 			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } }},
 		{"fantassin_tempete_fin", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinStormCaught(S, C, FVector(0, 0, 110)); }, {}},
@@ -674,6 +689,10 @@ int main(int Argc, char** Argv)
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
 		{"demain_prepa", {.15f, .35f, .55f, .75f}, [&](FBSVfxSim& S) { DemainWindup(S, C, FVector(300, 0, 0), .6f); }, {}},
+		{"execution_fantassin", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { BossFoe(FVector(660, 0, 0)); BossExecution(S, C, TEXT("fantassin"), FVector(660, 0, 0), FVector(510, 0, 280), F, 560.f, 150.f); }, {}},
+		{"execution_severe", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { BossFoe(FVector(660, 0, 0)); BossExecution(S, C, TEXT("severe"), FVector(660, 0, 0), FVector(510, 0, 280), F, 560.f, 150.f); }, {}},
+		{"execution_demain_9", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { BossFoe(FVector(660, 0, 0)); BossExecution(S, C, TEXT("demain_9"), FVector(660, 0, 0), FVector(510, 0, 280), F, 560.f, 150.f); }, {}},
+		{"execution_breche", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { BossFoe(FVector(660, 0, 0)); BossExecution(S, C, TEXT("breche"), FVector(660, 0, 0), FVector(510, 0, 280), F, 560.f, 150.f); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
 		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
 		// Demain-9, effets tenus : la vraie vitesse du dash (30 m/s, 10 images), de la percée (34 m/s) et la charge entière
@@ -773,6 +792,7 @@ int main(int Argc, char** Argv)
 		const std::string File = Out + "/" + (Index < 10 ? "0" : "") + std::to_string(Index) + "_" + Sh.Name + "_";
 		FBSVfxSim S;
 		S.Budget = C.Budget;
+		if (const char* Few = std::getenv("BS_DENSITE")) { S.Density = static_cast<float>(std::atof(Few)); } // qualité basse : moins de particules
 		Fov = 80.f;
 		Cam = Sh.bFar ? Sh.From : FVector(-560, 60, 330);
 		Look(Sh.bFar ? Sh.To : FVector(250, 0, 90));

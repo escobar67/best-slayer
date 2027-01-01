@@ -47,6 +47,8 @@ namespace BSKitBench
 		double Melee = 0.0, Skill = 0.0, Blows = 0.0;
 		/** D'où viennent les dégâts d'un combat seul (pas des moyennes). */
 		std::map<std::string, double> Tags;
+		/** Et combien de coups de chaque étiquette : la jauge de déséquilibre d'un boss les compte. */
+		std::map<std::string, double> Hits;
 		double Sum() const { return Melee + Skill; }
 	};
 
@@ -188,7 +190,7 @@ namespace BSKitBench
 		}
 		FRate Out;
 		H.Split(Out.Melee, Out.Skill);
-		for (const auto& Tag : H.ByTag()) { Out.Tags[Tag.first] = Tag.second / Plan.Seconds; }
+		for (const auto& Tag : H.ByTag()) { Out.Tags[Tag.first] = Tag.second / Plan.Seconds; Out.Hits[Tag.first] = static_cast<double>(H.HitsTagged(Tag.first.c_str())) / Plan.Seconds; }
 		Out.Blows = static_cast<double>(H.Reflex().CurrentSwing());
 		Out.Melee /= Plan.Seconds; Out.Skill /= Plan.Seconds; Out.Blows /= Plan.Seconds;
 		return Out;

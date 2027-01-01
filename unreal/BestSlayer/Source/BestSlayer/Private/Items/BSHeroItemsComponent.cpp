@@ -19,6 +19,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSItemCueFx.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Vfx/BSVfxRecipes.h"
@@ -576,6 +577,7 @@ void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
 	const APawn* Holder = Cast<APawn>(GetOwner());
 	const bool bMine = Holder && Holder->IsPlayerControlled() && Holder->IsLocallyControlled();
 	if (bMine && Cue.Shake > 0.f) { Vfx->OnFeltShake.Broadcast(Cue.Shake, HeroAimDir(), 0.f); }
+	if (UBSBuildFormComponent::Cue(GetOwner(), Cue)) { return; } // le geste d'une transformation a sa propre image
 	if (Shown.Density > 0.f)
 	{
 		constexpr float CueSeconds = 0.5f;

@@ -16,6 +16,19 @@ namespace BSForgeNoticeDetail
 	FBSMenuTextStyle Sub() { return BSMenuDraw::Body(20.f, BSMenuTint::Ink); }
 }
 
+FString FBSForgeCall::Press()
+{
+	bAsked = !bAsked;
+	return bAsked ? BS_TR("La forge s'ouvrira dès la fin de la vague") : BS_TR("Appel du Forgeron annulé");
+}
+
+bool FBSForgeCall::Take(bool bForgeOpen, bool bScreenBusy)
+{
+	const bool bNow = bAsked && bForgeOpen && !bScreenBusy;
+	if (bNow) { bAsked = false; }
+	return bNow;
+}
+
 FString FBSForgeNotice::SubLine(const FBSMenuTexts& Texts) const
 {
 	return bCanPay ? BS_TR("Forger maintenant") : Texts.Get(TEXT("forge.screen_title"));

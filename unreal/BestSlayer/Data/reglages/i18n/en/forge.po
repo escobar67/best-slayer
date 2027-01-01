@@ -472,5 +472,11 @@ msgstr "Your ultimate’s echoes hit 20% harder, everything else 6%."
 msgid "Contretemps raccourcit l’Aller-retour, qui frappe 20 % plus fort."
 msgstr "Offbeat shortens Round Trip’s cooldown, and Round Trip hits 20% harder."
 
+msgid "La forge s'ouvrira dès la fin de la vague"
+msgstr "The forge will open as soon as the wave ends"
+
+msgid "Appel du Forgeron annulé"
+msgstr "Blacksmith call cancelled"
+
 msgid "Voie achevée : +12 % de dégâts."
 msgstr "Finished path: +12% damage."

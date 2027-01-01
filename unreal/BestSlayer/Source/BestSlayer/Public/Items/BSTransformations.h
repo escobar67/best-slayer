@@ -17,6 +17,8 @@ struct BESTSLAYER_API FBSTransformationDef
 	FString Name;
 	/** Ligne d'explication de la bannière. */
 	FString Sub;
+	/** Ce qui change à l'écran, en une phrase courte : la carte la montre avant le choix. */
+	FString Look;
 	FString Color;
 	TArray<FBSItemStat> Stats;
 	/** Effet spécial gagné ; vide sans effet. */
@@ -38,6 +40,8 @@ struct BESTSLAYER_API FBSTransformationProgress
 	FString Text;
 	/** Nom français de ce que la carte apporte : la fiche le montre seul. */
 	FString Gain;
+	/** Ce qui changera à l'écran ; vide si la transformation est déjà gagnée. */
+	FString Look;
 	FString Color;
 	/** Prendre cette carte déclenche la transformation. */
 	bool bCompletes = false;

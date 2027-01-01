@@ -11,11 +11,11 @@
 		"scrap": {"kind": "chunk", "amount": 14, "life": 0.7, "speed": [5, 11], "gravity": -20, "spread": 50, "size": [0.04, 0.1], "damp": 0.5, "grow": [1, 1], "alpha": 1}
 	},
 	"colors": {
-		"_doc": "Teintes des fichiers src/vfx/*_fx.gd. fantassin = turquoise, severe = feu, breche = ivoire et améthyste, demain_9 = nacre rose de son pan de tissu ; silk = ses reflets (rose, mauve, pêche), un par lance ou éclat, jamais le violet de la Faille.",
+		"_doc": "Teintes des fichiers src/vfx/*_fx.gd. fantassin = turquoise, severe = feu, breche = ivoire de ses remparts, arêtes d’ivoire allumé (gem) ; demain_9 = citron pâle de sa veste ; silk = ses reflets (citron, crème, tilleul), un par lance ou éclat. Le violet est réservé à la Faille.",
 		"fantassin": {"core": "#D9FFFF", "body": "#40F2D9", "deep": "#054D8C", "dust": "#7C8394"},
 		"severe": {"core": "#FFF1CC", "body": "#FF9A38", "deep": "#730A05", "dust": "#29211F", "soot": "#57453D"},
-		"breche": {"core": "#F0D9B4", "body": "#A98A6B", "deep": "#3D2B5C", "dust": "#9E9180", "gem": "#B873FF"},
-		"demain_9": {"core": "#FFDCCB", "body": "#F078C0", "deep": "#B08CB8", "dust": "#9A8592", "silk": ["#F06CBC", "#C08CE0", "#FFA48E"]},
+		"breche": {"core": "#FFF1D6", "body": "#CBB594", "deep": "#4A3420", "dust": "#9E968A", "gem": "#EDCF9E"},
+		"demain_9": {"core": "#FBFFDC", "body": "#EDF58A", "deep": "#7C8458", "dust": "#8E9088", "silk": ["#EDF58A", "#F3E6C4", "#E4F0C0"]},
 		"stone": "#5E564F",
 		"metal": "#8A7F74"
 	},
@@ -32,7 +32,7 @@
 		"arpenteur": {"spill": "#221C14", "ring": {"color": "#948462", "count": 4, "size_0": 0.18, "size_1": 0.32}, "rod": {"color": "#80766A", "count": 4, "size_0": 0.28, "size_1": 0.49}},
 		"bourdon": {"spill": "#2A2018", "ring": {"color": "#7C6450", "count": 2, "size_0": 0.28, "size_1": 0.42}, "plate": {"color": "#8A6F58", "count": 4, "size_0": 0.18, "size_1": 0.30}, "rod": {"color": "#6A5A48", "count": 3, "size_0": 0.21, "size_1": 0.32}},
 		"glaneur": {"spill": "#1E1A14", "rod": {"color": "#988666", "count": 6, "size_0": 0.25, "size_1": 0.46}, "plate": {"color": "#6A6660", "count": 2, "size_0": 0.16, "size_1": 0.26}, "cloth": {"color": "#5C5240", "count": 2, "size_0": 0.28, "size_1": 0.42}},
-		"contremaitre": {"spill": "#1C1816", "plate": {"color": "#54575C", "count": 5, "size_0": 0.35, "size_1": 0.60}, "stud": {"color": "#B0AAA0", "count": 6, "size_0": 0.09, "size_1": 0.16}, "ring": {"color": "#4A4644", "count": 2, "size_0": 0.28, "size_1": 0.42}},
+		"contremaitre": {"spill": "#1C1816", "plate": {"color": "#54575C", "count": 5, "size_0": 0.35, "size_1": 0.60}, "stud": {"color": "#B0AAA0", "count": 6, "size_0": 0.09, "size_1": 0.16}, "ring": {"color": "#4A4644", "count": 0, "size_0": 0.28, "size_1": 0.42}},
 		"grand_recycleur": {"spill": "#201C18", "plate": {"color": "#A89866", "count": 6, "size_0": 0.35, "size_1": 0.60}, "stud": {"color": "#A8A49C", "count": 4, "size_0": 0.09, "size_1": 0.16}},
 		"astrarique": {"spill": "#20222C", "glass": {"color": "#A8B4C8", "count": 6, "size_0": 0.28, "size_1": 0.53}, "ring": {"color": "#948462", "count": 3, "size_0": 0.28, "size_1": 0.46}},
 		"mere_crachat": {"spill": "#201A14", "cloth": {"color": "#5E4C3A", "count": 4, "size_0": 0.42, "size_1": 0.67}, "plate": {"color": "#8A6A5A", "count": 4, "size_0": 0.28, "size_1": 0.46}, "bone": {"color": "#CFC2A6", "count": 3, "size_0": 0.25, "size_1": 0.39}}
@@ -177,7 +177,7 @@
 	},
 	"hierarchy": {
 		"_doc": "Trois étages de lecture (audit V9) : danger ennemi, coup du héros, puis ambiance (zones du héros, objets, mutations de forge, traînes). quiet_share = part de lumière gardée par l'ambiance à moins de quiet_m mètres d'un danger annoncé.",
-		"quiet_share": 0.5, "quiet_m": 4.0
+		"quiet_share": 0.2, "quiet_m": 5.0
 	},
 	"heavy": {
 		"_doc": "Étage 2 (audit V9) : corps des coups forts et des ultimes. girth = largeur des lances, langues et lames ; body = force du volume bref du coup fort ; ultimate = force de la pièce maîtresse de l'ultime (mâchoires de tôle, couronne de sept feux, courtines et tours, trois aiguilles). Clé absente : comme avant.",
@@ -193,6 +193,10 @@
 		"cour_nuit": {"stone": "#4B4F5A", "day": 0},
 		"cour_jour": {"stone": "#5C5A58", "day": 1},
 		"radome": {"stone": "#5E5A55", "day": 0.8, "early": 0.55}
+	},
+	"clear_view": {
+		"_doc": "Vue dégagée, pour tous les effets sans exception. eye_cm : tout effet du héros ou du décor est entier au-delà de cette distance à la caméra et nul à 0,4 fois cette distance. foe_eye_cm : même règle pour un coup ennemi, qui doit rester vu. swing_max_s : durée la plus longue d'une lame ou d'une lance du héros. drift_max_s : idem pour une volute.",
+		"eye_cm": 330, "foe_eye_cm": 150, "swing_max_s": 0.55, "drift_max_s": 1.1
 	},
 	"budget": {
 		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",

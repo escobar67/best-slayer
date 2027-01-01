@@ -86,6 +86,8 @@ struct BESTSLAYER_API FBSWaveOrder
 	double DamageScale = 1.0;
 	/** Valeur des gemmes : palier de temps / M(N). */
 	double XpScale = 1.0;
+	/** Part d'XP et de butin (BSWaveCompose::CrowdShare) : plus d'ennemis par vague, même gain par vague. 1 pour une Élite ou un renfort de boss. */
+	double Share = 1.0;
 	/** Graine d'IA, tirée de la graine de la partie sans décaler les flux. */
 	int32 AISeed = 0;
 };
@@ -215,6 +217,8 @@ public:
 	double GetCountdown() const;
 	/** La pause attend un joueur occupé (coop). */
 	bool IsBreakHeld() const { return bBreakHeld; }
+	/** Le joueur referme la forge : il lui reste au moins forge_grace s avant la suite. */
+	void GiveForgeGrace();
 	/** Vrai si le pas qui vient de passer ne compte pas dans l'horloge de rythme (surplus de pause à plusieurs). */
 	bool HoldsPaceClock() const { return bHoldsPace; }
 	/** Un boss vient après la pause en cours. */
@@ -263,7 +267,11 @@ private:
 	bool ShouldPlayGroupSound(const FVector2D& At);
 	void EmitGates(EBSWaveEventType Type, const TArray<int32>& Ids, const TArray<FVector2D>& From, bool bSound, TArray<FBSWaveEvent>& Out) const;
 	double BreakSeconds(const FBSWaveInput& In) const;
+	/** Pause d'un joueur seul, avant toute décision de Faille : plus longue s'il y a une leçon à lire. */
+	double QuietSeconds() const;
 	double SoloBreakSeconds(const FBSWaveInput& In) const;
+	/** Places sous la limite d'ennemis affichables (max_alive_cap), pour ce qui sort hors de la file : embuscade, renfort. */
+	int32 HardRoom(const FBSWaveInput& In) const;
 	bool UsesCoopBreak(const FBSWaveInput& In) const { return In.bCoop && Tables.bCoopBreak; }
 
 	FBSWaveTables Tables;
@@ -280,6 +288,12 @@ private:
 	bool bFinalStarted = false;
 	bool bBreakHeld = false;
 	bool bHoldsPace = false;
+	/** Coop : la suite ne part pas avant cet instant de la pause (dernier joueur occupé + forge_grace). */
+	double HeldUntil = 0.0;
+	/** Longueur de la pause (ou de la préparation) au dernier pas. */
+	double RestLength = 0.0;
+	/** File vide et presque plus personne : depuis combien de temps. */
+	double TailTime = 0.0;
 	/** Le premier pas annonce la phase de départ (nouvelle partie ou reprise). */
 	bool bStageToAnnounce = false;
 	int32 MidIndex = 0;

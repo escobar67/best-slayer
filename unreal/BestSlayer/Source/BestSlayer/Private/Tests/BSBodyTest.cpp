@@ -683,6 +683,94 @@ BS_TEST(FBSBodyMoodTest, "BestSlayer.Body.TenuesDesEnnemis")
 	BS_PASS;
 }
 
+BS_TEST(FBSBodyBossStunTest, "BestSlayer.Body.BossEtourdis")
+{
+	// Étourdi puis exécuté : ce que la partie en dit
+	FBSFoeMood Mood = FBSFoeMood::OfBoss(false, true, FVector(1.0, 0.0, 0.0));
+	BS_TRUE("debout, il marche et regarde, sans tenue", Mood.bWalks && Mood.bLooks && !Mood.bBroken && !Mood.bFlinch);
+	Mood = FBSFoeMood::OfBoss(true, false, FVector::ZeroVector);
+	BS_TRUE("étourdi, il ne marche ni ne regarde", Mood.bBroken && !Mood.bWalks && !Mood.bLooks && !Mood.bFlinch);
+	BS_TRUE("le coup d'exécution le renverse", FBSFoeMood::OfBoss(true, true, FVector(1.0, 0.0, 0.0)).bFlinch);
+
+	// Top : os du haut du corps ; il doit tomber d'au moins Fall m, puis partir en arrière d'au moins Back m sous le coup
+	const struct { const char* File; const char* Id; double Scale; const char* Top; double Fall; double Back; } Bosses[] = {
+		{"bos_contremaitre_robot", "contremaitre", 3.15, "Head", 2.5, 1.2}, {"bos_mere_crachat_tripo", "mere_crachat", 1.75, "head", 0.6, 0.3},
+		{"bos_grand_recycleur_tripo", "grand_recycleur", 2.1, "crane", 1.2, 1.2}, {"bos_astrarique_tripo", "astrarique", 2.4, "crown", 1.3, 1.0}};
+	constexpr double Dt = 1.0 / 60.0;
+	for (const auto& B : Bosses)
+	{
+		for (const double From : {1.0, -1.0}) // coup de face, puis de dos
+		{
+			FBodyRig Rig = BodyRig(B.File, B.Id, B.Scale);
+			BS_TRUE("les pieds restent tenus pendant l'étourdissement", Rig.Config.Classify(TEXT("stunned")) == EBSBodyClip::Layered);
+			for (const EBSBodyPosture P : {EBSBodyPosture::Broken, EBSBodyPosture::Flinch})
+			{
+				const FBSBodyPostureConfig& Held = Rig.Config.Postures[static_cast<int32>(P)];
+				BS_TRUE(B.Id, Held.Bones.Num() > 0);
+				for (const FString& Name : Held.Bones) { BS_TRUE(*Name, Rig.Model.Skeleton.Find(Name) >= 0); }
+				BS_TRUE("un écart par jambe", Held.Feet.Num() == 0 || Held.Feet.Num() == Rig.Config.Legs.Num());
+			}
+			for (const FBSBodyConfig::FRest& Rest : Rig.Config.Floor) { BS_TRUE(*Rest.Bone, Rig.Model.Skeleton.Find(Rest.Bone) >= 0); }
+			FBodySkin Skin;
+			BS_TRUE("peau", Skin.Read(std::string(BS_BODY_DIR) + B.File + ".peau", Rig.Model.Skeleton));
+
+			double Under = 0.0, Feet = 0.0, Clock = 0.0, When = 0.0;
+			int32 Where = 0;
+			const auto Run = [&](double Seconds, bool bStunned, bool bStruck, double PushCm)
+			{
+				for (int K = 0; K < FMath::RoundToInt(Seconds / Dt); ++K)
+				{
+					const FBSFoeMood Now = FBSFoeMood::OfBoss(bStunned, bStruck, FVector(0.0, -From, 0.0));
+					Now.Shares(Rig.In.Postures);
+					Rig.In.FlinchPush = FVector(0.0, -From, 0.0);
+					Rig.In.bLook = Now.bLooks;
+					Rig.In.LookAt = Rig.Pos + FVector(0.0, 450.0, 130.0);
+					Rig.Pos.Y -= From * PushCm;
+					Rig.Step(Dt, FVector::ZeroVector);
+					Clock += Dt;
+					const std::vector<FVector> Spots = Skin.Spots(Rig);
+					for (size_t I = 0; I < Spots.size(); ++I)
+					{
+						if (Spots[I].Z < Under) { Under = Spots[I].Z; Where = Skin.Points[I][0].Bone; When = Clock; }
+					}
+					for (int32 L = 0; L < Rig.Config.Legs.Num(); ++L) { Feet = FMath::Max(Feet, std::fabs(Rig.Tip(L).Z)); }
+				}
+			};
+			const auto Top = [&] { return Rig.Bone(B.Top) - Rig.Pos; };
+			Rig.Play("idle", true);
+			Run(1.0, false, false, 0.0);
+			const FVector Up = Top();
+			Rig.Play("stunned", true, 1.0, 0.15);
+			Run(1.5, true, false, 0.0);
+			const FVector Down = Top();
+			double Gone = 0.0, At = 0.0;
+			for (int K = 0; K < 33; ++K) // le pas Struck dure 0,55 s au plus ; recul de 1,8 m en 0,3 s
+			{
+				Run(Dt, true, true, K < 18 ? 10.0 : 0.0);
+				if (Down.Y - Top().Y > Gone) { Gone = Down.Y - Top().Y; At = (K + 1) * Dt; }
+			}
+			Run(0.35, true, false, 0.0);
+			const FVector Again = Top();
+			std::printf("  %s, coup de %s : haut du corps %.0f cm plus bas, renversé de %.0f cm à %.2f s, revenu à %.0f cm ; peau %.0f cm sous le sol (%s, %.2f s), pied %.0f cm au plus\n", B.Id,
+				From > 0.0 ? "face" : "dos", Up.Z - Down.Z, Gone, At, (Again - Down).Size(), -Under, *Rig.Model.Skeleton.Names[Where], When, Feet);
+			BS_TRUE("il s'effondre", Up.Z - Down.Z > B.Fall * 100.0);
+			if (From > 0.0)
+			{
+				BS_TRUE("le coup le renverse", Gone > B.Back * 100.0);
+				BS_TRUE("vite", At < 0.25);
+			}
+			else { BS_TRUE("de dos, il ne part pas contre le coup", Gone < B.Back * 50.0); }
+			BS_TRUE("puis il retombe", (Again - Down).Size() < B.Fall * 30.0);
+			BS_TRUE("rien ne traverse le sol (ourlet de cheville compris)", Under > -40.0);
+			BS_TRUE("pieds au sol", Feet < 20.0);
+			Rig.Play("idle", true, 1.0, 0.15);
+			Run(1.5, false, false, 0.0);
+			BS_TRUE("il se relève", (Top() - Up).Size() < 40.0);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyFleeTest, "BestSlayer.Body.FuiteSansGlisser")
 {
 	const struct { const char* File; const char* Id; double Own; } Foes[] = {{"enm_faucheur_tripo_rig", "faucheur", 4.0}, {"enm_tank_tripo_rig", "tank", 2.8},

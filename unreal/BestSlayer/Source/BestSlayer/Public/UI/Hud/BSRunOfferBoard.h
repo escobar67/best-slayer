@@ -19,6 +19,8 @@ struct FBSRunOfferExtra
 	TArray<FBSRunHudPreview> Previews;
 	/** « Puissance 2/3 → Bourreau » ; vide : l'objet ne sert aucune transformation. */
 	FString Progress;
+	/** Ce que cette transformation changera à l'écran : « Ton 3e coup explose. ». */
+	FString Look;
 	FBSMenuColor ProgressColor;
 	/** Carte croisée : ses deux familles, « Puissance  +  Armure ». */
 	FString Families;

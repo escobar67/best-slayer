@@ -2075,6 +2075,13 @@ void FBSNetGuestWorld::ApplyFx(const FBSNetEvent& E)
 		if (const ABSBossBase* Big = Cast<ABSBossBase>(Copy ? Copy->Actor.Get() : nullptr)) { BSNetBossStrikes::Replay(*Big, Strike); }
 		return;
 	}
+	FBSNetExecution Kill;
+	if (FBSNetExecution::FromEvent(E, Kill))
+	{
+		const FCopy* Copy = FindCopy(Kill.Boss);
+		if (ABSBossBase* Big = Cast<ABSBossBase>(Copy ? Copy->Actor.Get() : nullptr)) { Big->FollowExecution(static_cast<EBSExecutionStep>(Kill.Step), GetHeroOf(Kill.Slot)); }
+		return;
+	}
 	FBSNetStagger Gauge;
 	if (FBSNetStagger::FromEvent(E, Gauge))
 	{

@@ -535,7 +535,7 @@ void UBSProgressionSubsystem::DropForKill(const FVector& Feet, const FBSKillLoot
 	if (bXpOnly) { return; }
 	for (const FHeroEntry& H : Heroes)
 	{
-		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix), false);
+		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, Loot.bElite ? TEXT("elite") : TEXT("normal"), Wave, Loot.Affix, Loot.Share), false);
 	}
 }
 

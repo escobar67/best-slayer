@@ -18,6 +18,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -301,6 +302,16 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f)
 	{
+		FBSFormSwing Cut;
+		Cut.Center = Chest;
+		Cut.Dir = Dir;
+		Cut.ReachCm = ReachCm;
+		Cut.HalfDeg = HalfDeg;
+		Cut.Side = Side;
+		Cut.TiltDeg = Tilt;
+		Cut.bFinisher = bFinisher;
+		Cut.Weight = Weight;
+		if (Vfx && UBSBuildFormComponent::Swing(H, Cut)) { return; } // une transformation a sa propre forme de coup
 		if (Vfx)
 		{
 			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight); });
@@ -419,7 +430,7 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNa
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
-		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS)));
+		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS), ABSAaaWorld::OwnTint(this, Type)));
 	if (Numbers.GetBorn() != Before) { ABSVfxWorld::Count(this, 3, bCrit ? Numbers.Cfg.CritLifeS : Numbers.Cfg.LifeS); } // un chiffre de plus à l'écran, comme Godot
 }
 
@@ -554,6 +565,7 @@ void ABSCombatFx::PushMesh()
 		FRotator EyeRot;
 		PC->GetPlayerViewPoint(Eye, EyeRot);
 	}
+	if (const ABSVfxWorld* World = ABSVfxWorld::Find(this)) { Sim.EyeCm = World->GetConfig().Budget.EyeCm; }
 	Sim.Build(Eye, Buffer);
 	const ABSHeroCharacter* H = Hero.Get();
 	Buffer.Pad(FBSCombatFxSim::MaxVertices, H ? H->GetActorLocation() : GetActorLocation());

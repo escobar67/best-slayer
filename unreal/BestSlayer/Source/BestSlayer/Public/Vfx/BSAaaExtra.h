@@ -91,10 +91,16 @@ namespace BSAaaRecipes
 	BESTSLAYER_API FLinearColor DeathTone(EMatter Matter, const FLinearColor& Hero, const FBSVfxRemains* Of = nullptr);
 	/** Matière d\'un ennemi ou d\'un boss, d\'après son identifiant. */
 	BESTSLAYER_API EMatter MatterOf(const FString& Id);
+	/** Limaille d'un coup ou d'une mort sur du métal : blanc chaud, teinté par le héros. Jamais l'orange, réservé au feu. */
+	BESTSLAYER_API FLinearColor Filings(const FLinearColor& Hero);
 	/** Poids du coup : longueur de l'entaille, quantité de matière. */
 	enum class EWeight : uint8 { Light, Heavy, Crit, Finisher };
-	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
-	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false, const FBSVfxRemains* Of = nullptr);
+	/**
+	 * Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre).
+	 * La fin de combo a sa propre forme : un grand croissant qui traverse la cible, et sa matière projetée derrière elle.
+	 * Role (FBSVfxHitRoles) : Echo ne laisse qu'un trait bref, Mute que les morceaux du corps.
+	 */
+	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false, const FBSVfxRemains* Of = nullptr, EBSVfxHitRole Role = EBSVfxHitRole::Full);
 	/** Corps en volume d'un coup élémentaire (la planche animée n'en est que la lueur) : feu en langues, foudre en traits brisés, Faille en cristaux. */
 	BESTSLAYER_API void ElementHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Element, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
 	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. Wide : ampleur propre à une Élite. */
@@ -109,6 +115,8 @@ namespace BSAaaRecipes
 	// --- Héros ---
 	/** Clé de feedback.json et couleur propre à chaque héros. */
 	BESTSLAYER_API FString HeroColorKey(const FString& HeroId);
+	/** Type de dégâts propre à un héros (feedback.json > impact.hero_own_type), vide s'il n'en a pas. */
+	BESTSLAYER_API FString OwnType(const FBSFlatJson& Feedback, const FString& HeroId);
 	BESTSLAYER_API FLinearColor HeroColor(const FBSFlatJson& Feedback, const FString& HeroId, const FLinearColor& Fallback);
 	/** Esquive au dernier moment : deux gerbes dorées en travers de la course, jamais un cercle au sol. */
 	BESTSLAYER_API void ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along);

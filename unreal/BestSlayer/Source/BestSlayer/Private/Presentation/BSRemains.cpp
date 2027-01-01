@@ -139,6 +139,7 @@ void FBSRemainRope::Start(const TArray<FVector>& Joints, const FBSVfxSheet& Cfg)
 	RadiusCm = Cfg.N(TEXT("radius"), 0.08f) * 100.f;
 	Friction = FMath::Clamp(Cfg.N(TEXT("friction"), 0.6f), 0.f, 1.f);
 	Iterations = FMath::Max(Cfg.I(TEXT("iterations"), 10), 1);
+	MostCmS = static_cast<double>(Cfg.N(TEXT("most_mps"), 0.f)) * 100.0;
 	Debt = 0.f;
 }
 
@@ -148,7 +149,14 @@ void FBSRemainRope::StepOnce(const FVector& Hand, float Dt, double FloorZ)
 	const double Low = FloorZ + static_cast<double>(RadiusCm);
 	for (int32 I = 1; I < Points.Num(); ++I)
 	{
-		const FVector Move = (Points[I] - Before[I]) * Keep;
+		FVector Move = (Points[I] - Before[I]) * Keep;
+		if (MostCmS > 0.0)
+		{
+			// Le fer est lourd : la main qui s'effondre le traîne, elle ne le fouette pas en l'air
+			const double Most = MostCmS * static_cast<double>(Dt);
+			const FVector Flat(Move.X, Move.Y, 0.0);
+			Move = Flat.GetSafeNormal() * FMath::Min(Flat.Size(), Most) + BSRemainsDetail::Sky * FMath::Min(Move.Z, Most * 0.15);
+		}
 		Before[I] = Points[I];
 		Points[I] = Points[I] + Move - BSRemainsDetail::Sky * static_cast<double>(GravityCm * Dt * Dt);
 	}

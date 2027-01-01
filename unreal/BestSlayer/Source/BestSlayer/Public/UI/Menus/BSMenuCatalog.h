@@ -232,6 +232,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	FString DataNotice;
 	FBSMenuEndTuning End;
 	TArray<FBSMenuTagRule> TagRules;
+	/** Nom de la transformation à qui appartient un geste (Tag : l'effet, Piece : le nom) : le bilan la nomme parmi les sources de dégâts. */
+	TArray<FBSMenuTagRule> FormNames;
 	TArray<FBSMenuObjective> Objectives;
 	TArray<FBSMenuTrial> Trials;
 	TArray<FBSMenuHearthNote> HearthNotes;

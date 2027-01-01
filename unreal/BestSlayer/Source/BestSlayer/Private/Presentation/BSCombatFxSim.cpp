@@ -12,6 +12,13 @@ namespace BSCombatFxDetail
 	{
 		return FLinearColor(FMath::Lerp(C.R, 1.f, White), FMath::Lerp(C.G, 1.f, White), FMath::Lerp(C.B, 1.f, White), C.A);
 	}
+
+	/** Part visible d'un effet selon sa distance à la caméra : rien ne passe devant l'objectif. */
+	float Clear(const FVector& At, const FVector& Camera, float EyeCm)
+	{
+		const float Shut = EyeCm * 0.4f;
+		return FMath::Clamp((static_cast<float>((At - Camera).Size()) - Shut) / FMath::Max(EyeCm - Shut, 1.f), 0.f, 1.f);
+	}
 }
 
 void FBSFxMesh::Reset()
@@ -163,17 +170,23 @@ void FBSCombatFxSim::Build(const FVector& CameraLocation, FBSFxMesh& Out) const
 	for (const FSpark& S : Sparks)
 	{
 		const float Speed = static_cast<float>(S.Vel.Size());
-		if (Speed < 1.f)
+		const float Open = Clear(S.Pos, CameraLocation, EyeCm);
+		if (Speed < 1.f || Open <= 0.f)
 		{
 			continue;
 		}
 		const float T = S.Age / S.Life;
 		const FVector Along = S.Vel / Speed;
 		const FVector View = (S.Pos - CameraLocation).GetSafeNormal();
-		const FVector Side = FVector::CrossProduct(Along, View).GetSafeNormal() * (3.f * (1.f - T * 0.6f));
-		const FVector Tail = S.Pos - Along * FMath::Clamp(Speed * 0.05f, 10.f, 70.f);
-		const FLinearColor Head = Fade(Hot(S.Color, FMath::Clamp(1.f - T * 1.6f, 0.f, 1.f)), 1.f - T);
-		Out.Tri(S.Pos - Side, S.Pos + Side, Tail, Head, Head, Fade(S.Color, 0.f));
+		const FVector Side = FVector::CrossProduct(Along, View).GetSafeNormal() * (2.2f * (1.f - T * 0.6f));
+		// Une aiguille de lumière : une pointe devant, la largeur au quart, puis une longue queue qui s'éteint
+		const float Long = FMath::Min(FMath::Clamp(Speed * 0.075f, 12.f, 110.f), 12.f + Speed * S.Age); // jamais derrière le point de contact
+		const FVector Tail = S.Pos - Along * Long;
+		const FVector Belly = S.Pos - Along * (Long * 0.25f);
+		const FLinearColor Head = Fade(Hot(S.Color, FMath::Clamp(1.f - T * 1.6f, 0.f, 1.f)), (1.f - T) * Open);
+		const FLinearColor Flank = Fade(S.Color, Head.A * 0.35f), Lost = Fade(S.Color, 0.f);
+		Out.Tri(S.Pos, Belly + Side, Tail, Head, Flank, Lost);
+		Out.Tri(S.Pos, Tail, Belly - Side, Head, Lost, Flank);
 	}
 	for (const FFlash& F : Flashes)
 	{
@@ -181,7 +194,8 @@ void FBSCombatFxSim::Build(const FVector& CameraLocation, FBSFxMesh& Out) const
 		const FVector View = (F.Pos - CameraLocation).GetSafeNormal();
 		const FVector Right = FVector::CrossProduct(FVector(0, 0, 1), View).GetSafeNormal();
 		const FVector Up = FVector::CrossProduct(View, Right);
-		const float A = FMath::Square(1.f - T);
+		const float A = FMath::Square(1.f - T) * Clear(F.Pos, CameraLocation, EyeCm);
+		if (A <= 0.f) { continue; }
 		const FLinearColor Core = Fade(Hot(F.Color, 0.6f), A);
 		const FLinearColor Edge = Fade(F.Color, 0.f);
 		const int32 Rays = F.bCut ? 2 : 8;
@@ -193,7 +207,11 @@ void FBSCombatFxSim::Build(const FVector& CameraLocation, FBSFxMesh& Out) const
 			const FVector D = Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
 			const FVector P = Up * FMath::Cos(Angle) - Right * FMath::Sin(Angle);
 			const float Half = F.SizeCm * (F.bCut ? 0.05f : 0.09f) * (1.f - T * 0.7f);
-			Out.Tri(F.Pos - P * Half, F.Pos + P * Half, F.Pos + D * (F.SizeCm * Long * (0.6f + 0.4f * FMath::Sqrt(T))), Core, Core, Edge);
+			// Vif au centre, éteint sur les flancs et à la pointe : un éclat de lumière, pas une étoile découpée
+			const FVector Tip = F.Pos + D * (F.SizeCm * Long * (0.6f + 0.4f * FMath::Sqrt(T)));
+			const FVector Waist = F.Pos + D * static_cast<double>(Half);
+			Out.Tri(F.Pos, Waist + P * Half, Tip, Core, Edge, Edge);
+			Out.Tri(F.Pos, Tip, Waist - P * Half, Core, Edge, Edge);
 		}
 	}
 	for (const FArc& Arc : Arcs)
@@ -218,7 +236,8 @@ void FBSCombatFxSim::Build(const FVector& CameraLocation, FBSFxMesh& Out) const
 			const float W = Arc.Width * (0.3f + 0.7f * T);
 			P = Arc.Center + D * FMath::Max(Radius - W * RowAt[R], 10.f);
 			const float Dissolve = FMath::Clamp((T - L * 1.1f) / 0.3f + 1.f - L, 0.f, 1.f);
-			C = Fade(R == 1 ? Hot(Arc.Color, 0.7f) : Arc.Color, RowAlpha[R] * (0.2f + 0.8f * T * T) * Dissolve);
+			const float Open = Clear(P, CameraLocation, EyeCm);
+			C = Fade(R == 1 ? Hot(Arc.Color, 0.7f) : Arc.Color, RowAlpha[R] * (0.2f + 0.8f * T * T) * Dissolve * Open);
 		};
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -259,12 +278,13 @@ void FBSFxMesh::Pad(int32 Capacity, const FVector& At)
 	}
 }
 
-FLinearColor FBSDamageNumberConfig::ColorOf(FName Type, float Kept) const
+FLinearColor FBSDamageNumberConfig::ColorOf(FName Type, float Kept, const FLinearColor* Own) const
 {
 	if (Kept < ReducedRatio)
 	{
 		return Reduced;
 	}
+	if (Own) { return *Own; }
 	return Type == TEXT("feu") ? Fire : (Type == TEXT("foudre") ? Lightning : (Type == TEXT("faille") ? Rift : Color));
 }
 

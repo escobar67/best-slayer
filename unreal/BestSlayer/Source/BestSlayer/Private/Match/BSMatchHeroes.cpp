@@ -25,6 +25,9 @@ namespace
 		return Stand;
 	}
 
+	/** Exécution d'un boss : le héros est intouchable jusqu'au bout de son geste. */
+	bool MatchShielded(const UBSMatchHeroRig* Rig) { return Rig && Rig->IsHeldByGesture(); }
+
 	/** Coup retenu : l'attaquant le compte comme porté (son orbe éclate, son onde est passée), le héros le recevra dans un instant. */
 	bool MatchHoldsHit(const UBSMatchHeroRig* Rig, const FBSEnemyHitPacket& Packet)
 	{
@@ -39,6 +42,7 @@ ABSMatchFantassin::ABSMatchFantassin()
 
 float ABSMatchFantassin::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
+	if (MatchShielded(Rig)) { return 0.f; }
 	if (MatchHoldsHit(Rig, Packet)) { return Packet.Damage; }
 	FBSEnemyHitPacket Scaled = Packet;
 	Scaled.Damage *= Rig && !Packet.bDuel ? Rig->GetFantassinTakenMult() : 1.f;
@@ -54,6 +58,7 @@ ABSMatchSevere::ABSMatchSevere()
 
 float ABSMatchSevere::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
+	if (MatchShielded(Rig)) { return 0.f; }
 	return MatchHoldsHit(Rig, Packet) ? Packet.Damage : Super::ReceiveEnemyHit(Packet);
 }
 
@@ -66,6 +71,7 @@ ABSMatchDemain9::ABSMatchDemain9()
 
 float ABSMatchDemain9::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
+	if (MatchShielded(Rig)) { return 0.f; }
 	return MatchHoldsHit(Rig, Packet) ? Packet.Damage : Super::ReceiveEnemyHit(Packet);
 }
 
@@ -78,6 +84,7 @@ ABSMatchBreche::ABSMatchBreche()
 
 float ABSMatchBreche::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 {
+	if (MatchShielded(Rig)) { return 0.f; }
 	return MatchHoldsHit(Rig, Packet) ? Packet.Damage : Super::ReceiveEnemyHit(Packet);
 }
 

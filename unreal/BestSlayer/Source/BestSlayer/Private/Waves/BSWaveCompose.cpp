@@ -153,6 +153,24 @@ double BSWaveCompose::DamageMultiplier(int32 W, const FBSWaveTables& T)
 	return (1.0 + T.DamageGrowth * static_cast<double>(FMath::Max(W, 1) - 1)) * T.EnemyDamageMult;
 }
 
+double BSWaveCompose::CrowdShare(int32 W, const FBSWaveTables& T)
+{
+	const FBSWaveRhythm& R = T.Rhythm;
+	const double Plain = R.PlainBase + R.PlainGrowth * static_cast<double>(W - 1) + R.PlainGrowthLate * WaveLateSquare(W, T);
+	const double Now = Budget(W, T);
+	return Plain > 0.0 && Now > Plain ? Plain / Now : 1.0;
+}
+
+double BSWaveCompose::CrowdHealth(int32 W, const FBSWaveTables& T)
+{
+	return std::pow(CrowdShare(W, T), T.Rhythm.HealthPower);
+}
+
+double BSWaveCompose::CrowdDamage(int32 W, const FBSWaveTables& T)
+{
+	return std::pow(CrowdShare(W, T), T.Rhythm.DamagePower);
+}
+
 double BSWaveCompose::EliteExpectation(int32 W, int32 Heroes, const FBSWaveTables& T)
 {
 	if (W < T.EliteFromWave)

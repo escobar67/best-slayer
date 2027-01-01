@@ -138,6 +138,7 @@ bool FBSBodyFall::Setup(const FBSFlatJson& Json, const FString& Block, double Mo
 	ArmNames = Json.Texts(Block + TEXT(".arms"));
 	FlatNames = Json.Texts(Block + TEXT(".flat_feet"));
 	const auto N = [&](const TCHAR* Key, double Fallback) { return static_cast<double>(Json.NumberOr(Block + TEXT(".") + Key, static_cast<float>(Fallback))); };
+	GravityCm = N(TEXT("gravity_mps2"), FallGravityCm / FallCm) * FallCm;
 	PushCm = N(TEXT("push_mps"), 0.0) * FallCm;
 	DropCm = N(TEXT("drop_mps"), 0.0) * FallCm;
 	ToppleCm = N(TEXT("topple_mps"), 0.0) * FallCm;
@@ -352,7 +353,7 @@ float FBSBodyFall::Substep(double Dt)
 		V[I] = V[I] * Keep;
 		// Fer lourd : une jambe qui se relève sur l'élan du buste retombe aussitôt
 		if (V[I].Z > 0.0) { V[I].Z *= std::exp(-7.0 * Dt); }
-		V[I] = V[I] - FallUp * (FallGravityCm * Dt);
+		V[I] = V[I] - FallUp * (GravityCm * Dt);
 		Falling.Add(-V[I].Z);
 		P[I] = P[I] + V[I] * Dt;
 	}
@@ -444,7 +445,7 @@ float FBSBodyFall::Substep(double Dt)
 		if ((Down & (1u << I)) == 0) { continue; }
 		// Le poids tient au sol ce qui y repose ; un choc rend à peine
 		const FVector Slide(V[I].X, V[I].Y, 0.0);
-		const double Hold = Friction * FallGravityCm * 1.5 * Dt;
+		const double Hold = Friction * GravityCm * 1.5 * Dt;
 		const FVector Left = Slide.Size() <= Hold + 6.0 ? FVector::ZeroVector : Slide * (1.0 - Hold / Slide.Size());
 		V[I] = FVector(Left.X, Left.Y, Falling[I] > LandCm ? Falling[I] * Bounce : FMath::Min(V[I].Z, 0.0));
 		if (Left.IsNearlyZero()) { P[I].X = Was[I].X; P[I].Y = Was[I].Y; }

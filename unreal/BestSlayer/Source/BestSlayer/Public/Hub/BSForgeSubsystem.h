@@ -169,4 +169,6 @@ private:
 	bool bWaitRelease = false;
 	double ClosedAt = -10.0;
 	double RefusedAt = -10.0;
+	/** Forge demandée pendant la vague : elle s'ouvre à la pause. */
+	FBSForgeCall Call;
 };

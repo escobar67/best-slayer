@@ -122,7 +122,7 @@ void UBSModelPresenter::InitializeComponent()
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
 	// Canal 2 : lumière de face en plus des corps sombres (ABSCharacterRim)
 	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Character);
-	SkMesh->SetLightingChannels(true, true, Foe && ABSCharacterRim::IsDark(Foe->EnemyId.ToString()));
+	SkMesh->SetLightingChannels(true, true, (Foe || Cast<ABSBossBase>(Character)) && ABSCharacterRim::IsDark(Foe ? Foe->EnemyId.ToString() : ModelId.ToString()));
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	// Tout corps de héros a sa cape ou sa robe vivante, joué ici ou reçu du réseau
 	if (Model->ScaleFrom == TEXT("hero_stature")) { BSHeroDress::Dress(*SkMesh, ModelId); }
@@ -222,11 +222,21 @@ FBSAnimClip UBSModelPresenter::ResolveClip(const FString& Asset)
 
 void UBSModelPresenter::SetBodyLift(float LiftCm)
 {
+	BodyLiftCm = LiftCm;
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
 	{
-		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + FVector(0.f, 0.f, LiftCm));
+		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + StagedOffsetCm + FVector(0.f, 0.f, LiftCm));
 	}
+}
+
+void UBSModelPresenter::SetStagedOffset(const FVector& WorldCm)
+{
+	const AActor* Body = GetOwner();
+	bStagedDrop = false;
+	if (!Body || (WorldCm.IsNearlyZero() && StagedOffsetCm.IsNearlyZero())) { return; }
+	StagedOffsetCm = Body->GetActorRotation().UnrotateVector(WorldCm);
+	SetBodyLift(BodyLiftCm);
 }
 
 bool UBSModelPresenter::ShowsKitProps() const
@@ -494,6 +504,12 @@ void UBSModelPresenter::LightLimb()
 void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (bStagedDrop)
+	{
+		StagedOffsetCm = FMath::VInterpTo(StagedOffsetCm, FVector::ZeroVector, DeltaTime, 14.f);
+		if (StagedOffsetCm.Size() < 1.0) { StagedOffsetCm = FVector::ZeroVector; bStagedDrop = false; }
+		SetBodyLift(BodyLiftCm);
+	}
 	TintOverlay();
 	if (!Anim())
 	{
@@ -515,7 +531,15 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Mood.Telegraph = Foe->GetTelegraphAmount();
 		Anim()->Body().SetMood(Mood, Foe->GetWalkVelocity());
 	}
-	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner())) { Anim()->Body().SetLookTarget(Chief->GetLookTarget()); }
+	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner()))
+	{
+		Anim()->Body().SetLookTarget(Chief->GetLookTarget());
+		// État, pas et auteur de l'exécution viennent de l'hôte (FollowState, FollowExecution) : l'invité voit la même chute
+		const AActor* Striker = Chief->GetExecutioner();
+		const FBSFoeMood Mood = FBSFoeMood::OfBoss(Chief->GetBossState() == EBSBossState::Stunned, Chief->GetExecutionStep() == EBSExecutionStep::Struck,
+			Striker ? (Chief->GetActorLocation() - Striker->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector);
+		Anim()->Body().SetMood(Mood, Chief->GetVelocity());
+	}
 	LightLimb();
 	if (Roster)
 	{

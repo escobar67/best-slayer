@@ -277,6 +277,30 @@ float FBSVfxFoeBlow::Left(const TArray<FBSVfxFoeBlow>& Blows, const FVector& P)
 	return 1.f - 0.8f * Most;
 }
 
+EBSVfxHitRole FBSVfxHitRoles::Take(double NowS, bool bAimed, int32 Weight)
+{
+	const bool bFresh = NowS - FullAtS >= static_cast<double>(HoldS);
+	const bool bBetter = Fulls < 2 && ((bAimed && !bFullAimed && Weight >= FullWeight) || Weight > FullWeight);
+	if (bFresh || bBetter)
+	{
+		if (bFresh)
+		{
+			FullAtS = NowS; // la reprise ne prolonge pas l'attente : un enchaînement rapide garde chaque coup entier
+			Echoes = Fulls = 0;
+		}
+		++Fulls;
+		bFullAimed = bAimed;
+		FullWeight = Weight;
+		return EBSVfxHitRole::Full;
+	}
+	return ++Echoes <= EchoMax ? EBSVfxHitRole::Echo : EBSVfxHitRole::Mute;
+}
+
+bool FBSVfxHitRoles::Aimed(const FVector& Hero, const FVector& Facing, const FVector& Target)
+{
+	return FVector::DotProduct(BSVfxMath::Flat(Target - Hero), BSVfxMath::Flat(Facing)) > 0.94;
+}
+
 float FBSVfxShare::Take(const FVector& At)
 {
 	int32 Close = 0;

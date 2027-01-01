@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSDemainFx.h"
@@ -89,6 +90,16 @@ void UBSPvpFighterEcho::Slash(const FVector& Dir, float ReachCm, float HalfDeg, 
 	if (ABSVfxWorld* Vfx = Stage())
 	{
 		const FVector Chest = GetOwner()->GetActorLocation() + FVector(0, 0, 25);
+		FBSFormSwing Cut;
+		Cut.Center = Chest;
+		Cut.Dir = Dir;
+		Cut.ReachCm = ReachCm;
+		Cut.HalfDeg = HalfDeg;
+		Cut.Side = Side;
+		Cut.TiltDeg = TiltDeg;
+		Cut.bFinisher = bFinisher;
+		Cut.Weight = Weight;
+		if (UBSBuildFormComponent::Swing(GetOwner(), Cut)) { return; }
 		Vfx->Play(Chest, LifeS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 		{
 			BSAaaRecipes::SwordArc(Sim, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, TiltDeg, bFinisher, HeroColor, Weight);

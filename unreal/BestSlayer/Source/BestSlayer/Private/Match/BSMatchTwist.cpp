@@ -33,10 +33,15 @@ FBSMatchTwist FBSMatchTwist::From(const FBSMutatorSet& Set)
 void FBSMatchTwist::Apply(FBSWaveTables& Tables) const
 {
 	Tables.BreakTime *= Break;
+	Tables.Rhythm.LessonBreak *= Break;
 	Tables.CoopBreakBase *= Break;
 	Tables.BudgetBase *= Budget;
 	Tables.BudgetGrowth *= Budget;
 	Tables.BudgetGrowthLate *= Budget;
+	// La référence suit : un mutateur qui ajoute des ennemis ajoute aussi leur XP et leur butin
+	Tables.Rhythm.PlainBase *= Budget;
+	Tables.Rhythm.PlainGrowth *= Budget;
+	Tables.Rhythm.PlainGrowthLate *= Budget;
 	// MaxAliveCap reste : c'est la limite de l'image par seconde, pas une règle de jeu
 	Tables.MaxAliveStart *= Alive;
 	Tables.MaxAliveEnd *= Alive;
@@ -56,10 +61,10 @@ void FBSMatchTwist::Apply(FBSWaveTables& Tables) const
 	}
 }
 
-int32 FBSMatchTwist::KillXp(int32 Base, double& Carry) const
+int32 FBSMatchTwist::KillXp(int32 Base, double& Carry, double Share) const
 {
-	if (Xp == 1.0) { return Base; }
-	Carry += static_cast<double>(Base) * Xp;
+	if (Xp == 1.0 && Share == 1.0) { return Base; }
+	Carry += static_cast<double>(Base) * Xp * Share;
 	const int32 Out = FMath::FloorToInt(static_cast<float>(Carry + 1.0e-6));
 	Carry -= static_cast<double>(Out);
 	return Out;

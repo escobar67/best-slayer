@@ -263,4 +263,5 @@ def main():
         print("IMAGE", scene.render.filepath)
 
 
-main()
+if __name__ == "__main__":
+    main()
