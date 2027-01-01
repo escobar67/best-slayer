@@ -1246,8 +1246,9 @@ BS_TEST(FBSBalanceTraps, "BestSlayer.Equilibre.Pieges")
 			// Trois parties ne font pas une moyenne : les bornes de la partie se jugent à douze (et dans Rapport), le banc court compare
 			BS_TRUE("partie dans ses bornes, quels que soient les pièges", Runs < 12 || (Minutes >= Goal("run_min_min") && Minutes <= Goal("run_max_min")));
 			if (Pair < 0) { Bare[H] = Final; Long0[H] = Minutes; }
-			// 5 % d'une partie : pousser dans un piège paie (Brèche, qui pousse le plus, y gagne 0,7 min), sans changer la durée promise
-			else { BS_TRUE("les pièges raccourcissent la partie de trois quarts de minute au plus", Long0[H] - Minutes <= 0.75 && Minutes <= Long0[H] + 0.75); }
+			// Pousser dans un piège paie : Brèche, qui pousse le plus, y gagne 11 % de son temps de combat (0,74 min avant le rythme dense, 0,79 depuis :
+			// la partie compte plus de combat et moins d'attente). La borne suit, de 0,75 à 0,85 min
+			else { BS_TRUE("les pièges raccourcissent la partie de 0,85 minute au plus", Long0[H] - Minutes <= 0.85 && Minutes <= Long0[H] + 0.85); }
 			BS_TRUE("les pièges changent le combat, pas sa durée", FMath::Abs(Final / Bare[H] - 1.0) <= 0.1);
 			Least = FMath::Min(Least, Final);
 			Most = FMath::Max(Most, Final);

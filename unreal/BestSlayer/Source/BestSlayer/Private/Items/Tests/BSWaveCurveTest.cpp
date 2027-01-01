@@ -124,7 +124,7 @@ namespace
 			BS_TRUE(Say("un Pétard, même de Faille, ne tue pas d'un coup un héros à pleine vie").c_str(), Worst * Rift < 1.0);
 			BS_TRUE(Say("une Élite tombe en moins de 18 s de coups, en moyenne").c_str(), Slog < 18.0);
 		}
-		BS_TRUE(Say("durée de la partie").c_str(), M.Minutes >= 13.0 && M.Minutes <= 25.0);
+		BS_TRUE(Say("durée de la partie").c_str(), M.Minutes >= 12.0 && M.Minutes <= 25.0);
 		BS_TRUE(Say("durée du boss final").c_str(), M.Final >= 110.0 && M.Final <= 210.0);
 	}
 }
@@ -144,7 +144,7 @@ BS_TEST(FBSWaveCurveLevels, "BestSlayer.CourbeVagues.Difficultes")
 	{
 		BS_TRUE("l'acte 2 monte vers son boss", Mean(M->All, 14, 16) > Mean(M->All, 9, 11) * 1.2);
 		BS_TRUE("la fin est en moyenne plus dure que les vagues 2 à 8", Mean(M->All, 17, 20) > Mean(M->All, 2, 8));
-		BS_TRUE("joueur vif : 13 à 25 min, boss final 110 à 210 s", M->Minutes >= 13.0 && M->Minutes <= 25.0 && M->Final >= 110.0 && M->Final <= 210.0);
+		BS_TRUE("joueur vif : 12 à 25 min, boss final 110 à 210 s", M->Minutes >= 12.0 && M->Minutes <= 25.0 && M->Final >= 110.0 && M->Final <= 210.0);
 	}
 	BS_PASS;
 }
@@ -198,7 +198,7 @@ BS_TEST(FBSWaveCurvePvp, "BestSlayer.CourbeVagues.Debordement")
 	BS_NEAR("foule du duel, fin", Duel.MaxAliveEnd, 30.0, 1.e-6);
 	BS_NEAR("pause du duel", Duel.BreakTime, 8.0, 1.e-6);
 	BS_TRUE("aucun rythme propre au duel", Duel.Rhythm.RefillBelow == 0.0 && Duel.Rhythm.TailCount == 0 && BSWaveCompose::CrowdShare(20, Duel) == 1.0);
-	BS_TRUE("la partie solo a le sien", Solo.BudgetBase > 2.0 * Duel.BudgetBase && Solo.BreakTime < 0.5 * Duel.BreakTime);
+	BS_TRUE("la partie solo a le sien", Solo.BudgetBase > 2.0 * Duel.BudgetBase && Solo.BreakTime <= 0.5 * Duel.BreakTime);
 	BS_TRUE("la partie solo suit sa propre courbe", Solo.DamageGrowth > Duel.DamageGrowth + 0.01 && Solo.HealthGrowth < Duel.HealthGrowth - 0.01);
 	BS_PASS;
 }

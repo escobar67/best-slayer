@@ -137,19 +137,19 @@
 		},
 		"complete": {
 			"rhythm": {
-				"_doc": "Mêmes clés que la partie rapide. health_power plus fort et montée du plafond étalée sur 20 min : un joueur lent reste sous 25 min au banc.",
+				"_doc": "Mêmes clés que la partie rapide. health_power plus fort, damage_power 1,3 pour que les premières vagues, les plus grossies, ne soient pas plus dures que l’acte 2, budget qui monte moins et plafond étalé sur 20 min : un joueur lent reste sous 25 min au banc et les restes d’une vague sous le quart de l’arène.",
 				"budget_base": 40.0,
-				"budget_growth": 1.0,
-				"budget_growth_late": 0.04,
+				"budget_growth": 0.4,
+				"budget_growth_late": 0.02,
 				"max_alive_start": 15,
-				"max_alive_end": 26,
+				"max_alive_end": 30,
 				"max_alive_ramp_minutes": 20,
-				"break_time": 3.5,
+				"break_time": 4.0,
 				"lesson_break": 5.0,
 				"coop_break_base": 8.0,
 				"elite_tail_share": 0.75,
 				"health_power": 0.5,
-				"damage_power": 1.0,
+				"damage_power": 1.3,
 				"elite_health": 0.95,
 				"refill_below": 0.7,
 				"refill_interval": 0.25,
@@ -188,11 +188,11 @@
 				"astrarique": 0.65
 			},
 			"targets": {
-				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 13 à 25 min, une séance courte qui laisse le temps de finir un build ; mieux vaut finir à 13 min que rallonger la partie par de l’attente entre deux vagues. Les bancs BossRiposte et Equilibre lisent ces nombres.",
+				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 12 à 25 min, une séance courte qui laisse le temps de finir un build ; mieux vaut finir à 12 min que rallonger la partie par de l’attente entre deux vagues (13 avant que les pauses passent de 8 à 4 s : la partie rapide perd cette attente, pas du combat). Les bancs BossRiposte et Equilibre lisent ces nombres.",
 				"final_boss_s": 150,
 				"final_boss_min_s": 110,
 				"final_boss_max_s": 210,
-				"run_min_min": 13,
+				"run_min_min": 12,
 				"run_max_min": 25
 			}
 		}
