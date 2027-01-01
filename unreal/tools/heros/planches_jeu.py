@@ -99,6 +99,7 @@ def single(source, target, take, prefix):
 
 # prise courte (filmer_heros.py > COURTE) : une ligne de 8 images par suite, partie du geste nommé quand il y en a un
 TIGHT = (290, 190, 750, 604)
+FALL = (300, 0, 1100, 720)       # mort : la caméra recule et le corps roule, cadre large
 SHORT = [("attente", [("attente", None, 0, 16, 4)]), ("attente-vol", [("attente", None, 0, 8, 7), ("course", None, 0.1, 16, 3), ("arrêt", None, 0.1, 8, 3)]), ("combo", [("combo", "kit__combo_1", 0, 32, 1)]),
          ("charge", [("charge", None, 0.37, 8, 5), ("charge", "kit__charge_release", -0.1, 24, 1)]),
          ("competence-dash", [("compétence", None, 0.1, 16, 1), ("dash", None, 0.07, 16, 2), ("attaque après dash", None, 0.07, 24, 1)]),
@@ -125,7 +126,7 @@ def short(source, target, take, prefix):
         sheet = Image.new("RGB", (COLS * wide, -(-len(picks) // COLS) * high))
         for n, i in enumerate(picks):
             with Image.open(os.path.join(source, take, "images", "%05d.png" % i)) as shot:
-                cell = shot.convert("RGB").crop(TIGHT).resize((wide, high), Image.LANCZOS)
+                cell = shot.convert("RGB").crop(FALL if log[i]["moment"] == "mort" else TIGHT).resize((wide, high), Image.LANCZOS)
             draw = ImageDraw.Draw(cell)
             draw.rectangle((0, 0, wide, 15), fill=(20, 60, 50))
             draw.text((3, 0), "%s %.2f  %s" % (log[i]["moment"], log[i]["t"], log[i]["geste"].split("__")[-1]), font=font, fill="white")

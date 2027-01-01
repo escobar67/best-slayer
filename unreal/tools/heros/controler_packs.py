@@ -31,6 +31,8 @@ HEROES = {"fantassin": {"glb": GLB, "corps": "Fantassin", "arme": True, "vole": 
           "severe": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 22.0, "taille": 1.0},
           "breche": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 1.075},
           "demain_9": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 0.893}}
+for monstre in ("faucheur", "contremaitre"):      # ennemis au squelette Mixamo : mêmes outils que les héros
+    HEROES[monstre] = {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 1.0}
 CLOTH = ("robe_", "traine_", "voile_")        # os de tissu, laissés au jeu (Data/etoffes.json)
 PRESENTATION = os.path.join(HERE, "..", "..", "BestSlayer", "Data", "presentation.json")
 M = "mixamorig_"
@@ -158,6 +160,8 @@ class Pack:
         size = struct.unpack("<I", data[12:16])[0]
         self.gltf, self.bin = json.loads(data[20:20 + size]), data[28 + size:]
         nodes = self.gltf["nodes"]
+        for node in nodes:                     # « mixamorig:Hips » devient « mixamorig_Hips » à l'import d'Unreal
+            node["name"] = node.get("name", "").replace(":", "_")
         self.parent = {nodes[c]["name"]: n["name"] for n in nodes for c in n.get("children", [])}
 
     def names(self, only=()):
@@ -668,11 +672,12 @@ class Pack:
             for part in mesh["primitives"]:
                 at = part["attributes"]
                 p = self.accessor(at["POSITION"]).astype(float)
+                poids = self.accessor(at["WEIGHTS_0"]).astype(float)      # entiers normalisés ou nombres à virgule, selon le modèle
                 pbr = self.gltf["materials"][part["material"]]["pbrMetallicRoughness"]
                 source = self.gltf["images"][self.gltf["textures"][pbr["baseColorTexture"]["index"]]["source"]]
                 view = self.gltf["bufferViews"][source["bufferView"]]
                 image = Image.open(io.BytesIO(self.bin[view.get("byteOffset", 0):view.get("byteOffset", 0) + view["byteLength"]])).convert("RGB").resize((1024, 1024))
-                yield {"sword": mesh["name"] == "Epee", "p": np.c_[p, np.ones(len(p))], "joints": self.accessor(at["JOINTS_0"]).astype(int), "weights": self.accessor(at["WEIGHTS_0"]).astype(float),
+                yield {"sword": mesh["name"] == "Epee", "p": np.c_[p, np.ones(len(p))], "joints": self.accessor(at["JOINTS_0"]).astype(int), "weights": poids / poids.sum(1, keepdims=True),
                        "uv": self.accessor(at["TEXCOORD_0"]).astype(float), "faces": self.accessor(part["indices"]).reshape(-1, 3).astype(int),
                        "image": np.asarray(image).astype(float) / 255, "names": names, "ibm": ibm}
 

@@ -18,12 +18,28 @@ import sys
 import unreal
 
 TOOLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-# Héros visé. BS_HEROS=severe|demain_9|breche : essais à part (dossiers et réglages au nom du héros), GLB du jeu dans BS_HEROS_GLB
+# Héros visé. BS_HEROS=severe|demain_9|breche : essais à part (dossiers et réglages au nom du héros), GLB du jeu (BestSlayer/SourceArt) dans BS_HEROS_GLB
 WHO = os.environ.get("BS_HEROS") or "fantassin"
-MESH = {"fantassin": "SK_Fantassin", "severe": "SK_Severe", "demain_9": "SK_Demain9", "breche": "SK_Breche"}[WHO]
+MESH = {"fantassin": "SK_Fantassin", "severe": "SK_Severe", "demain_9": "SK_Demain9", "breche": "SK_Breche"}
+# Ennemis et boss au corps humain : (modèle dans assets/models, maillage importé). Astrarique n'y est pas : il flotte, quatre bras, ni jambes ni tête.
+MONSTRES = {"faucheur": ("enemies/enm_faucheur_tripo_rig", "SK_Faucheur"), "tank": ("enemies/enm_tank_tripo_rig", "SK_Tank"),
+            "fissureur": ("enemies/enm_fissureur_tripo_rig", "SK_Fissureur"), "contremaitre": ("bosses/bos_contremaitre_robot", "SK_Contremaitre"),
+            "grand_recycleur": ("bosses/bos_grand_recycleur_tripo", "SK_GrandRecycleur")}
+# Squelettes simplifiés : bassin, puis chaînes (nom, premier os, dernier os, but IK). Mêmes noms que la table humaine ; une chaîne absente garde le repos.
+# Un os de jambe sans pied n'a pas de but IK : le pied est tenu hors d'Unreal.
+SIMPLES = {
+    "tank": ("hips", [("Spine", "torso", "torso", ""), ("Head", "head", "head", ""), ("LeftArm", "arm_L", "arm_L", ""), ("RightArm", "arm_R", "forearm_R", ""),
+                      ("LeftLeg", "thigh_L", "shin_L", ""), ("RightLeg", "thigh_R", "shin_R", "")]),
+    "fissureur": ("body", [("Spine", "chest", "chest", ""), ("Head", "head", "head", ""), ("LeftArm", "arm_L", "forearm_L", ""), ("RightArm", "arm_R", "forearm_R", ""),
+                           ("LeftLeg", "thigh_L", "shin_L", ""), ("RightLeg", "thigh_R", "shin_R", "")]),
+    "grand_recycleur": ("hips", [("Spine", "chest", "chest", ""), ("LeftClavicle", "shoulder_L", "shoulder_L", ""), ("RightClavicle", "shoulder_R", "shoulder_R", ""),
+                                 ("LeftArm", "arm_L", "fore_L", ""), ("RightArm", "arm_R", "fore_R", ""),
+                                 ("LeftLeg", "thigh_L", "foot_L", "LeftFootIK"), ("RightLeg", "thigh_R", "foot_R", "RightFootIK")])}
+MODEL = MONSTRES[WHO][0] if WHO in MONSTRES else "characters/chr_{}_tripo_jeu".format(WHO)
+MESH = MONSTRES[WHO][1] if WHO in MONSTRES else MESH[WHO]
 OTHER = WHO != "fantassin"
 GLB = os.environ["BS_HEROS_GLB"] if OTHER else os.path.join(TOOLS, "props", "chr_fantassin_tripo_jeu.glb")
-HERO = "/Game/BestSlayer/Models/characters/chr_{}_tripo_jeu".format(WHO)
+HERO = "/Game/BestSlayer/Models/" + MODEL
 OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "reciblage", *([WHO] if OTHER else []))
 ALL_PACKS = {
     "greystone": {"root": "/Game/ParagonGreystone/Characters/Heroes/Greystone", "mesh": "Meshes/Greystone"},
@@ -33,7 +49,8 @@ ALL_PACKS = {
     "countess": {"root": "/Game/ParagonCountess/Characters/Heroes/Countess", "mesh": "Meshes/SM_Countess"},
     "dramatic": {"root": "/Game/DramaticDeath", "mesh": "Demo/ControlRig/Characters/Mannequins/Meshes/SKM_Manny"},      # Darkania Works, CC-BY : à citer dans les crédits
 }
-PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",), "demain_9": ("greystone", "kwang", "gideon", "steel")}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
+PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",), "demain_9": ("greystone", "kwang", "gideon", "steel"), "faucheur": ("countess", "greystone"), "tank": ("steel",), "fissureur": ("steel",),
+                                   "contremaitre": ("steel", "greystone"), "grand_recycleur": ("steel",)}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
 if os.environ.get("BS_PACKS"):      # essai d'un pack de plus, sans refaire les autres
     PACKS = {k: ALL_PACKS[k] for k in os.environ["BS_PACKS"].split(",")}
 LIB = unreal.EditorAssetLibrary
@@ -55,7 +72,7 @@ def importer():
         raise RuntimeError("import_models.py ne finit plus par main()")
     space = {"__file__": path, "__name__": "import_models"}
     exec(compile(head, path, "exec"), space)
-    model = {"id": WHO, "tag": MESH[3:], "path": "characters/chr_{}_tripo_jeu".format(WHO)}
+    model = {"id": WHO, "tag": MESH[3:], "path": MODEL}
     space["import_glb"](GLB, HERO, model)
     unreal.log("BS renommages : {}".format(space["tidy_names"](model, HERO)))
 
@@ -125,6 +142,8 @@ def fresh(name, factory, kind):
 def chain_table(hero):
     """Chaînes : (nom, premier os, dernier os, but IK). La définition automatique d'Unreal ne reconnaît pas les os
     « mixamorig_ » du Fantassin ; les mêmes noms des deux côtés suffisent à les apparier."""
+    if hero and WHO in SIMPLES:
+        return SIMPLES[WHO][1]
     m = "mixamorig_"
     rows = [("Spine", m + "Spine", m + "Spine2", "") if hero else ("Spine", "spine_01", "spine_05", ""),
             ("Neck", m + "Neck", m + "Neck", "") if hero else ("Neck", "neck_01", "neck_02", ""),
@@ -146,7 +165,7 @@ def make_rig(name, mesh):
     rig = fresh("IK_" + name, unreal.IKRigDefinitionFactory, unreal.IKRigDefinition)
     control = unreal.IKRigController.get_controller(rig)
     control.set_skeletal_mesh(mesh)
-    control.set_retarget_root("mixamorig_Hips" if hero else "pelvis")
+    control.set_retarget_root(SIMPLES[WHO][0] if hero and WHO in SIMPLES else "mixamorig_Hips" if hero else "pelvis")
     made, known = [], bones(mesh)
     for chain, start, end, goal in chain_table(hero):
         if start not in known:                 # doigt absent du pack (Steel) : le héros garde le sien au repos
@@ -163,9 +182,9 @@ def make_rig(name, mesh):
     types = [str(t) for t in control.get_solver_types()]
     if hero:   # jambes seules : les bras gardent les angles du pack (la lame en dépend)
         limb = next(t for t in types if "Limb" in t)
-        for side in ("Left", "Right"):
+        for side, start in [(c[:-3], first) for c, first, _, goal in chain_table(True) if c.endswith("Leg") and goal]:
             index = control.add_solver(limb)
-            control.set_start_bone("mixamorig_{}UpLeg".format(side), index)
+            control.set_start_bone(start, index)
             control.connect_goal_to_solver(side + "FootIK", index)
     LIB.save_loaded_asset(rig)
     return rig, {"racine": str(control.get_retarget_root()), "chaines": made, "types_solveurs": types,
