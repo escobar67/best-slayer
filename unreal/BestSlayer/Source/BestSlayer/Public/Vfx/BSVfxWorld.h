@@ -205,6 +205,13 @@ private:
 	float BrecheEdgeS = 0.f;
 	/** Part du sursaut permise par le quota de flashs. */
 	float BrecheEdgeFlash = 1.f;
+	/** Brèche : coup du combo en cours, temps depuis son départ, poings à l'image d'avant et leur vitesse (cm/s). */
+	int32 BrecheStep = -1;
+	float BrecheSwingS = 0.f;
+	FVector BrecheFistAt[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	double BrecheFistSpeed[2] = {0.0, 0.0};
+	/** Place d'un poing de Brèche (0 gauche, 1 droit) ; faux sans modèle. */
+	bool BrecheFistPose(int32 Hand, FVector& Out) const;
 
 	/** Compagnon : le héros qu'il suit, et l'acteur principal, dont il partage la charge et la limite de flashs. */
 	bool bCompanion = false;

@@ -53,6 +53,8 @@ private:
 	/** Remparts de Brèche : part de l'élan suivie, et part tenue (0 en vol) de chaque côté. */
 	float PropCarry = 0.f;
 	float PropHeld[2] = {1.f, 1.f};
+	/** Chute des croissants de Sévère à sa mort : 0 en l'air, 1 au sol. */
+	float ShardFall = 0.f;
 
 	bool IsBodyFrozen() const;
 	bool IsBodyDead() const;

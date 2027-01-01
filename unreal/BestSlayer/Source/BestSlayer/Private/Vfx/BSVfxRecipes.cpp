@@ -2499,6 +2499,8 @@ namespace BSVfxRecipes
 			B.Dir = Yaw(F, FMath::RadiansToDegrees(Wrap(TimeS * S.N(TEXT("aaa.blade.spin")) + static_cast<float>(Key % 7), 2.f * PI)));
 			B.TiltDeg = 0.f;
 			B.Center = At;
+			B.WidthCm *= 0.7f; // en vol il passe devant elle : plus fin, il laisse voir la main qui le lance
+			B.Energy *= 0.8f;
 		}
 		else
 		{
@@ -2601,7 +2603,7 @@ namespace BSVfxRecipes
 		const FBSVfxSheet& S = Cfg.Breche;
 		const float K = bSkill ? 1.25f : 1.f;
 		const FVector F = Flat(Dir);
-		const FVector At = From + UpZ * 90.0;
+		const FVector At = From; // déjà à la hauteur du bouclier tenu
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("aaa.rempart.launch_sparks")), 0.8f), At, F + UpZ * 0.2, Cfg.BrecheRamp.Body);
 		Flare(Sim, Cfg, At, Mix(Cfg.Gem, Cfg.BrecheRamp.Core, 0.5f), S.N(TEXT("aaa.rempart.launch_flare")) * K);
 		FBSVfxBlade B;
@@ -2622,6 +2624,23 @@ namespace BSVfxRecipes
 		B.ThickCm *= 0.6f;
 		// La courbe ne sert que de gabarit : la proue est en pierre, aucun croissant ne flotte devant
 		RampartArc(Sim, Cfg, B, 7, 66.f, 0.08f, bSkill ? 91 : 92);
+	}
+
+	void BrecheFistTrail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& Fist)
+	{
+		Sim.FeedTrail(Key, Fist, 9.f, 0.13f, 1.5f, RampartEdge(Cfg));
+	}
+
+	void BrecheFist(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Fist, const FVector& Dir, bool bHeavy)
+	{
+		// Le coup part du poing : un éclat court, de la pierre et de la poussière chassées dans son sens
+		const FBSVfxRamp& R = Cfg.BrecheRamp;
+		const FVector F = Flat(Dir);
+		const float K = bHeavy ? 1.3f : 1.f;
+		Flare(Sim, Cfg, Fist, R.Core, 0.7f * K);
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f * K, 1.f), Fist, F + UpZ * 0.15, R.Body);
+		Sim.Burst(Cfg.Bursts.Debris, Emit(4.f * K, 0.8f), Fist, F + UpZ * 0.3, R.Dust);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 1.8f, 0.35f, 0.4f, 0.6f, 8.f), Fist, F, R.Dust);
 	}
 
 	void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At)

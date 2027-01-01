@@ -521,6 +521,12 @@ void UBSRosterPresenter::TickProps()
 	// Pendant une mise en scène, le corps quitte sa capsule : les croissants restent autour de son buste
 	const UBSHeroEntranceComponent* Staged = Body->FindComponentByClass<UBSHeroEntranceComponent>();
 	const FVector Carried = Staged ? Staged->GetBodyOffsetM() * 100.0 : FVector::ZeroVector;
+	// À sa mort ils tombent de part et d'autre d'elle, de plus en plus vite, et restent couchés : jamais posés sur le corps
+	const bool bFallen = Severe.IsValid() && Severe->IsDead();
+	ShardFall = bFallen ? FMath::Min(ShardFall + Body->GetWorld()->GetDeltaSeconds() / 0.5f, 1.f) : 0.f;
+	const FVector ShardAhead = Body->GetActorForwardVector().GetSafeNormal2D();
+	const FVector ShardRight(-ShardAhead.Y, ShardAhead.X, 0.0);
+	const FVector ShardRoot = Body->GetActorLocation() - FVector(0.0, 0.0, static_cast<double>(Body->GetSimpleCollisionHalfHeight()));
 	for (int32 I = 0; I < Props.Num(); ++I)
 	{
 		if (!Views.IsValidIndex(I))
@@ -529,6 +535,16 @@ void UBSRosterPresenter::TickProps()
 			continue;
 		}
 		const FBSSevereCrescentView& View = Views[I];
-		PlaceProp(I, View.Location + Carried, View.Heading.IsNearlyZero() ? Body->GetActorRotation() : View.Heading.Rotation(), View.Size);
+		FVector ShardAt = View.Location + Carried;
+		FRotator ShardTurn = View.Heading.IsNearlyZero() ? Body->GetActorRotation() : View.Heading.Rotation();
+		if (ShardFall > 0.f)
+		{
+			const double Hand = I % 2 == 0 ? -1.0 : 1.0;
+			const double Row = static_cast<double>(I / 2);
+			const double Drop = static_cast<double>(ShardFall * ShardFall);
+			ShardAt = FMath::Lerp(ShardAt, ShardRoot + ShardRight * (Hand * (115.0 + 30.0 * Row)) + ShardAhead * (25.0 * Hand - 45.0 * Row) + FVector(0.0, 0.0, 9.0), Drop);
+			ShardTurn.Roll += static_cast<float>(Hand * 82.0 * Drop);
+		}
+		PlaceProp(I, ShardAt, ShardTurn, View.Size);
 	}
 }

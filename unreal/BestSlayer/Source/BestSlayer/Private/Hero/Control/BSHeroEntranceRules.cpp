@@ -306,7 +306,7 @@ void FBSHeroEntranceConfig::UsePack(const FBSFlatJson& Hero)
 	for (int32 I = 0; I < 4; ++I)
 	{
 		FBSHeroPhaseData Own = ReadPhase(Json, FString(TEXT("pack.")) + EntrancePhaseNames[I]);
-		if (Own.IsValid()) { Phases[I] = MoveTemp(Own); }
+		if (Own.IsValid()) { Phases[I] = Own; }
 	}
 }
 

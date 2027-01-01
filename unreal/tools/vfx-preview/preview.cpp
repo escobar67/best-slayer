@@ -667,7 +667,7 @@ int main(int Argc, char** Argv)
 		{"breche_guard", {.1f, .52f, .58f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			BrecheGuard(S, C, Z0, F, .6f);
 			if (T > .5f && T < .517f) { BrecheGuardHit(S, C, Z0, F, true); } }},
-		{"breche_ram", {.05f, .12f, .2f, .35f}, [&](FBSVfxSim& S) { BrecheRam(S, C, Z0, F); BrecheLaunch(S, C, FVector(0, 200, 0), F, true); }, {}},
+		{"breche_ram", {.05f, .12f, .2f, .35f}, [&](FBSVfxSim& S) { BrecheRam(S, C, Z0, F); BrecheLaunch(S, C, FVector(0, 200, 90), F, true); }, {}},
 		{"breche_citadel", {.15f, .35f, .55f, .8f}, [&](FBSVfxSim& S) { BrecheCitadelRise(S, C, Z0, F, .7f); }, {}},
 		{"demain_kick", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { DemainKick(S, C, Z0, F, 2, true); }, {}},
 		{"demain_elan_echo", {.034f, .1f, .167f, .22f}, [&](FBSVfxSim& S) { D9Foe(FVector(560, 0, 0), true); D9.Reset(); HeroAt = FVector(467, 0, 0); D9Eye(); D9.Echo(S, C, Z0, HeroAt, 120.f); FBSDemainTarget Foe; Foe.Feet = D9FoeAt; Foe.RadiusCm = 32.f; FBSDemainFx::EchoHit(S, C, F, Foe, Cam); }, {}},

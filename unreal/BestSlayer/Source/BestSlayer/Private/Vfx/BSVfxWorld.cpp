@@ -54,6 +54,7 @@ namespace BSVfxActor
 	constexpr int32 AnchorKey = FBSDemainFx::AnchorKey; // puis TrailKey (5300) pour ses traînes
 	constexpr int32 CrescentKey = 6000;
 	constexpr int32 RempartKey = 7000;
+	constexpr int32 FistKey = 7100;
 	constexpr int32 BoltKey = 10000;
 	/** Premier palier de sommets d'une couche. */
 	constexpr int32 TierFloor = 6144;
@@ -543,6 +544,20 @@ FVector ABSVfxWorld::HeroFacing() const
 {
 	const APawn* Pawn = HeroPawn.Get();
 	return Pawn ? BSVfxMath::Flat(Pawn->GetActorForwardVector()) : FVector(1, 0, 0);
+}
+
+bool ABSVfxWorld::BrecheFistPose(int32 Hand, FVector& Out) const
+{
+	const UBSBrecheComponent* Kit = Breche.Get();
+	const ACharacter* Body = Kit ? Cast<ACharacter>(Kit->GetOwner()) : nullptr;
+	const USkeletalMeshComponent* Skin = Body ? Body->GetMesh() : nullptr;
+	const FName Bone = Hand == 0 ? FName(TEXT("mixamorig_LeftHand")) : FName(TEXT("mixamorig_RightHand"));
+	if (!Skin || Skin->GetBoneIndex(Bone) == INDEX_NONE)
+	{
+		return false;
+	}
+	Out = Skin->GetBoneLocation(Bone);
+	return true;
 }
 
 FVector ABSVfxWorld::SevereHand() const
@@ -1462,9 +1477,25 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	{
 	case EBSBrecheEventKind::SwingStart:
 		BSVfxRecipes::BrecheSwing(Sim, Config, Feet, Dir, Event.Step);
+		BrecheStep = Event.Step;
+		BrecheSwingS = 0.f;
 		break;
 	case EBSBrecheEventKind::RempartLaunch:
 		BSVfxRecipes::BrecheLaunch(Sim, Config, Event.From, Event.To - Event.From, Event.bFlag);
+		if (BrecheStep >= 0 && !Event.bFlag)
+		{
+			// Le dernier coup frappe des deux poings ; les autres, du plus rapide
+			const int32 Fast = BrecheFistSpeed[0] > BrecheFistSpeed[1] ? 0 : 1;
+			for (int32 Hand = 0; Hand < 2; ++Hand)
+			{
+				FVector Fist;
+				if ((BrecheStep >= 2 || Hand == Fast) && BrecheFistPose(Hand, Fist))
+				{
+					BSVfxRecipes::BrecheFist(Sim, Config, Fist, Event.To - Event.From, BrecheStep >= 2);
+				}
+			}
+			BrecheStep = -1; // une fois par coup, même quand deux remparts partent
+		}
 		break;
 	case EBSBrecheEventKind::RempartHit:
 	case EBSBrecheEventKind::RamHit:
@@ -1660,6 +1691,20 @@ void ABSVfxWorld::FeedHero(float Dt)
 		if (Kit->IsGuarding())
 		{
 			BSVfxRecipes::BrecheGuard(Sim, Config, HeroFeet(), HeroFacing(), Kit->GetStockRatio());
+		}
+		BrecheSwingS += Dt;
+		for (int32 Hand = 0; Hand < 2; ++Hand)
+		{
+			FVector Fist;
+			if (!BrecheFistPose(Hand, Fist)) { continue; }
+			// Vitesse par rapport au corps : une course ne laisse pas de traînée aux mains
+			const FVector Near = Fist - HeroFeet();
+			BrecheFistSpeed[Hand] = (Near - BrecheFistAt[Hand]).Size() / FMath::Max(static_cast<double>(Dt), 0.001);
+			BrecheFistAt[Hand] = Near;
+			if (BrecheSwingS < 0.45f && BrecheFistSpeed[Hand] > 450.0)
+			{
+				BSVfxRecipes::BrecheFistTrail(Sim, Config, BSVfxActor::FistKey + Hand, Fist);
+			}
 		}
 		BrecheEdgeS += Dt;
 		const float EdgePop = FMath::Square(1.f - FMath::Clamp(BrecheEdgeS / FMath::Max(Config.BrecheMoves.N(TEXT("edge_pop_s")), 0.01f), 0.f, 1.f));

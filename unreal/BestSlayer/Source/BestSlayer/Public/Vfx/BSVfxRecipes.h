@@ -169,6 +169,10 @@ namespace BSVfxRecipes
 
 	BESTSLAYER_API void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step);
 	BESTSLAYER_API void BrecheLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, bool bSkill);
+	/** Traînée courte derrière un poing de Brèche, pendant qu'il frappe. */
+	BESTSLAYER_API void BrecheFistTrail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& Fist);
+	/** Éclat au poing, au moment où le coup part. */
+	BESTSLAYER_API void BrecheFist(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Fist, const FVector& Dir, bool bHeavy);
 	/** Traîne du rempart qui vole, à chaque image. */
 	BESTSLAYER_API void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
 	BESTSLAYER_API void BrecheHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bHeavy);
