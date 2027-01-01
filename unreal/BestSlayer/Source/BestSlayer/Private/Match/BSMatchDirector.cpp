@@ -530,6 +530,17 @@ void ABSMatchDirector::Freeze(float StopMs)
 	}
 }
 
+void ABSMatchDirector::SlowFor(float Share, float RealS)
+{
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(RealS);
+	if (RealS > 0.f && Until > SlowUntil && FBSHitstopModel::bAllowed && !bFinished && !(Net && Net->IsOnline()))
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace * FMath::Clamp(Share, MatchFinaleSlow, 1.f));
+		SlowUntil = Until; // KeepPace rend l'allure
+	}
+}
+
 void ABSMatchDirector::PunchBossReveal(bool bStaged)
 {
 	Freeze(RevealBeat.StopMs);
@@ -1202,7 +1213,9 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	}
 	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
+	Spawned->bRareStagger = true;
 	Spawned->PatienceMult = Order.PatienceMult;
+	Spawned->StaggerCap = Order.StaggerCap;
 	Spawned->RiposteCooldownMult = Order.RiposteCooldownMult;
 	Spawned->RecoverMult = Order.RecoverMult;
 	Spawned->HitCapShare = Order.HitCapShare;

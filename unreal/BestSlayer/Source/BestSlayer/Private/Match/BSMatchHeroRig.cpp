@@ -182,28 +182,28 @@ void UBSMatchHeroRig::WithKit(TFn&& Fn) const
 
 void UBSMatchHeroRig::PressAttack()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Attack;
 	WithKit([](auto& K) { K.PressAttack(); });
 }
 
 void UBSMatchHeroRig::PressDash()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Dash;
 	WithKit([](auto& K) { K.PressDash(); });
 }
 
 void UBSMatchHeroRig::PressJump()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Jump;
 	WithKit([](auto& K) { K.PressJump(); });
 }
 
 void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
 {
-	const bool bOn = bHeld && !bInputLocked;
+	const bool bOn = bHeld && !IsDeaf();
 	Commands.bAttackHeld = bOn;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->SetAttackHeld(bOn); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->SetAttackHeld(bOn); }
@@ -213,7 +213,7 @@ void UBSMatchHeroRig::SetAttackHeld(bool bHeld)
 
 void UBSMatchHeroRig::PressSkill()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Skill;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressSkill(); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressSkill(); }
@@ -223,7 +223,7 @@ void UBSMatchHeroRig::PressSkill()
 
 void UBSMatchHeroRig::PressUltimate()
 {
-	if (bInputLocked) { return; }
+	if (IsDeaf()) { return; }
 	Commands.Pressed |= FBSMatchCommands::Ultimate;
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->PressUltimate(); }
 	if (UBSDemain9KitComponent* D = Demain9.Get()) { D->PressUltimate(); }
@@ -233,7 +233,7 @@ void UBSMatchHeroRig::PressUltimate()
 
 void UBSMatchHeroRig::SetMove(const FVector& WorldDir)
 {
-	const FVector Dir = bInputLocked ? FVector::ZeroVector : WorldDir;
+	const FVector Dir = IsDeaf() ? FVector::ZeroVector : WorldDir;
 	HeldMove = Dir;
 	WithKit([&Dir](auto& K) { K.SetMoveInput(Dir); });
 }
@@ -286,6 +286,20 @@ void UBSMatchHeroRig::SetInputLocked(bool bLocked)
 {
 	bInputLocked = bLocked;
 	if (bLocked)
+	{
+		SetMove(FVector::ZeroVector);
+		SetAttackHeld(false);
+		Commands.Pressed = FBSMatchCommands::Abandon;
+		WithKit([](auto& K) { K.StandDown(); });
+	}
+}
+
+void UBSMatchHeroRig::HoldForGesture(float Seconds)
+{
+	constexpr float LostWordS = 0.5f;
+	const bool bWas = IsHeldByGesture();
+	GestureS = Seconds > 0.f ? Seconds + LostWordS : 0.f;
+	if (IsHeldByGesture() && !bWas && !bInputLocked)
 	{
 		SetMove(FVector::ZeroVector);
 		SetAttackHeld(false);
@@ -1279,6 +1293,7 @@ void UBSMatchHeroRig::TickEndShot()
 void UBSMatchHeroRig::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	GestureS = FMath::Max(GestureS - DeltaTime, 0.f);
 	const float Health = GetHealth();
 	const float MaxHealth = GetMaxHealth();
 	if (LastHealth >= 0.f && Health < LastHealth)

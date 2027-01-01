@@ -110,6 +110,7 @@ struct BESTSLAYER_API FBSMatchBossOrder
 	float DamageMult = 1.f;
 	/** Difficulté : patience au contact et enchaînements (BSBossRiposte). */
 	float PatienceMult = 1.f;
+	float StaggerCap = 0.f;
 	float RiposteCooldownMult = 1.f;
 	float RecoverMult = 1.f;
 	float HitCapShare = 0.f;

@@ -102,6 +102,9 @@ struct BESTSLAYER_API FBSBossFraming
 	/** Place d'un point à l'écran (X à droite, Y en haut, 1 = bord), pour une caméra ainsi corrigée ; faux s'il est derrière elle. */
 	static bool Project(const FScene& Scene, const FShot& Shot, const FPoint& Point, FVector2D& OutScreen);
 
+	/** Plus grand relevé (degrés) qui laisse un point du héros, à KeepM de ses pieds, au-dessus de Screen (1 = bord bas), pour cette caméra. */
+	static float HeroTiltDeg(const FScene& Scene, const FShot& Shot, float KeepM, float Screen);
+
 	/** Ce que voit la caméra : hauteurs au-dessus des pieds du héros et distances au sol depuis la caméra, en m. */
 	struct FView
 	{

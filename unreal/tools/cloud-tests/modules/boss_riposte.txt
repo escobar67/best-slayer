@@ -2,4 +2,6 @@
 # Fixture : modules/boss_riposte.fixture.sh (bosses.json seul = avant ; avec Data/reglages = après).
 Private/Bosses/BSBossLogic.cpp
 Private/Bosses/BSBossRiposte.cpp
+Private/Bosses/BSBossExecution.cpp
+Private/Hero/Common/BSFlatJson.cpp
 Private/Tests/BSBossRiposteTest.cpp

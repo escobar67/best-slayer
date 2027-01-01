@@ -43,6 +43,8 @@ public:
 	/** Retire boss, renforts, tirs et zones, sans butin. */
 	void ClearFoes();
 	ABSBossBase* GetBoss() const { return Boss.Get(); }
+	/** L'exécution d'un boss : tout va à Share de son allure pendant RealS secondes réelles. */
+	void SlowFor(float Share, float RealS);
 
 private:
 	FBSArenaStage Arena;

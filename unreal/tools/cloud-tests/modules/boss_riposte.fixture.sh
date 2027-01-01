@@ -30,6 +30,14 @@ def deep(o, p):
 deep(b.get("contact", {}), "contact.")
 deep(w["difficulties"], "difficulties.")
 deep(w["modes"]["complete"], "complete.")
+deep(w["modes"]["tranche"], "tranche.")
+L += ["};", "struct FFlat { const char* Key; float Value; const char* Text; };", "inline const FFlat Execution[] = {", '\t{"", 0.f, nullptr},']
+def flat(o, p):
+    for k, v in (enumerate(o) if isinstance(o, list) else o.items()):
+        if str(k).startswith("_"): continue
+        if isinstance(v, (dict, list)): flat(v, f"{p}.{k}")
+        else: L.append(f"\t{{{q(f'{p}.{k}')}, 0.f, {q(v)}}}," if isinstance(v, str) else f"\t{{{q(f'{p}.{k}')}, {float(v)!r}f, nullptr}},")
+flat(b.get("execution", {}), "execution")
 L += ["};", "// Combo de base des quatre héros (attack.phases, finisher_phases, combo_damage) et PV de départ",
       "struct FHeroPace { const char* Id; float MaxHealth; int32 Hit[3]; int32 Step[3]; float Damage[3]; };", "inline const FHeroPace Heroes[] = {"]
 for h in ("fantassin", "breche", "severe", "demain_9"):
