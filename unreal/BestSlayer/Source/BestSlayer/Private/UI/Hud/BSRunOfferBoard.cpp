@@ -255,17 +255,6 @@ namespace BSRunOfferBoardDetail
 		BSMenuDraw::Punch(C, {R.X + R.W * 0.5f, R.Y + ArtH * 0.54f}, 132.f, 0.f);
 	}
 
-	/** Hauteur encore libre sous le nom, une fois l'effet entier et les valeurs serrées posés. */
-	float Room(IBSMenuCanvas& C, const FBSOfferCard& Item, const FBSRunOfferExtra& More, float X, float W, float Top, float Floor)
-	{
-		float Need = 40.f;
-		int32 Shown = 0;
-		for (const FBSRunHudPreview& P : More.Previews) { if (Shown++ < MaxPreviews) { Need += PreviewLine(C, X, 0.f, W, P, false, false); } }
-		bool bDropped = false;
-		for (const FString& T : WithoutTwins(Item.EffectLines, More.Previews.Num(), bDropped)) { Need += 26.f * static_cast<float>(C.Wrap(BSRunHudFormat::Clean(T), BSMenuDraw::Body(20.f, BSMenuTint::Soft), W).Num()) + 5.f; }
-		return Floor - Top - Need;
-	}
-
 	/** Dessine une carte ; renvoie vrai si tout n'a pas tenu dessus. */
 	bool Card(IBSMenuCanvas& C, const FBSRunOfferView& V, int32 Index)
 	{
@@ -370,31 +359,19 @@ namespace BSRunOfferBoardDetail
 		else if (More.bNew) { BSMenuDraw::NewTag(C, R.Right() - 12.f, R.Y + 38.f); }
 		if (!More.Progress.IsEmpty())
 		{
-			const FBSMenuRect Line{R.X + 12.f, Floor - 23.f, R.W - 24.f, 32.f};
+			// Ce qui changera à l'écran a sa place à elle, dans le cadre de la jauge : la phrase d'abord, le compte dessous
+			FBSMenuTextStyle Promise = BSMenuDraw::Strong(22.f, OfferWhite).Aligned(EBSMenuAlign::Center);
+			if (C.TextWidth(More.Look, Promise) > W) { Promise = Promise.At(20.f); }
+			const TArray<FString> Told = More.Look.IsEmpty() ? TArray<FString>() : C.Wrap(More.Look, Promise, W);
+			const float Says = Told.Num() > 0 ? 26.f * static_cast<float>(Told.Num()) + 4.f : 0.f;
+			const FBSMenuRect Line{R.X + 12.f, Floor - 23.f - Says, R.W - 24.f, 32.f + Says};
 			C.Box(Line, More.ProgressColor.WithA(More.bCompletes ? 0.26f : 0.1f));
 			C.Box({Line.X, Line.Y, 3.f, Line.H}, More.ProgressColor);
+			for (int32 I = 0; I < Told.Num(); ++I) { C.Text(Cx, Line.Y + 23.f + 26.f * static_cast<float>(I), Told[I], Promise); }
 			const FBSMenuTextStyle S = BSMenuDraw::Strong(18.f, More.bCompletes ? OfferWhite : More.ProgressColor);
 			const float Pw = FMath::Min(C.TextWidth(More.Progress, S), Line.W - 20.f);
 			C.TextFit(Cx - Pw * 0.5f, Floor - 1.f, Line.W - 20.f, More.Progress, S);
-			Floor -= 36.f;
-			// Ce qui changera à l'écran, au-dessus de la jauge
-			const FBSMenuTextStyle Promise = BSMenuDraw::Body(18.f, More.bCompletes ? OfferWhite : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center);
-			const TArray<FString> Told = More.Look.IsEmpty() ? TArray<FString>() : C.Wrap(More.Look, Promise, W);
-			const float Tall = 23.f * static_cast<float>(Told.Num()) + 6.f;
-			if (Told.Num() > 0 && Told.Num() <= 2 && Room(C, Item, More, X, W, Y, Floor) >= Tall)
-			{
-				for (int32 I = 0; I < Told.Num(); ++I) { C.Text(Cx, Floor - 23.f * static_cast<float>(Told.Num() - 1 - I), Told[I], Promise); }
-				Floor -= Tall;
-			}
-			else if (Told.Num() > 0)
-			{
-				// Texte trop long pour la partager : la phrase se pose au bas de l'image, sans rien couper
-				const int32 Rows = FMath::Min(Told.Num(), 3);
-				const float Band = 23.f * static_cast<float>(Rows) + 44.f;
-				const float Foot = R.Y + ArtH;
-				C.Gradient({R.X + 2.f, Foot - Band, R.W - 4.f, Band}, false, {{0.f, Ink.WithA(0.f)}, {0.35f, Ink.WithA(0.78f)}, {1.f, Ink.WithA(0.94f)}});
-				for (int32 I = 0; I < Rows; ++I) { C.Text(Cx, Foot - 20.f - 23.f * static_cast<float>(Rows - 1 - I), Told[I], BSMenuDraw::Body(18.f, OfferWhite).Aligned(EBSMenuAlign::Center)); }
-			}
+			Floor -= 36.f + Says;
 		}
 		const FBSMenuTextStyle Effect = BSMenuDraw::Body(20.f, More.Previews.Num() > 0 ? BSMenuTint::Soft : BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		constexpr float Leading = 26.f;
