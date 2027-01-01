@@ -137,6 +137,11 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
+| P130 | Une partie rapide et le début d'une complète, avec chaque héros si possible | 15 ennemis au départ restent lisibles ; pas de creux vers 20-25 s ; une pause de 3,5 à 4 s suffit ; FPS tenables à 40-60 ennemis | Q-130 |
+| P131 | Étourdir chacun des quatre boss, souris puis manette, une fois dos à un mur, une fois à deux joueurs | le signe se voit sans être expliqué ; le bond, l'arrêt et le ralenti se suivent sans saut ; la caméra ne traverse rien ; 2 à 3 étourdissements par combat rapide | Q-131 |
+| P132 | Les quatre ultimes, puis une mêlée de vingt ennemis avec des dangers au sol, dans la Cour et au Radôme | on distingue coup léger, lourd et fin de combo ; les dangers restent lisibles ; ivoire de Brèche distinct de l'or ; cadran de l'Astrarique distinct du Fantassin | Q-132, Q-133 |
+| P133 | Chaque éveil et l'Arcaniste, pour soi et chez un allié | la forme se reconnaît en une seconde ; la lame de l'Aube tient dans la main du nouveau Fantassin ; cornes de Sévère à leur place pendant les coups | Q-134 |
+| P134 | Cartes après le niveau 9, puis bilan de fin | la phrase se lit sans s'arrêter ; les chiffres du bilan paraissent justes | Q-135 |
 
 ## Ensuite
 

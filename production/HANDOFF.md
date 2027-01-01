@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01 (Claude, fil « plaisir et AAA », posé sur la PR 582, contient la PR 593) : **les cinq manques de l'audit plaisir, sauf les gestes des héros** (fil des animations). Décisions Q-130 à Q-135, à juger P130 à P134. **Rien compilé ni joué dans Unreal : tests cloud et aperçus seulement.**
+  Rythme : `BSWaveTables`, `reglages/arena_waves.json > modes.*.rhythm` ; mesure `BestSlayer.CourbeVagues.Rapport` (`BS_SANS_RYTHME=1` donne l'avant). Temps à 3 ennemis ou moins : 54 à 20 % en complète, 61 à 27 % en rapide. Bornes de test changées exprès : complète 12 min au moins (13 avant), gain de temps des pièges 0,85 min (0,75 avant).
+  Boss : `BSBossExecution` (règles), `BSBossExecutionStage` (bond, caméra, arrêt), `BSExecutionSign`, `BSVfxRecipes::BossExecution` (une forme par héros). **Reste : un vrai clip `kit__execution` par héros**, sinon repli ; portée des lames de Sévère, Demain-9 et Brèche supposée (`bosses.json > execution > heroes`).
+  Builds : `BSBuildForms`, `BSFormMatter`, `UBSBuildFormComponent`, module `formes`, aperçu `unreal/tools/formes-preview`. Restent : les cinq transformations de famille sans forme, métal et cristal sans vrai reflet.
+  Impact : `vfx.json > clear_view`, hiérarchie des coups dans `BSAaaExtra`. Restent violets : icônes, portraits et lueur des modèles de Brèche et de Demain-9.
+  Protocole réseau 119 (118 pris par la PR 586).
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
