@@ -7,6 +7,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Ennemi,
     [int]$Regarde = 8,       # secondes pendant lesquelles le héros ne frappe pas
     [int]$Duree = 24,
+    [string]$Heros = "fantassin",
+    [int]$Portee = 0,        # distance (cm) où le héros frappe ; 0 : au contact
     [int]$Apres = 3,         # secondes filmées après la mort
     [string]$Donnees = "",   # autre dossier de données (un boss aux PV réduits, pour voir sa mort) ; vide : celles du jeu
     [string]$Sortie = "$env:USERPROFILE\Documents\bs-preuves\packs-anim",
@@ -26,9 +28,11 @@ $env:BS_FILM_ENNEMI = $Ennemi
 $env:BS_FILM_REGARDE = $Regarde
 $env:BS_FILM_DUREE = $Duree
 $env:BS_FILM_APRES = $Apres
+$env:BS_FILM_HEROS = $Heros
+$env:BS_FILM_PORTEE = if ($Portee) { $Portee } else { "" }
 $Boss = if ($Ennemi -in "contremaitre", "mere_crachat", "grand_recycleur", "astrarique") { "?BSBoss=$Ennemi" } else { "" }
 $Script = (Join-Path $PSScriptRoot "filmer_ennemis.py").Replace("\", "/")
-$Arguments = "`"$Projet`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=fantassin$Boss`" -game -windowed -ResX=1280 -ResY=720" +
+$Arguments = "`"$Projet`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSPracticeGameMode?BSHero=$Heros$Boss`" -game -windowed -ResX=1280 -ResY=720" +
     " -BSNoMenu -BSSeed=7 -UseFixedTimeStep -FPS=30 -nosound -unattended -NoLiveCoding -ForceEnablePython" +
     " `"-dpcvars=bs.Anim.Pack=$Pack`" `"-ExecCmds=py $Script`" `"-abslog=$Dossier\jeu.log`""
 if ($Donnees) { $Arguments += " `"-ini:Engine:[/Script/BestSlayer.BSGameDataSettings]:DataDirectory=$($Donnees.Replace('\', '/'))`"" }

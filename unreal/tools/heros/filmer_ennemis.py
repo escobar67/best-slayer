@@ -15,6 +15,8 @@ OUT, WHO = os.environ["BS_FILM_SORTIE"], os.environ["BS_FILM_ENNEMI"]
 WATCH, SPAN, AFTER = (float(os.environ.get("BS_FILM_" + k) or d) for k, d in (("REGARDE", 8), ("DUREE", 24), ("APRES", 3)))
 BOSS = WHO in ("contremaitre", "mere_crachat", "grand_recycleur", "astrarique")
 SIDE = float(os.environ.get("BS_FILM_COTE") or (0 if BOSS else 44))        # la vue est tournée d'autant : sinon le héros cache l'ennemi ; un boss a déjà son cadrage
+REACH = float(os.environ.get("BS_FILM_PORTEE") or (420 if BOSS else 210))      # à moins de tant de cm, le héros frappe
+KIT = {"severe": "BSSevereKitComponent", "breche": "BSBrecheComponent", "demain_9": "BSDemain9KitComponent"}.get(os.environ.get("BS_FILM_HEROS"), "BSHeroCombatComponent")
 PACK = "/Game/BestSlayer/AnimationsParagon/%s/" % WHO
 LIB, SYS = unreal.GameplayStatics, unreal.SystemLibrary
 
@@ -34,7 +36,7 @@ class Scene:
             self.end("erreur : %s" % error)
 
     def begin(self):
-        found = [c for c in unreal.ObjectIterator(unreal.BSHeroCombatComponent) if not c.get_name().startswith("Default__") and c.get_world() and c.get_owner() and LIB.get_player_pawn(c, 0) == c.get_owner()]
+        found = [c for c in unreal.ObjectIterator(getattr(unreal, KIT)) if not c.get_name().startswith("Default__") and c.get_world() and c.get_owner() and LIB.get_player_pawn(c, 0) == c.get_owner()]
         if not found:
             return False
         self.combat, self.hero, self.world = found[0], found[0].get_owner(), found[0].get_world()
@@ -90,7 +92,7 @@ class Scene:
             self.yaw += max(-8.0, min(8.0, (way.rotator().yaw - self.yaw + 180) % 360 - 180))
         self.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=self.pc.get_control_rotation().pitch, yaw=self.yaw + SIDE))
         self.combat.set_aim_yaw(self.yaw)
-        strike, near = now >= WATCH and not gone, way is not None and (way.x ** 2 + way.y ** 2) ** 0.5 < (420 if BOSS else 210)
+        strike, near = now >= WATCH and not gone, way is not None and (way.x ** 2 + way.y ** 2) ** 0.5 < REACH
         self.combat.set_move_input(unreal.Rotator(roll=0, pitch=0, yaw=self.yaw).get_forward_vector() if strike and not near else unreal.Vector())
         self.press += 1
         if strike and near and self.press % 3 == 0:

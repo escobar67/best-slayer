@@ -57,7 +57,7 @@ def main(folder, out, *wanted):
     with open(os.path.join(folder, "journal.json"), encoding="utf-8") as handle:
         data = json.load(handle)
     rows, count = data["images"], len(os.listdir(os.path.join(folder, "images")))
-    lines = []
+    lines, petard = [], "petard" in os.path.basename(folder.rstrip("/\\"))      # son annonce en jeu est le clignotement de la mèche, pas un avancement
     for title, picks, _ in moments(rows, wanted):
         for k in range(0, len(picks), COLS):
             lines.append((title, picks[k:k + COLS]))
@@ -71,7 +71,7 @@ def main(folder, out, *wanted):
             with Image.open(os.path.join(folder, "images", "%05d.png" % i)) as shot:
                 sheet.paste(shot.convert("RGB").crop(frame(rows, i, shot.size)).resize((W, H), Image.LANCZOS), (x * W, y * (H + 16) + 16))
             r = rows[i] if i < len(rows) else None
-            pen.text((x * W + 3, y * (H + 16) + 2), "%s %.2f s %s" % (title if x == 0 else "", i / 30, "%s %d%% pv %d" % (r["geste"], r["annonce"] * 100, r["pv"]) if r else "corps retiré"), fill=(235, 220, 170))
+            pen.text((x * W + 3, y * (H + 16) + 2), "%s %.2f s %s" % (title if x == 0 else "", i / 30, "%s %s pv %d" % (r["geste"], ("mèche allumée" if r["annonce"] > 0.5 else "mèche éteinte") if petard and r["phase"] == "WINDUP" else "%d%%" % (r["annonce"] * 100), r["pv"]) if r else "corps retiré"), fill=(235, 220, 170))
     sheet.save(out, quality=82)
     print(out, sheet.size)
 

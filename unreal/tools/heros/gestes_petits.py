@@ -167,8 +167,11 @@ def tireur(k):
     k.keep("death", "à la main : les pattes cèdent, le ventre tape le sol, le canon tombe", k.settle(k.meet(fall, head=0.04), HIT))
 
 
+SWELL = 0.36         # gonflement du Pétard à la fin de sa mèche (part de sa taille)
+
+
 def petard(k):
-    """Une bombe à pattes : culbuto affolé ; quand la mèche brûle, elle se fige, puis bat de plus en plus vite."""
+    """Une bombe à pattes : culbuto affolé ; quand la mèche brûle, elle se fige, puis gonfle de plus en plus vite."""
     wick = lambda pitch, roll, loop=False: (("fuse", SIDE, 1.5 * spring(pitch, 240, 9, loop)), ("fuse", ROLL, 1.5 * spring(roll, 240, 9, loop)))
     arms = lambda n, up, sweep=0.0, odd=0.0: (("arm_L", ROLL, chan(n, up) + chan(n, odd)), ("arm_R", ROLL, -chan(n, up) + chan(n, odd)), ("arm_L", SPIN, chan(n, sweep)), ("arm_R", SPIN, -chan(n, sweep)))
     lift = -1.0                                                                                        # sens du bras levé autour de ROLL
@@ -186,21 +189,19 @@ def petard(k):
     k.keep("move", "à la main : course affolée, bras en l'air", k.pose(n, drop=4 - 9 * bounce, x=-3 * np.sin(q + 0.3), pitch=pitch, roll=roll, twist=14 * np.cos(q), turns=arms(n, lift * (48 + 8 * np.cos(2 * q)), 14 * np.cos(q), 15 * np.sin(q)) + wick(pitch, roll, True),
            feet={"leg_L": stride(p, stance, 44, 15), "leg_R": stride(p + 0.5, stance, 44, 15)}), loop=True)
 
-    # Mèche (1 s) : il pile net, puis se tasse et se redresse, de plus en plus vite et fort ; il finit étiré, bras au ciel, l'explosion part là
+    # Mèche (1 s) : il pile net et se tasse, puis gonfle d'un trait, de plus en plus vite, sans jamais redescendre ; les bras
+    # montent avec le corps, le tremblement grandit. Il finit énorme, au bord d'éclater : l'explosion part là
     n = frames(1.0)
-    beats, drop, up, wide = (0.14, 0.40, 0.60, 0.74, 0.85), [(0, 1), (0.08, 9)], [(0, -14), (0.08, 30)], [(0, 0)]
-    for i, s in enumerate(beats):
-        size = 0.55 + 0.45 * i / (len(beats) - 1)
-        gap = (beats[i + 1] if i + 1 < len(beats) else 1.0) - s
-        drop += [(s + 0.42 * gap, -7 * size), (s + 0.96 * gap, 15 * size)] if i + 1 < len(beats) else [(1.0, -6)]
-        up += [(s + 0.42 * gap, 62 * size * min(1, gap / 0.2)), (s + 0.96 * gap, -28 * size * min(1, gap / 0.2))] if i + 1 < len(beats) else [(1.0, 78)]
-    pitch = ramp(n, (0, 6), (0.08, -17), (0.24, 4), (0.5, 0), (0.9, 0), (1.0, -6))
-    heat = ramp(n, (0.1, 0), (0.5, 2.0), (0.95, 5.5), (1.0, 3))
-    roll = heat * np.sin(2 * np.pi * 15 * np.arange(n) / FPS)
-    k.keep("attack_windup", "à la main : il pile, puis bat de plus en plus vite", k.meet(k.pose(n, drop=drop, pitch=pitch, roll=roll, y=[(0, 0), (0.08, -5), (0.3, 0)], turns=arms(n, lift * ramp(n, *up), 0) + wick(pitch, roll)), head=0.04))
+    t = np.arange(n) / (n - 1)
+    rise = np.clip((t - 0.08) / 0.92, 0, 1) ** 2.3
+    pitch = ramp(n, (0, 6), (0.08, -15), (0.26, 3), (0.45, 0)) - 7 * rise
+    roll = 7.5 * rise * np.sin(2 * np.pi * (7 * t + 6 * t * t))
+    k.keep("attack_windup", "à la main : il pile, puis gonfle d'un trait jusqu'à éclater", k.meet(k.pose(n, drop=ramp(n, (0, 1), (0.08, 9), (0.2, 7)) - 17 * rise, pitch=pitch, roll=roll, y=[(0, 0), (0.08, -5), (0.3, 0)],
+           turns=arms(n, lift * (ramp(n, (0, -14), (0.1, -24)) + 112 * rise), 0) + wick(pitch, roll)), head=0.04), sizes={"body": 1 + SWELL * rise})
 
     n = frames(0.3)
-    k.keep("attack", "à la main : il saute en l'air", k.pose(n, drop=[(0, -6), (0.10, -34), (0.3, -42)], pitch=[(0, -6), (0.3, -16)], twist=[(0, 0), (0.3, 50)], planted=[(0, 1), (0.08, 0)], turns=arms(n, lift * ramp(n, (0, 78), (0.1, 92))), shake=(5, 17)), impact=0.0)
+    k.keep("attack", "à la main : il saute en l'air", k.pose(n, drop=[(0, -10), (0.10, -34), (0.3, -42)], pitch=[(0, -7), (0.3, -16)], twist=[(0, 0), (0.3, 50)], planted=[(0, 1), (0.08, 0)], turns=arms(n, lift * ramp(n, (0, 88), (0.1, 96))), shake=(5, 17)), impact=0.0,
+           sizes={"body": 1 + SWELL * ramp(n, (0, 1), (0.1, 1.4))})
 
     n = frames(0.3)
     pitch, roll = ramp(n, (0, 0), (0.05, -26), (0.16, 11), (0.24, -4), (0.3, 0)), ramp(n, (0, 0), (0.05, 15), (0.17, -9), (0.29, 0))

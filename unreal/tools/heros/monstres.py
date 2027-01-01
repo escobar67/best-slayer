@@ -123,11 +123,13 @@ class Forge:
                     out = z if out is None else np.minimum(out, z)
         return out
 
-    def keep(self, name, source, tracks, loop=False, impact=None, hand=None):
+    def keep(self, name, source, tracks, loop=False, impact=None, hand=None, sizes=None):
+        """`sizes` : taille d'un os et de ce qu'il porte, par image ({os: [1, …]}), pour un corps qui gonfle."""
         n = len(tracks[self.m.pelvis])
         if n % 2 == 0:                         # nombre pair d'intervalles : exigé par la compression d'Unreal
             tracks = {b: np.concatenate([k, k[-1:]]) for b, k in tracks.items()}
             n += 1
+            sizes = {b: np.append(v, v[-1]) for b, v in (sizes or {}).items()}
         dst = self.m.world(tracks, tracks)
         info = dict(source=source, images_par_s=FPS, duree_s=round((n - 1) / FPS, 4), boucle=loop, semelle_cm=[round(float(x), 1) for x in (self.m.low(dst).min(), self.m.low(dst).min(0).max())])
         spins = {b: np.degrees(2 * np.arccos(np.clip(np.abs(np.sum(k[1:, 3:] * k[:-1, 3:], 1)), 0, 1))) for b, k in dst.items()}
@@ -140,7 +142,7 @@ class Forge:
         self.ready[name], self.report[name] = (info["duree_s"], tracks), info
         self.table[name] = {"meta": {"impact": impact} if impact is not None else {}, "loop": loop}
         with open(os.path.join(self.folder, "cuit", name + ".json"), "w", encoding="utf-8") as handle:
-            json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items()}}, handle)
+            json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items()}, "tailles": {b: np.round(v, 4).tolist() for b, v in (sizes or {}).items()}}, handle)
         print("{:16}{:6.3f} s  semelle {}  saut {}  {}".format(name, info["duree_s"], info["semelle_cm"], info["saut_max_deg_par_image"], source))
 
     def finish(self, who, source, out_json, notes):

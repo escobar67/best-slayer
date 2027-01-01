@@ -390,7 +390,8 @@ def cuire():
         control.set_number_of_frames(unreal.FrameNumber(count - 1), False)
         for bone, keys in tracks.items():
             control.add_bone_curve(bone, False)
-            if not control.set_bone_track_keys(bone, [unreal.Vector(*k[:3]) for k in keys], [unreal.Quat(*k[3:]) for k in keys], [unreal.Vector(1, 1, 1)] * len(keys), False):
+            sizes = data.get("tailles", {}).get(bone) or [1.0] * len(keys)
+            if not control.set_bone_track_keys(bone, [unreal.Vector(*k[:3]) for k in keys], [unreal.Quat(*k[3:]) for k in keys], [unreal.Vector(s, s, s) for s in sizes], False):
                 unreal.log_error("BS piste refusée : {} {}".format(name, bone))
         control.close_bracket(False)
         LIB.save_loaded_asset(sequence)
