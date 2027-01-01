@@ -121,8 +121,8 @@
 				"elite_health": 0.95,
 				"refill_below": 0.7,
 				"refill_interval": 0.25,
-				"tail_count": 3,
-				"tail_seconds": 4.0,
+				"tail_count": 5,
+				"tail_seconds": 1.5,
 				"forge_grace": 2.0
 			},
 			"newcomer_waves": [
@@ -158,8 +158,8 @@
 				"elite_health": 0.95,
 				"refill_below": 0.7,
 				"refill_interval": 0.25,
-				"tail_count": 3,
-				"tail_seconds": 4.0,
+				"tail_count": 5,
+				"tail_seconds": 1.5,
 				"forge_grace": 2.0
 			},
 			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",
