@@ -11,6 +11,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSEndStage.h"
@@ -258,7 +259,9 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 		const UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>();
 		// Fin mise en scène : pas de silhouette à travers le corps du boss
 		const UBSEndStage* End = GetWorld()->GetSubsystem<UBSEndStage>();
-		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay()) && !(End && End->IsActive());
+		// Mort, la robe couchée masque le corps : son liseré le ferait passer pour un fantôme
+		const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Pawn);
+		Lens->bEnabled = !Pawn->IsHidden() && !(Rig && Rig->IsDead()) && !(Show && Show->ShouldHideXRay()) && !(End && End->IsActive());
 	}
 	StepAura(*Pawn, Dt);
 	StepLamps(*Pawn, View);

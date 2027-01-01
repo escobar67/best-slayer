@@ -1928,7 +1928,7 @@ namespace BSVfxRecipes
 		const FBSVfxRamp& R = Cfg.SevereRamp;
 		const float K = FMath::Max(Strength, 0.3f);
 		Sim.FloorZ = static_cast<float>(Center.Z);
-		Tongue(Sim, R, Center, S.N(TEXT("aaa.eruption.pillar_height")) * K, S.N(TEXT("aaa.eruption.pillar_radius")) * K, S.N(TEXT("aaa.eruption.pillar_life_s")), 3.f);
+		Tongue(Sim, R, Center, S.N(TEXT("aaa.eruption.pillar_height")) * K, S.N(TEXT("aaa.eruption.pillar_radius")) * K, S.N(TEXT("aaa.eruption.pillar_life_s")) * 0.65f, 2.2f); // un pic bref : la main qui frappe reste visible
 		// Langues penchées, en léger décalé : le feu court du centre vers le bord de la zone
 		const int32 N = S.I(TEXT("aaa.eruption.tongues"));
 		const int32 Seed = FMath::RoundToInt(static_cast<float>(Center.X - Center.Y));
@@ -1937,7 +1937,7 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 0.6f * Hash(Seed + I, 0)) / static_cast<float>(FMath::Max(N, 1)));
 			const float Far = FMath::Lerp(0.35f, 0.88f, Hash(Seed + I, 1));
 			const float H = FMath::Lerp(1.f, 1.7f, Hash(Seed + I, 2)) * K * S.N(TEXT("aaa.eruption.tongue_height")) * 0.8f;
-			Tongue(Sim, R, Center + D * (RadiusCm * Far), H, H * 0.2f, S.N(TEXT("aaa.eruption.tongue_life_s")), 2.6f, D * S.N(TEXT("aaa.eruption.lean")),
+			Tongue(Sim, R, Center + D * (RadiusCm * Far), H, H * 0.2f, S.N(TEXT("aaa.eruption.tongue_life_s")) * 0.75f, 2.f, D * S.N(TEXT("aaa.eruption.lean")),
 				S.N(TEXT("aaa.eruption.stagger_s")) * (0.4f + 2.f * Far));
 		}
 		for (int32 I = 0; I < 9; ++I)
@@ -2172,18 +2172,18 @@ namespace BSVfxRecipes
 			Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 1.5f), Hand, F + UpZ * 0.4, Mix(R.Body, R.Core, 0.3f));
 			return;
 		}
-		// Elle ouvre les bras : une flamme par main, vers l'extérieur
+		// Les deux bras s'abattent : une flamme par main, chassée vers la cible, qui laisse voir les mains
 		const FVector Chest = Feet + UpZ * (S.N(TEXT("aaa.split_cast.height")) * CmPerM);
 		const FVector Side = Yaw(F, 90.f);
 		for (int32 K = -1; K <= 1; K += 2)
 		{
 			const FVector Out = Side * static_cast<float>(K);
 			const FVector Hand = Chest + Out * (S.N(TEXT("aaa.split_cast.reach")) * CmPerM);
-			Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")), 0.16f * Cfg.SevereHeavy.Girth, 0.32f, 2.4f, Out * 1.2);
-			Sim.Burst(Cfg.Bursts.Embers, Emit(6.f, 1.6f), Hand, Out + UpZ * 0.3, Mix(R.Body, R.Core, 0.3f));
+			Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")) * 0.8f, 0.12f * Cfg.SevereHeavy.Girth, 0.24f, 1.7f, F * 1.3 + Out * 0.3);
+			Sim.Burst(Cfg.Bursts.Embers, Emit(6.f, 1.6f), Hand, F + Out * 0.35 + UpZ * 0.3, Mix(R.Body, R.Core, 0.3f));
 		}
-		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("aaa.split_cast.flare_size")));
-		if (Cfg.SevereHeavy.Body > 0.f) { SevereBody(Sim, Cfg, Chest + F * 70.0, F, 1.35f); }
+		Flare(Sim, Cfg, Chest + F * 60.0, R.Core, S.N(TEXT("aaa.split_cast.flare_size")) * 0.75f);
+		if (Cfg.SevereHeavy.Body > 0.f) { SevereBody(Sim, Cfg, Chest + F * 90.0, F, 1.1f); }
 	}
 
 	void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir)
