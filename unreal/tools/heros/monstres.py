@@ -8,7 +8,7 @@ import struct
 
 import numpy as np
 
-from controler_packs import FPS, Pack, inv, load, mul, sample, smooth_signs, turn
+from controler_packs import FPS, Pack, between, inv, lean, load, mul, sample, smooth_signs, turn
 
 SOLES = {"tank": ("shin_L", "shin_R"), "fissureur": ("shin_L", "shin_R", "forearm_L", "forearm_R"), "grand_recycleur": ("foot_L", "foot_R")}
 
@@ -16,6 +16,7 @@ SOLES = {"tank": ("shin_L", "shin_R"), "fissureur": ("shin_L", "shin_R", "forear
 class Monster(Pack):
     def __init__(self, folder, glb=None):
         self.folder, self.who = folder, os.path.basename(os.path.normpath(folder))
+        self.pelvis = "body" if self.who == "fissureur" else "hips"
         self.survey = load(os.path.join(folder, "releve.json"))
         self.ref = {k: np.array(v) for k, v in self.survey[self.who]["os"].items()}
         with open(glb or os.environ["BS_HEROS_GLB"], "rb") as handle:
@@ -55,6 +56,87 @@ class Monster(Pack):
             up = self.parent.get(bone)
             out[bone] = keys if up not in dst else np.concatenate([turn(inv(dst[up][:, 3:]), keys[:, :3] - dst[up][:, :3]), smooth_signs(mul(inv(dst[up][:, 3:]), keys[:, 3:]))], 1)
         return out
+
+
+class Forge:
+    """Composition et écriture des gestes d'un monstre : mêmes fichiers que Kitchen (cuit/*.json, table des clips, note)."""
+    def __init__(self, folder):
+        self.m, self.folder = Monster(folder), folder
+        os.makedirs(os.path.join(folder, "cuit"), exist_ok=True)
+        self.cache, self.ready, self.report, self.table = {}, {}, {}, {}
+
+    def take(self, name):
+        if name not in self.cache:
+            self.cache[name] = self.m.raw(name)
+        return self.cache[name]
+
+    def bend(self, tracks, bone, axis, deg):
+        return lean(self.m, tracks, bone, axis, deg)
+
+    def over(self, low, high, root="torso", w=1.0):
+        """Bassin et jambes de `low`, buste (orientation dans le monde) et bras de `high`."""
+        below, above, out = self.m.world(low, low), self.m.world(high, high), dict(low)
+        chain, todo = [], [root]
+        while todo:
+            bone = todo.pop()
+            chain.append(bone)
+            todo += [b for b, up in self.m.parent.items() if up == bone and b in low]
+        for bone in chain:
+            keys = high[bone]
+            if bone == root:
+                up = self.m.parent[bone]
+                keys = np.concatenate([low[bone][:, :3], smooth_signs(mul(inv(below[up][:, 3:]), above[bone][:, 3:]))], 1)
+            out[bone] = between(low[bone], keys, w)
+        return out
+
+    def ground(self, tracks, loop=False, every=True):
+        """Repose la semelle la plus basse au sol ; `every` : aussi quand elle flotte, sinon seulement quand elle s'enfonce."""
+        low = self.m.low(self.m.world(tracks, tracks)).min(0)
+        tracks = {b: v.copy() for b, v in tracks.items()}
+        tracks[self.m.pelvis][:, 2] -= low if every else np.minimum(low, 0)
+        return tracks
+
+    def above(self, tracks):
+        """Point le plus bas de tout le maillage, par image (mort, coup au sol)."""
+        dst, out = self.m.world(tracks, tracks), None
+        for part in self.m.skin:
+            own = np.array(part["joints"])[np.arange(len(part["p"])), part["weights"].argmax(1)]
+            p = np.stack([part["p"][:, 0], part["p"][:, 2], part["p"][:, 1]], 1) * 100
+            for i, bone in enumerate(part["names"]):
+                mine = p[own == i][::7]
+                if len(mine) and bone in dst:
+                    rest = self.m.ref[bone]
+                    local = turn(np.repeat(inv(rest[3:])[None], len(mine), 0), mine - rest[:3])
+                    z = np.array([(q[2] + turn(np.repeat(q[None, 3:], len(local), 0), local)[:, 2]).min() for q in dst[bone]])
+                    out = z if out is None else np.minimum(out, z)
+        return out
+
+    def keep(self, name, source, tracks, loop=False, impact=None, hand=None):
+        n = len(tracks[self.m.pelvis])
+        if n % 2 == 0:                         # nombre pair d'intervalles : exigé par la compression d'Unreal
+            tracks = {b: np.concatenate([k, k[-1:]]) for b, k in tracks.items()}
+            n += 1
+        dst = self.m.world(tracks, tracks)
+        info = dict(source=source, images_par_s=FPS, duree_s=round((n - 1) / FPS, 4), boucle=loop, semelle_cm=[round(float(x), 1) for x in (self.m.low(dst).min(), self.m.low(dst).min(0).max())])
+        spins = {b: np.degrees(2 * np.arccos(np.clip(np.abs(np.sum(k[1:, 3:] * k[:-1, 3:], 1)), 0, 1))) for b, k in dst.items()}
+        worst = max(spins, key=lambda b: spins[b].max())
+        info["saut_max_deg_par_image"] = [worst, round(float(spins[worst].max())), round(float(spins[worst].argmax() / FPS), 2)]
+        if loop:
+            info["raccord_boucle_cm"] = round(float(max(np.linalg.norm(k[0, :3] - k[-1, :3]) for k in dst.values())), 2)
+        if impact is not None:
+            info["impact_s"] = impact
+        self.ready[name], self.report[name] = (info["duree_s"], tracks), info
+        self.table[name] = {"meta": {"impact": impact} if impact is not None else {}, "loop": loop}
+        with open(os.path.join(self.folder, "cuit", name + ".json"), "w", encoding="utf-8") as handle:
+            json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items()}}, handle)
+        print("{:16}{:6.3f} s  semelle {}  saut {}  {}".format(name, info["duree_s"], info["semelle_cm"], info["saut_max_deg_par_image"], source))
+
+    def finish(self, who, source, out_json, notes):
+        with open(notes, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump({"gestes": self.report}, handle, ensure_ascii=False, indent=1)
+        with open(out_json, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump({"_doc": "Gestes {} ({}) : boucles et instant d'impact (s). Les clips restent sur le PC (licence).".format(who, source), "clips": self.table}, handle, ensure_ascii=False, indent=1)
+            handle.write("\n")
 
 
 if __name__ == "__main__":

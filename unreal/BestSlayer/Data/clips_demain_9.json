@@ -45,6 +45,18 @@
    },
    "loop": false
   },
+  "kit__dash_attack": {
+   "meta": {
+    "impact": 0.179
+   },
+   "loop": false
+  },
+  "kit__ult_step": {
+   "meta": {
+    "impact": 0.067
+   },
+   "loop": false
+  },
   "kit__hit_front": {
    "meta": {},
    "loop": false

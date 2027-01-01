@@ -65,9 +65,9 @@ def bake(folder, out_json, notes):
     for bone in LEGS:
         idle[bone] = between(idle[bone], drift[bone], 0.65)
     idle = life(idle, 4.0)
-    idle = hands(idle, np.stack([58 + 2 * np.sin(a), 14 + 3 * np.sin(a + 1), -26 + 4 * np.sin(a - 0.5)], 1),
-                 np.stack([56 + 2 * np.sin(a + 2), 20 + 3 * np.sin(a), -4 + 4 * np.sin(a + 0.8)], 1))
-    k.keep("banque__Spell_Simple_Idle_Loop", "Gideon TravelMode_Hover_Idle, corps suspendu, mains écartées", idle, loop=True, feet=False)
+    idle = hands(idle, np.stack([38 + 2 * np.sin(a), -6 + 3 * np.sin(a + 1), -50 + 3 * np.sin(a - 0.5)], 1),
+                 np.stack([54 + 2 * np.sin(a + 2), 20 + 3 * np.sin(a), 4 + 4 * np.sin(a + 0.8)], 1))      # une main basse, l'autre tient la flamme : les deux bras levés sont gardés pour l'ultime
+    k.keep("banque__Spell_Simple_Idle_Loop", "Gideon TravelMode_Hover_Idle, corps suspendu, une main basse, l'autre ouverte", idle, loop=True, feet=False)
     rest = (4.0, idle)
 
     run = sample(take("TravelMode_Hover_Fwd"), t, True)
@@ -118,39 +118,41 @@ def bake(folder, out_json, notes):
     one = cut("Primary_Attack_C_Medium", [(0, 0.055), (0.05, 0.105), (0.102, 0.165), (0.20, 0.23), (0.42, 0.36), (0.68, 0.70)])
     n = count(one)
     # deux diagonales opposées : ici d'en haut à gauche vers le bas à droite, tout le corps tourne à droite ; bassin, épaule, puis poignet
-    def sweep(tracks, way, x, y, z, tilt=1.0, rear=(58, -32), at=(0.04, 0.10, 0.18, 0.32)):
-        tracks = bend(tracks, "Hips", SPIN, way * ramp(n, (0, -6), (0.10, 10), (0.19, 26), (0.28, 22), (0.54, 0)))
+    def sweep(tracks, way, x, y, z, tilt=1.0, rest_hand=(32, 16, -46), lead="right", at=(0.04, 0.10, 0.17, 0.32)):
+        tracks = bend(tracks, "Hips", SPIN, way * ramp(n, (0, -14), (0.045, -16), (0.10, 8), (0.17, 22), (0.28, 20), (0.54, 0)))
         tracks = bend(tracks, "Hips", ROLL, -way * tilt * ramp(n, (0.04, 0), (0.18, 9), (0.28, 8), (0.52, 0)))
-        tracks = bend(tracks, "Spine1", SPIN, way * ramp(n, (0, -10), (0.10, 14), (0.20, 36), (0.29, 30), (0.56, 0)))
+        tracks = bend(tracks, "Spine1", SPIN, way * ramp(n, (0, -24), (0.045, -28), (0.10, 12), (0.18, 38), (0.29, 32), (0.56, 0)))
         tracks = bend(tracks, "Spine1", ROLL, -way * tilt * ramp(n, (0.05, 0), (0.20, 12), (0.29, 10), (0.54, 0)))
-        tracks = bend(tracks, "Head", SPIN, -way * ramp(n, (0.05, 0), (0.20, 30), (0.29, 26), (0.56, 0)))
+        tracks = bend(tracks, "Head", SPIN, -way * ramp(n, (0, -24), (0.045, -26), (0.10, 12), (0.18, 34), (0.29, 30), (0.56, 0)))
         keys = lambda v: ramp(n, *zip(at, v))
-        tracks = hands(tracks, right=np.stack([keys(x), keys(y), keys(z)], 1), w=ramp(n, (0.02, 0), (0.08, 1), (0.27, 1), (0.54, 0)))
-        return hands(tracks, left=np.stack([0 * clock(tracks) + rear[0], ramp(n, (0.05, 6), (0.20, rear[1])), ramp(n, (0.05, -14), (0.20, way * 12 - 16))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.54, 0)))
-    one = hands(one, right=(-40, 40, 58), w=ramp(n, (0, 0.5), (0.03, 1), (0.045, 1), (0.08, 0)))      # armé, puis le bras est déjà dehors à l'impact
-    one = sweep(one, 1, (-40, 62, 84, 68), (40, 46, 8, -16), (58, 30, -24, -50), tilt=1.6, rear=(78, -26), at=(0.045, 0.102, 0.18, 0.32))
+        tracks = hands(tracks, **{lead: np.stack([keys(x), keys(y), keys(z)], 1)}, w=ramp(n, (0, 0.6), (0.04, 1), (0.28, 1), (0.54, 0)))
+        # l'autre bras reste au corps : une seule manche part, le coup ne se lit plus comme une croix
+        return hands(tracks, **{"left" if lead == "right" else "right": rest_hand}, w=ramp(n, (0, 0.5), (0.05, 1), (0.28, 1), (0.54, 0)))
+    one = sweep(one, 1, (-34, 62, 88, 78), (40, 44, 0, -14), (50, 22, -10, -34), tilt=1.5)
     one = bend(one, "RightHand", SPIN, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
     k.keep("kit__combo_1", "Gideon Primary_Attack_C, revers de la main droite", settle(one, 0.26), impact=0.102, how="fixe", feet=False)
 
     two = cut("Cast", [(0, 0.04), (0.05, 0.10), (0.102, 0.165), (0.20, 0.22), (0.40, 0.40), (0.68, 0.70)])
     n = count(two)
-    two = sweep(two, -1, (66, 26, -46, -50), (16, 60, 32, 10), (-34, 4, 46, 54), rear=(78, -18))
-    two = bend(two, "RightHand", ROLL, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
-    k.keep("kit__combo_2", "Gideon Cast, revers de la main droite vers le haut à gauche", settle(two, 0.26), impact=0.102, how="fixe", feet=False)
+    two = sweep(two, -1, (-30, 58, 78, 72), (42, 46, 4, -8), (-44, 6, 44, 52), lead="left", rest_hand=(34, 10, -48))
+    two = bend(two, "LeftHand", ROLL, - ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
+    k.keep("kit__combo_2", "Gideon Cast, revers de la main gauche, du bas à droite vers le haut à gauche", settle(two, 0.26), impact=0.102, how="fixe", feet=False)
 
     three = cut("Cosmic_Rift", [(0, 0.34), (0.12, 0.44), (0.24, 0.575), (0.333, 0.69), (0.46, 0.78), (0.80, 1.15)], legs=0.45)
     n = count(three)
     three = calm_hips(three, 0.6)
-    def wide(late):
-        keys = lambda *v: ramp(n, *zip((0.24, 0.333 + late, 0.42 + late, 0.56 + late, 0.74), v))
-        return np.stack([keys(60, 84, 86, 82, 74), keys(20, 16, -8, 2, 6), keys(54, 20, 0, 22, 8)], 1)
+    def chop(x, y, z):
+        keys = lambda v: ramp(n, *zip((0.24, 0.29, 0.345, 0.42, 0.60), v))
+        return np.stack([keys(x), keys(y), keys(z)], 1)
     three = bend(three, "Hips", SIDE, ramp(n, (0, 0), (0.18, -10), (0.333, 2), (0.55, 0), (0.8, 0)))
     three = upright(three, ramp(n, (0.22, 0), (0.333, 1), (0.52, 1), (0.74, 0)))
-    three = hands(three, left=wide(0.0), right=wide(0.04), w=ramp(n, (0.22, 0), (0.30, 1), (0.60, 1), (0.80, 0)))      # bras ouverts dès l'impact, hors de la robe ; ils dépassent puis reviennent
-    follow = ramp(n, (0.20, 0), (0.28, 12), (0.36, -10), (0.48, -26), (0.80, 0))       # le buste finit le geste, puis revient
+    w = ramp(n, (0.16, 0), (0.26, 1), (0.58, 1), (0.80, 0))
+    three = hands(three, right=chop((34, 36, 78, 74, 70), (-14, -6, 44, 22, 10), (66, 68, 14, -40, -34)), w=w)      # un seul bras au ciel, abattu comme une hache
+    three = hands(three, left=chop((60, 64, 82, 84, 76), (22, 20, -22, -30, -18), (-20, -18, -14, -2, -10)), w=w)      # l'autre, resté bas, part en contrepoids
+    follow = ramp(n, (0.16, 0), (0.28, -34), (0.345, 16), (0.43, 40), (0.58, 34), (0.80, 0))       # le buste s'arme à gauche, traverse, dépasse
     three = bend(bend(bend(three, "Hips", SPIN, 0.35 * follow), "Spine1", SPIN, 0.65 * follow), "Head", SPIN, -0.5 * follow)
     three = bend(three, "Spine1", SIDE, ramp(n, (0.30, 0), (0.40, 12), (0.80, 0)))
-    k.keep("kit__combo_3", "Gideon Cosmic_Rift, bras au ciel puis abattus", settle(three, 0.62), impact=0.333, how="fixe", feet=False)
+    k.keep("kit__combo_3", "Gideon Cosmic_Rift, bras droit au ciel puis abattu, gauche en contrepoids", settle(three, 0.62), impact=0.333, how="fixe", feet=False)
 
     # --- charge : le jeu échange les deux bras de ce geste (presentation.json > charge_pose.mirror_arms), on les échange donc d'avance ---
     t2 = np.arange(2 * FPS + 1) / FPS
@@ -174,14 +176,17 @@ def bake(folder, out_json, notes):
     throw = {b: between(np.repeat(first[b], n, 0), v, w) for b, v in throw.items()}
     throw = bend(throw, "Spine", SIDE, ramp(n, (0, 0), (0.14, -10), (0.3015, 20), (0.45, 14), (0.67, 0)))
     # le jeu ouvre le clip sur l'impact : bras projeté vers la cible, assez loin du corps pour se lire de dos
-    throw = hands(throw, left=np.stack([ramp(n, (0.28, 82), (0.40, 74), (0.56, 80)), ramp(n, (0.28, 30), (0.40, 44), (0.56, 18)), ramp(n, (0.28, 34), (0.40, 8), (0.56, 2))], 1), right=np.stack([ramp(n, (0.28, 74), (0.44, 80)), ramp(n, (0.28, -18), (0.44, -28)), ramp(n, (0.28, -6), (0.44, 10))], 1), w=ramp(n, (0.20, 0), (0.28, 1), (0.50, 1), (0.66, 0)))
+    throw = hands(throw, left=np.stack([ramp(n, (0.28, 82), (0.40, 74), (0.56, 80)), ramp(n, (0.28, 30), (0.40, 44), (0.56, 18)), ramp(n, (0.28, 34), (0.40, 8), (0.56, 2))], 1), right=np.stack([ramp(n, (0.28, 54), (0.44, 60)), ramp(n, (0.28, -14), (0.44, -24)), ramp(n, (0.28, -38), (0.44, -32))], 1), w=ramp(n, (0.20, 0), (0.28, 1), (0.50, 1), (0.66, 0)))
+    under = pack.world(*({b: np.repeat(v, n, 0) for b, v in first.items()},) * 2)      # le jeu ouvre le clip sur l'impact, sans fondu : les pieds restent où la charge les tenait
+    own, w = pack.world(throw, throw), ramp(n, (0, 1), (0.42, 1), (0.67, 0))[:, None]
+    throw = pack.reach(throw, {s: own[M + s + "Foot"][:, :3] * (1 - w) + under[M + s + "Foot"][:, :3] * w for s in ("Left", "Right")})
     k.keep("kit__charge_release", "Gideon RMB_Cast, la main levée s'abat", settle(throw, 0.50), impact=0.3015, how="fixe", feet=False)
 
     # --- compétence, frappe de dash, saut annulé ---
     burst = cut("Burden", [(0, 0.855), (0.06, 0.92), (0.135, 0.985), (0.22, 1.03), (0.54, 1.033)], legs=0.0, rise=0.25)
     n = count(burst)
-    flare = np.stack([ramp(n, (0.10, 74), (0.20, 86), (0.36, 80)), ramp(n, (0.10, 16), (0.20, -6), (0.36, 4)), ramp(n, (0.10, 30), (0.20, 46), (0.36, 26))], 1)
-    burst = hands(burst, left=flare, right=flare, w=ramp(n, (0.07, 0), (0.12, 1), (0.34, 1), (0.5, 0)))
+    flare = np.stack([ramp(n, (0.075, 78), (0.16, 92), (0.36, 84)), ramp(n, (0.075, 26), (0.16, -10), (0.36, 2)), ramp(n, (0.075, -6), (0.16, 12), (0.36, 4))], 1)
+    burst = hands(burst, left=flare + [0, 0, -14], right=flare + [0, 0, 6], w=ramp(n, (0, 0.4), (0.075, 1), (0.34, 1), (0.5, 0)))      # le jeu entre à 0,085 s, l'effet est déjà parti : les bras aussi
     k.keep("kit__skill", "Gideon Burden, fin du tour, bras ouverts d'un coup", settle(burst, 0.30), impact=0.135, how="fixe", feet=False)
 
     lunge = cut("Primary_Attack_B_Medium", [(0, 0.03), (0.09, 0.09), (0.164, 0.155), (0.26, 0.22), (0.46, 0.40)])
@@ -251,12 +256,12 @@ def bake(folder, out_json, notes):
     joins["départ (0,27) vers vol"] = gaps(k.at("kit__run_start", 0.27)[1], 0, k.at("Float", 0.27)[1], 0)
     n, moving, still = flight(0.36, 1e-6)
     stop = {b: between(moving[b], still[b], ramp(n, (0, 0), (0.30, 1))) for b in moving}
-    stop = bend(stop, "Hips", SIDE, ramp(n, (0, 0), (0.12, -14), (0.36, 0)))
-    for side, deg in (("Left", 16), ("Right", 10)):      # les jambes continuent sur leur lancée
+    stop = bend(stop, "Hips", SIDE, ramp(n, (0, 0), (0.12, -9), (0.36, 0)))
+    for side, deg in (("Left", -5), ("Right", -6)):      # les jambes restent sous elle : le bassin recule seul, les pieds ne glissent pas
         stop = bend(stop, side + "UpLeg", SIDE, -ramp(n, (0, 0), (0.12, deg), (0.36, 0)))
-    k.keep("kit__run_stop", "du vol à l'attente, buste retenu, jambes en avant", stop, feet=False)
+    k.keep("kit__run_stop", "du vol à l'attente, buste retenu, jambes tenues sous le corps", stop, feet=False)
 
-    # Trois poses : la montée en flèche (bras le long du sillage), le sommet ramassé bras ouverts, la chute bras levés, jambes tendues
+    # Trois poses : la montée en flèche (bras le long du sillage), le sommet ramassé bras ouverts, la chute, un bras en voilure
     def pose(name, second, n):
         tracks = {b: np.repeat(v, n, 0) for b, v in sample(take(name), [second]).items()}
         tracks[HIPS][:, :2] = 0
@@ -279,7 +284,7 @@ def bake(folder, out_json, notes):
     def falling(n):
         up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-16, 8), (-12, 8))
         up = bend(bend(up, "Hips", SIDE, 10.0), "Head", SIDE, 8.0)
-        return hands(up, left=(40, -8, 58), right=(52, -4, 40))
+        return hands(up, left=(66, -12, 24), right=(52, 14, -36))      # un bras en voilure, l'autre bas vers le sol
 
     n = int(round(0.5333 * FPS)) + 1
     begin = sample(rest, np.arange(n) / FPS, True)
@@ -293,7 +298,7 @@ def bake(folder, out_json, notes):
     sway = life(air, 1.9, 1.0, 1.2)
     w = ramp(n, (0, 0), (0.3, 1))
     air = {b: between(v, sway[b], w) for b, v in air.items()}
-    k.keep("Hover", "Gideon CosmicRift, chute bras levés, jambes tendues", air, feet=False)
+    k.keep("Hover", "Gideon CosmicRift, chute un bras en voilure, l'autre vers le sol", air, feet=False)
     joins["envol (fin) vers en l'air"] = gaps(k.at("kit__jump_start", 0.5333)[1], 0, k.at("Hover", 0)[1], 0)
 
     drop = cut("Torn_Space_Outro", [(0, 0.36), (0.12, 0.52), (0.24, 0.60), (0.54, 1.0)], legs=0.25, rise=0.55)
