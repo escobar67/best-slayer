@@ -158,7 +158,8 @@ void UBSBossExecutionStage::Tick(float DeltaTime)
 	for (int32 I = Acts.Num() - 1; I >= 0; --I)
 	{
 		FAct& Act = Acts[I];
-		Act.AgeS += DeltaTime;
+		// En ligne, le clip ralentit seul : le geste montré vieillit avec lui, sinon le bond et la fin le coupent
+		Act.AgeS += DeltaTime * (Act.bShown && Slowed.Contains(Act.Hero) ? BodyPace : 1.f);
 		ABSBossBase* Boss = Act.Boss.Get();
 		if (Boss) { Follow(Act, *Boss); }
 		else { Act.bFreed = true; }
@@ -312,6 +313,7 @@ void UBSBossExecutionStage::SetPace(float Pace, float RealS)
 	}
 	// En ligne : l'horloge de la partie ne change jamais, chaque poste ne ralentit que ces deux corps
 	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(RealS);
+	BodyPace = Pace;
 	for (const TWeakObjectPtr<ACharacter>& Each : Slowed)
 	{
 		if (USkeletalMeshComponent* Mesh = Each.IsValid() ? Each->GetMesh() : nullptr) { Mesh->GlobalAnimRateScale = Pace; }
@@ -349,6 +351,7 @@ void UBSBossExecutionStage::GiveBackPace()
 		return;
 	}
 	SlowUntil = -1.0;
+	BodyPace = 1.f;
 	for (const TWeakObjectPtr<ACharacter>& Each : Slowed)
 	{
 		if (USkeletalMeshComponent* Mesh = Each.IsValid() ? Each->GetMesh() : nullptr) { Mesh->GlobalAnimRateScale = 1.f; }

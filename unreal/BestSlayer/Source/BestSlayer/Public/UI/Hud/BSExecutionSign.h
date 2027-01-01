@@ -26,5 +26,7 @@ struct BESTSLAYER_API FBSExecutionSign
 
 	/** Écart des mâchoires (px) : elles se referment, deux fois par seconde. */
 	float Gap() const;
+	/** Le signe et sa touche montent au-dessus de la tête du héros (base 1080) quand la caméra les superpose. */
+	void ClearOf(float HeadX, float HeadY);
 	void Paint(IBSMenuCanvas& C) const;
 };

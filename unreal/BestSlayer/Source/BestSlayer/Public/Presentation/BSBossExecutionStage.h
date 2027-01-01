@@ -67,6 +67,8 @@ private:
 	/** En ligne, seuls ces corps ralentissent, jusqu'à SlowUntil (s, temps réel). */
 	TArray<TWeakObjectPtr<ACharacter>> Slowed;
 	double SlowUntil = -1.0;
+	/** Leur allure à cet instant : le geste montré vieillit du même pas que son clip (1 : plein). */
+	float BodyPace = 1.f;
 	/** Fin de l'arrêt sur image, où le ralenti prend la suite (s, temps réel). */
 	double SlowFrom = -1.0;
 

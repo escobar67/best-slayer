@@ -843,7 +843,10 @@ void ABSBossBase::StrikeExecution()
 	const FVector Away = BossBaseFlat(GetActorLocation() - From).GetSafeNormal();
 	RecoilTicksLeft = FMath::Max(BSBossRules::ToTicks(ExecutionRules->RecoilS), 1);
 	RecoilStep = Away * (BSUnits::Meters(ExecutionRules->RecoilM) / static_cast<float>(RecoilTicksLeft));
-	const float Applied = LoseHealth(ExecutionRules->HealthShare * MaxHealth * Armor.DamageMult(), From, Tag, Hero, false);
+	const float Due = ExecutionRules->HealthShare * MaxHealth * Armor.DamageMult();
+	float Applied = LoseHealth(Due, From, Tag, Hero, false);
+	// Le seuil de phase l'a coupée : la phase attend la fin de l'étourdissement, le reste du coup passe donc tout de suite
+	if (Phases.bPending && Health > 0.f && Due - Applied > 1.f) { Applied += LoseHealth(Due - Applied, From, Tag, Hero, false); }
 	FBSMatchHit Hit;
 	Hit.Target = this;
 	Hit.Damage = FMath::RoundToInt(Applied);

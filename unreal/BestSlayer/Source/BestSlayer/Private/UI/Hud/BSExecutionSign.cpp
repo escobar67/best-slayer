@@ -20,6 +20,20 @@ namespace BSExecutionSignDetail
 	constexpr float RiseS = 0.22f;
 	/** À l'ouverture, son contour s'écarte et s'éteint (s). */
 	constexpr float BurstS = 0.5f;
+	/** Sous son centre, le signe descend jusqu'au bas de sa touche ; il ne monte pas plus haut que la barre du boss. */
+	constexpr float FootPx = 190.f;
+	constexpr float RoofPx = 230.f;
+	/** Écart au héros sous lequel il monte en entier, puis au-delà duquel il ne bouge plus. */
+	constexpr float NearPx = 120.f;
+	constexpr float FarPx = 190.f;
+}
+
+void FBSExecutionSign::ClearOf(float HeadX, float HeadY)
+{
+	using namespace BSExecutionSignDetail;
+	const float Free = FMath::Max(HeadY - FootPx * Zoom, RoofPx * Zoom);
+	const float Over = 1.f - FMath::Clamp((FMath::Abs(X - HeadX) / FMath::Max(Zoom, 0.1f) - NearPx) / (FarPx - NearPx), 0.f, 1.f);
+	if (Free < Y) { Y = FMath::Lerp(Y, Free, Over); }
 }
 
 float FBSExecutionSign::Gap() const

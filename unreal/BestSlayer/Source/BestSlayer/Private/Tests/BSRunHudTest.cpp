@@ -2540,6 +2540,16 @@ BS_TEST(FBSExecutionSignTest, "BestSlayer.Interface.SigneExecution")
 	const float Still = Sign.Gap();
 	Sign.AgeS = 0.75f;
 	BS_NEAR("mouvements réduits : rien ne bat", Sign.Gap(), Still, 1e-4);
+	// Le héros de dos, juste devant un petit boss : le signe et sa touche montent au-dessus de lui
+	FBSExecutionSign Over = Sign;
+	Over.ClearOf(980.f, 470.f);
+	BS_TRUE("sa touche s'arrête au-dessus de la tête", Over.Y <= 470.f - 184.f && Over.Y > 200.f);
+	FBSExecutionSign Beside = Sign;
+	Beside.ClearOf(700.f, 470.f);
+	BS_NEAR("héros à côté : il reste sur le torse", Beside.Y, 420.f, 1e-3);
+	FBSExecutionSign Clear = Sign;
+	Clear.ClearOf(960.f, 800.f);
+	BS_NEAR("héros plus bas : il reste sur le torse", Clear.Y, 420.f, 1e-3);
 
 	FRecorder Page(1920.f);
 	for (int32 Row = 0; Row < 2; ++Row)
