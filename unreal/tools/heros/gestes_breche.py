@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from controler_packs import FPS, M, Kitchen, between, carry, gaps, join, lean, part, ramp, sample
+from controler_packs import FPS, M, Kitchen, aim, between, carry, gaps, join, lean, part, ramp, sample
 
 HIPS, SIDE, SPIN, ROLL = M + "Hips", (-1, 0, 0), (0, 0, 1), (0, 1, 0)      # degrés positifs : vers l'avant, vers sa droite, vers sa gauche
 LEGS = [M + s + b for s in ("Left", "Right") for b in ("UpLeg", "Leg", "Foot", "ToeBase")]
@@ -169,9 +169,12 @@ def bake(folder, out_json, notes):
     push = settle(push, 0.28)
     n = count(push)
     push = shift(push, z=-ramp(n, (0.03, 0), (0.09, 9), (0.32, 6), (0.55, 0)))
+    flat = pack.world(*(sample(pack.model_clip("Idle_Shield_Loop", FPS), [0.0]),) * 2)
+    lunge = ramp(n, (0.02, 0), (0.08, 1), (0.40, 1), (0.62, 0))
+    push = aim(pack, push, M + "LeftFoot", M + "LeftToeBase", flat[M + "LeftToeBase"][0, :3] - flat[M + "LeftFoot"][0, :3], lunge)      # semelle à plat
     steps, high, w = feet(push), k.soles(pack.world(push, push)), ramp(n, (0.02, 0), (0.08, 1))
-    there = steps["Left"][int(0.10 * FPS)]
-    steps["Left"][:, :2] += (there[:2] - steps["Left"][:, :2]) * ramp(n, (0.02, 0), (0.08, 1), (0.40, 1), (0.62, 0))[:, None]      # pied gauche planté
+    there = steps["Left"][int(0.10 * FPS)] + [5, 30, 0]      # fente : ce pied porte la poussée, l'autre pousse sur la pointe
+    steps["Left"][:, :2] += (there[:2] - steps["Left"][:, :2]) * lunge[:, None]      # pied gauche planté
     for side in steps:
         steps[side][:, 2] -= np.maximum(high[side], 0) * w
     push = pack.reach(push, steps)

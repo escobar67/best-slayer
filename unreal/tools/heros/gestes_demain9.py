@@ -153,6 +153,7 @@ def bake(folder, out_json, notes):
     out = (-1 if kick == "Left" else 1) * ramp(n, (0.02, 0), (0.14, 1), (0.34, 1), (0.46, 0))
     three = bend(three, "Hips", SPIN, 38 * out)
     three = bend(three, "Spine", SPIN, -26 * out)
+    three = bend(three, kick + "UpLeg", SPIN, 30 * out)      # la cuisse part encore de côté : le pied sort de la silhouette
     stay = "Right" if kick == "Left" else "Left"
     three = pack.reach(three, {stay: ground[stay]})
     k.keep("kit__combo_3", "coup 3 du modèle, bassin ouvert de 38° du côté de la jambe qui frappe", three, impact=0.1794, how="fixe")
