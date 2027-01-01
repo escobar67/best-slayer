@@ -28,6 +28,8 @@ public:
 	/** XP = valeur du type × XpMult (Élite) × XpScale (palier de temps et coop). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") int32 XpMult = 1;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") float XpScale = 1.f;
+	/** Part d'XP et de butin d'une vague plus peuplée (FBSWaveOrder::Share). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") float Share = 1.f;
 
 	/** Provenance d'un acteur ; nullptr s'il ne vient pas des vagues. */
 	static const UBSWaveSpawnInfo* Of(const AActor* Actor);

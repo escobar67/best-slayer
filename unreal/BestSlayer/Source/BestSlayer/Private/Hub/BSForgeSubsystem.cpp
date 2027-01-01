@@ -440,17 +440,25 @@ bool UBSForgeSubsystem::TryOpen()
 	{
 		return true; // l'arrivée du héros se joue jusqu'au bout
 	}
-	const double Clock = GetWorld()->GetRealTimeSeconds();
 	if (!Now.IsOpen())
 	{
-		// Une vague court : le dire une fois, sans noyer le combat sous le même message
-		if (Clock - RefusedAt > 3.0)
+		const ABSMatchDirector* D = Remote == nullptr ? Director() : nullptr;
+		if (D != nullptr && D->GetRun().GetFlow().IsFinalBoss())
 		{
-			RefusedAt = Clock;
-			Say(Data.Texts.Get(TEXT("forge.unavailable")));
+			// Boss final : aucune pause ne suit. Le dire une fois, sans noyer le combat sous le même message
+			const double Clock = GetWorld()->GetRealTimeSeconds();
+			if (Clock - RefusedAt > 3.0)
+			{
+				RefusedAt = Clock;
+				Say(Data.Texts.Get(TEXT("forge.unavailable")));
+			}
+			return true;
 		}
+		// Une vague court : la pause sera courte, l'appel est gardé et l'écran s'ouvrira avec elle
+		Say(Call.Press());
 		return true;
 	}
+	Call.bAsked = false;
 	const FBSPlayerProgress* Player = LocalPlayer();
 	const TSharedPtr<FBSForgeScreen> Made = MakeShared<FBSForgeScreen>(Data.Texts,
 		Forge->Build(Now, *Player->Stats, Player->Wallet, Craft()));
@@ -605,6 +613,8 @@ void UBSForgeSubsystem::Close()
 		Backdrop->Leave();
 	}
 	ClosedAt = GetWorld()->GetRealTimeSeconds();
+	// Seul, la partie était figée : elle repart avec le temps de se retourner. À plusieurs, l'hôte le donne au dernier joueur occupé
+	if (ABSMatchDirector* D = Remote == nullptr ? Director() : nullptr) { D->NoteForgeClosed(); }
 }
 
 void UBSForgeSubsystem::Tick(float DeltaTime)
@@ -632,6 +642,11 @@ void UBSForgeSubsystem::Tick(float DeltaTime)
 	if (bLate || UBSInputBinder::WasJustReleased(*PC, TEXT("interact")))
 	{
 		bWaitRelease = false;
+	}
+	if (!Screen.IsValid() && Menus != nullptr)
+	{
+		const FBSForgeAccess Now = Access();
+		if (Call.Take(Now.IsOpen(), Menus->IsMenuOpen() || Now.bOfferOpen || bWaitRelease) && !TryOpen()) { Call.bAsked = true; }
 	}
 	TickNotice(DeltaTime);
 }

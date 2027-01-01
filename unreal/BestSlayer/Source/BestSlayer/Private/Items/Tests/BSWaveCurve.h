@@ -32,17 +32,18 @@ namespace BSWaveCurve
 		struct FFoe { double Health, Dps, Blast; };
 		std::vector<FFoe> Wait, Here;
 		const double Tough = BSWaveCompose::HealthMultiplier(Wave, W.Tables), Hurt = BSWaveCompose::DamageMultiplier(Wave, W.Tables);
+		const double Soft = BSWaveCompose::CrowdHealth(Wave, W.Tables), Light = BSWaveCompose::CrowdDamage(Wave, W.Tables);
 		for (const FBSWaveEntry& E : Queue)
 		{
 			const FString Type = FString(TEXT("types.")) + E.TypeId;
-			const double Hit = W.Enemies.NumberOr(Type + TEXT(".damage"), 0.f) * Hurt * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.damage_mult"), 1.5f) : 1.f);
+			const double Hit = W.Enemies.NumberOr(Type + TEXT(".damage"), 0.f) * Hurt * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.damage_mult"), 1.5f) : Light);
 			const double Every = Cycle(E.TypeId);
-			Wait.push_back({W.Enemies.NumberOr(Type + TEXT(".health"), 20.f) * Tough * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) : 1.f),
+			Wait.push_back({W.Enemies.NumberOr(Type + TEXT(".health"), 20.f) * Tough * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) * W.Tables.Rhythm.EliteHealth : Soft),
 				Every > 0.0 ? Hit / Every : 0.0, E.TypeId == FString(TEXT("petard")) ? Hit : 0.0});
 		}
 		FPoint P;
 		P.N = 1;
-		P.Hits = Ehp / (W.Enemies.NumberOr(TEXT("types.faucheur.damage"), 15.f) * Hurt);
+		P.Hits = Ehp / (W.Enemies.NumberOr(TEXT("types.faucheur.damage"), 15.f) * Hurt * Light);
 		constexpr double Step = 0.05;
 		size_t Next = 0;
 		double Sum = 0.0, Wait0 = 0.0, T = 0.0;
@@ -52,7 +53,7 @@ namespace BSWaveCurve
 			if (Wait0 <= 0.0)
 			{
 				for (int32 I = 0; I < W.Tables.GroupSizeMax && Next < Wait.size() && static_cast<int32>(Here.size()) < Cap; ++I) { Here.push_back(Wait[Next++]); }
-				Wait0 = W.Tables.GroupInterval;
+				Wait0 = static_cast<double>(Here.size()) < W.Tables.Rhythm.RefillBelow * Cap ? W.Tables.Rhythm.RefillInterval : W.Tables.GroupInterval;
 			}
 			double Left = T < Reach ? 0.0 : Rate * Step;
 			while (Left > 0.0 && !Here.empty())
@@ -78,7 +79,7 @@ namespace BSWaveCurve
 		const FPoint One = Play(Wave, Queue, W, P.Ehp, Rate, Cap);
 		FPoint& To = Notes().At[Wave];
 		To.Seconds += Last; To.Threat += One.Threat; To.Alive += One.Alive; To.Hits += One.Hits; ++To.N;
-		const double Blast = W.Enemies.NumberOr(TEXT("types.petard.damage"), 30.f) * BSWaveCompose::DamageMultiplier(Wave, W.Tables) / FMath::Max(P.Bar, 1.0);
+		const double Blast = W.Enemies.NumberOr(TEXT("types.petard.damage"), 30.f) * BSWaveCompose::DamageMultiplier(Wave, W.Tables) * BSWaveCompose::CrowdDamage(Wave, W.Tables) / FMath::Max(P.Bar, 1.0);
 		To.Blast += Blast;
 		To.Worst = FMath::Max(To.Worst, Blast);
 		double Toughest = W.Enemies.NumberOr(TEXT("types.faucheur.health"), 30.f);
@@ -86,6 +87,6 @@ namespace BSWaveCurve
 		{
 			if (Wave >= Big.second) { Toughest = FMath::Max(Toughest, static_cast<double>(W.Enemies.NumberOr(FString(TEXT("types.")) + Big.first + TEXT(".health"), 0.f))); }
 		}
-		To.Elite += Toughest * W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) * BSWaveCompose::HealthMultiplier(Wave, W.Tables) / FMath::Max(P.Boss * UseBoss, 1.0);
+		To.Elite += Toughest * W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) * BSWaveCompose::HealthMultiplier(Wave, W.Tables) * W.Tables.Rhythm.EliteHealth / FMath::Max(P.Boss * UseBoss, 1.0);
 	}
 }

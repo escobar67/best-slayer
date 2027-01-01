@@ -1465,6 +1465,7 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	Kill.Xp = XpOf(*Enemy, *Info);
 	Kill.bElite = Info->bElite;
 	Kill.Affix = Info->Affix;
+	Kill.Share = static_cast<double>(Info->Share);
 	P->DropForKill(Feet, Kill, Info->Wave);
 }
 
@@ -1474,7 +1475,7 @@ int32 ABSMatchDirector::XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& 
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy.EnemyId) : nullptr;
 	const auto Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info.XpMult, Info.XpScale);
-	return Run->GetTwist().KillXp(Xp, XpCarry);
+	return Run->GetTwist().KillXp(Xp, XpCarry, static_cast<double>(Info.Share));
 }
 
 void ABSMatchDirector::HandleEnemyLeft(ABSEnemyBase* Enemy)
@@ -1760,6 +1761,11 @@ void ABSMatchDirector::PressInteract()
 	}
 	const FString Refusal = InteractAs(MatchSlot);
 	if (!Refusal.IsEmpty()) { Refuse(Refusal); }
+}
+
+void ABSMatchDirector::NoteForgeClosed()
+{
+	if (!bTeamPlay && IsRunning()) { Run->NoteForgeClosed(); }
 }
 
 void ABSMatchDirector::PressBuy(int32 Index)

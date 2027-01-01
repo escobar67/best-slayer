@@ -138,6 +138,33 @@ struct BESTSLAYER_API FBSWaveSelection
 	uint64 Seed = 0;
 };
 
+/**
+ * Rythme propre à un mode (`modes.<id>.rhythm`, réglages d'Unreal) : une arène plus pleine, à progression égale. Le bloc peut
+ * aussi porter les clés de vague qu'il remplace (budget_*, max_alive_*, break_time, elite_tail_share). Sans lui, tout est éteint.
+ */
+struct BESTSLAYER_API FBSWaveRhythm
+{
+	/** Budget de référence, celui du fichier sans le bloc : ce que valent l'XP et le butin d'une vague. */
+	double PlainBase = 0.0;
+	double PlainGrowth = 0.0;
+	double PlainGrowthLate = 0.0;
+	/** PV et dégâts des ennemis ordinaires × (référence / budget)^puissance. */
+	double HealthPower = 0.0;
+	double DamagePower = 0.0;
+	/** PV des Élites : elles arrivent au milieu de la foule, plus à la fin de la vague. */
+	double EliteHealth = 1.0;
+	/** Sous cette part du plafond de vivants, les groupes sortent toutes les RefillInterval s. */
+	double RefillBelow = 0.0;
+	double RefillInterval = 0.0;
+	/** File vide et TailCount ennemis au plus depuis TailSeconds s : la pause commence sans eux, ils restent dans l'arène. */
+	int32 TailCount = 0;
+	double TailSeconds = 0.0;
+	/** Pause avant une vague qui apporte un nouvel ennemi (s) : le temps de lire sa leçon. */
+	double LessonBreak = 0.0;
+	/** Temps laissé au joueur quand il referme la forge (s). */
+	double ForgeGrace = 0.0;
+};
+
 struct BESTSLAYER_API FBSWaveTables
 {
 	FString Difficulty;
@@ -176,6 +203,7 @@ struct BESTSLAYER_API FBSWaveTables
 	double MaxAliveEnd = 30.0;
 	double MaxAliveRampMinutes = 20.0;
 	int32 MaxAliveCap = 60;
+	FBSWaveRhythm Rhythm;
 
 	int32 SpecialFromWave = 4;
 	double SpecialChance = 0.25;

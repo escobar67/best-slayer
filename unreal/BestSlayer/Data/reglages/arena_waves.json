@@ -37,6 +37,8 @@
 		"type_max_share.glaneur",
 		"type_unlock_shuffle",
 		"modes.tranche.newcomer_waves",
+		"modes.tranche.rhythm",
+		"modes.complete.rhythm",
 		"modes.tranche.final_boss_health",
 		"modes.tranche.final_boss_damage_mult",
 		"modes.complete.wave_minutes",
@@ -102,6 +104,27 @@
 	},
 	"modes": {
 		"tranche": {
+			"rhythm": {
+				"_doc": "Rythme de la partie rapide : une arène pleine dès les premières secondes. Remplace les clés de vague du même nom pour ce mode seul ; le Débordement lit celles du haut du fichier et ne bouge pas. Budget de référence : 12 + 1,3 par vague (assets/data). Un ennemi ordinaire garde (référence / budget)^health_power de ses PV et ^damage_power de ses dégâts, et la même part d’XP et d’or : plus d’ennemis, même danger, même gain. elite_health : PV des Élites, qui arrivent désormais au milieu de la foule (elite_tail_share). Sous refill_below × le plafond du moment, un groupe toutes les refill_interval s ; au-dessus, group_interval. File vide et tail_count ennemis au plus depuis tail_seconds s : la pause commence sans eux (jamais à la dernière vague). break_time : pause ; lesson_break : avant un nouvel ennemi ; forge_grace : temps laissé en refermant la forge. Mesures : BestSlayer.CourbeVagues.Rapport et .Densite ; BS_SANS_RYTHME=1 donne l’avant.",
+				"budget_base": 40.0,
+				"budget_growth": 1.0,
+				"budget_growth_late": 0.04,
+				"max_alive_start": 15,
+				"max_alive_end": 26,
+				"max_alive_ramp_minutes": 8,
+				"break_time": 3.5,
+				"lesson_break": 5.0,
+				"coop_break_base": 8.0,
+				"elite_tail_share": 0.75,
+				"health_power": 0.4,
+				"damage_power": 1.0,
+				"elite_health": 0.95,
+				"refill_below": 0.7,
+				"refill_interval": 0.25,
+				"tail_count": 3,
+				"tail_seconds": 4.0,
+				"forge_grace": 2.0
+			},
 			"newcomer_waves": [
 				3,
 				6
@@ -118,6 +141,27 @@
 			}
 		},
 		"complete": {
+			"rhythm": {
+				"_doc": "Mêmes clés que la partie rapide. health_power plus fort, damage_power 1,3 pour que les premières vagues, les plus grossies, ne soient pas plus dures que l’acte 2, budget qui monte moins et plafond étalé sur 20 min : un joueur lent reste sous 25 min au banc et les restes d’une vague sous le quart de l’arène.",
+				"budget_base": 40.0,
+				"budget_growth": 0.4,
+				"budget_growth_late": 0.02,
+				"max_alive_start": 15,
+				"max_alive_end": 30,
+				"max_alive_ramp_minutes": 20,
+				"break_time": 4.0,
+				"lesson_break": 5.0,
+				"coop_break_base": 8.0,
+				"elite_tail_share": 0.75,
+				"health_power": 0.5,
+				"damage_power": 1.3,
+				"elite_health": 0.95,
+				"refill_below": 0.7,
+				"refill_interval": 0.25,
+				"tail_count": 3,
+				"tail_seconds": 4.0,
+				"forge_grace": 2.0
+			},
 			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",
 			"wave_minutes": 1.06,
 			"rage_after_final": 300,
@@ -149,11 +193,11 @@
 				"astrarique": 0.65
 			},
 			"targets": {
-				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 13 à 25 min, une séance courte qui laisse le temps de finir un build ; mieux vaut finir à 13 min que rallonger la partie par de l’attente entre deux vagues (8 s). Les bancs BossRiposte et Equilibre lisent ces nombres.",
+				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 12 à 25 min, une séance courte qui laisse le temps de finir un build ; mieux vaut finir à 12 min que rallonger la partie par de l’attente entre deux vagues (13 avant que les pauses passent de 8 à 4 s : la partie rapide perd cette attente, pas du combat). Les bancs BossRiposte et Equilibre lisent ces nombres.",
 				"final_boss_s": 150,
 				"final_boss_min_s": 110,
 				"final_boss_max_s": 210,
-				"run_min_min": 13,
+				"run_min_min": 12,
 				"run_max_min": 25
 			}
 		}

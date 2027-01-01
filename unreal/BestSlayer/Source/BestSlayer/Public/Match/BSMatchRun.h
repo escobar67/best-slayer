@@ -192,6 +192,8 @@ public:
 	/** Épreuve « Garde rapprochée » : des Élites sortent de part et d'autre du boss ; bPhase : il en rappelle en changeant de phase. */
 	void CallGuard(const FVector2D& BossAt, bool bPhase);
 	void SetOfferOpen(bool bOpen) { State.SetOfferOpen(bOpen); }
+	/** Le joueur seul referme la forge (FBSWaveFlow::GiveForgeGrace). */
+	void NoteForgeClosed() { Flow.GiveForgeGrace(); }
 	void Abandon();
 	/**
 	 * Ennemis sortis de l'arène depuis trop longtemps : ceux à replacer, avec leur nouveau point (FBSWaveFlow). À appeler

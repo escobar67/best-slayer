@@ -23,6 +23,8 @@ struct BESTSLAYER_API FBSKillLoot
 {
 	/** Valeur de la gemme, palier de temps et part de coop compris ; 0 = pas de gemme. */
 	int32 Xp = 0;
+	/** Part du butin ordinaire (or, matériaux) ; l'XP l'a déjà. */
+	double Share = 1.0;
 	bool bElite = false;
 	/** Affixe de l'Élite (`currencies.json > sources.elite.by_affix`). */
 	FString Affix;
