@@ -1,0 +1,41 @@
+{
+ "_doc": "Gestes du Glaneur, animés à la main (tools/heros/gestes_rebuts.py) : boucles et instant d'impact (s). Les clips restent sur le PC (licence).",
+ "clips": {
+  "idle": {
+   "meta": {},
+   "loop": true
+  },
+  "move": {
+   "meta": {},
+   "loop": true
+  },
+  "attack_windup": {
+   "meta": {},
+   "loop": false
+  },
+  "attack": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "dump_windup": {
+   "meta": {},
+   "loop": false
+  },
+  "dump": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "hit": {
+   "meta": {},
+   "loop": false
+  },
+  "death": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}

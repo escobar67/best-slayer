@@ -1,0 +1,77 @@
+{
+ "_doc": "Gestes de l'Astrarique, animés à la main (tools/heros/gestes_geants.py) : boucles et instant d'impact (s). Les clips restent sur le PC (licence).",
+ "clips": {
+  "idle": {
+   "meta": {},
+   "loop": true
+  },
+  "move": {
+   "meta": {},
+   "loop": true
+  },
+  "hit": {
+   "meta": {},
+   "loop": false
+  },
+  "intro": {
+   "meta": {},
+   "loop": false
+  },
+  "phase": {
+   "meta": {},
+   "loop": false
+  },
+  "stunned": {
+   "meta": {},
+   "loop": true
+  },
+  "recover": {
+   "meta": {},
+   "loop": false
+  },
+  "death": {
+   "meta": {},
+   "loop": false
+  },
+  "windup_orbits": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_orbits": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": true
+  },
+  "windup_pendulum": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_pendulum": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": true
+  },
+  "windup_alignment": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_alignment": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_dial": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_dial": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  }
+ }
+}

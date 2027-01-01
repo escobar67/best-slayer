@@ -1,0 +1,79 @@
+{
+ "_doc": "Gestes du Contremaître repris de Riktor et Steel (tools/heros/gestes_contremaitre.py) : boucles et instant d'impact (s). Les clips restent sur le PC (licence).",
+ "clips": {
+  "idle": {
+   "meta": {},
+   "loop": true
+  },
+  "move": {
+   "meta": {},
+   "loop": true
+  },
+  "windup_pilon": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_pilon": {
+   "meta": {},
+   "loop": true
+  },
+  "windup_furnace": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_furnace": {
+   "meta": {},
+   "loop": false
+  },
+  "spent": {
+   "meta": {},
+   "loop": false
+  },
+  "windup_hook": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_hook": {
+   "meta": {},
+   "loop": false
+  },
+  "windup_chain": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_chain": {
+   "meta": {},
+   "loop": true
+  },
+  "attack_ram": {
+   "meta": {},
+   "loop": true
+  },
+  "windup_ram": {
+   "meta": {},
+   "loop": false
+  },
+  "windup_leap": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_leap": {
+   "meta": {
+    "impact": 1.0
+   },
+   "loop": false
+  },
+  "phase": {
+   "meta": {},
+   "loop": false
+  },
+  "hit": {
+   "meta": {},
+   "loop": false
+  },
+  "death": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}

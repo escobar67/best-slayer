@@ -1,0 +1,89 @@
+{
+ "_doc": "Gestes du Grand Recycleur, animés à la main (tools/heros/gestes_grand_recycleur.py) : boucles et instant d'impact (s). Les clips restent sur le PC (licence).",
+ "clips": {
+  "idle": {
+   "meta": {},
+   "loop": true
+  },
+  "move": {
+   "meta": {},
+   "loop": true
+  },
+  "windup_claws": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_claws": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_press": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_press": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_cubes": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_cubes": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_saws": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_saws": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_magnet": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_magnet": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "windup_meltdown": {
+   "meta": {},
+   "loop": false
+  },
+  "attack_meltdown": {
+   "meta": {
+    "impact": 0.0
+   },
+   "loop": false
+  },
+  "vent": {
+   "meta": {},
+   "loop": false
+  },
+  "phase": {
+   "meta": {},
+   "loop": false
+  },
+  "hit": {
+   "meta": {},
+   "loop": false
+  },
+  "death": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}
