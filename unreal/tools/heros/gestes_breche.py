@@ -203,7 +203,21 @@ def bake(folder, out_json, notes):
     n = count(ram)
     ram = bend(ram, "Hips", SPIN, -ramp(n, (0.1, 0), (0.25, 16), (0.70, 0)))
     ram[HIPS][:, :2] = np.stack([0 * clock(ram), ramp(n, (0, 0), (0.2167, 6), (0.29, 18), (0.45, 12), (0.70, 0))], 1)     # sur place : le jeu avance le héros
-    k.keep("kit__dash_attack", "Steel CowCatcher_Charge, épaule en bélier, jambes qui poussent", settle(ram, 0.58), impact=0.2667, how="fixe")
+    # le jeu entre à 0,217 s : poing droit armé à la hanche, puis tout le bras part avec l'épaule
+    lunge = ramp(n, (0.20, 0), (0.262, 1), (0.42, 1), (0.66, 0))
+    ram = bend(ram, "Spine1", SPIN, ramp(n, (0.12, 0), (0.21, 26), (0.265, -24), (0.42, -18), (0.66, 0)))
+    ram = shift(ram, y=16 * lunge, z=-10 * lunge)
+    ram = hands(ram, right=np.stack([ramp(n, (0.21, 48), (0.262, 54), (0.44, 56)), ramp(n, (0.21, -26), (0.262, 62), (0.44, 54)), ramp(n, (0.21, -24), (0.262, 20), (0.44, 14))], 1), w=ramp(n, (0.14, 0), (0.21, 1), (0.44, 1), (0.64, 0)))
+    ram = hands(ram, left=(56, -28, -20), w=ramp(n, (0.16, 0), (0.262, 1), (0.42, 1), (0.64, 0)))
+    ram = settle(ram, 0.50)
+    guard = still(n)
+    ram = {b: between(v, guard[b], ramp(n, (0.19, 0), (0.255, 1))) if b in LEGS else v for b, v in ram.items()}      # jambes de la garde pour la fente : les genoux ne se croisent plus
+    own, base, soil = feet(ram), feet(guard), ramp(n, (0.217, 0), (0.262, 1))[:, None]
+    for side, far, at in (("Left", 40, 0.44), ("Right", -38, 0.53)):      # fente : pied gauche devant, droit derrière, plantés ; puis un pas chacun
+        s = ramp(n, (at, 0), (at + 0.16, 1))[:, None]
+        spot = base[side] + np.array([0, far, 0]) * (1 - s) + np.array([0, 0, 10]) * np.sin(np.pi * s)
+        own[side] = own[side] * (1 - soil) + spot * soil
+    k.keep("kit__dash_attack", "Steel CowCatcher_Charge, poing droit tendu derrière l'épaule, fente plantée", pack.reach(ram, own), impact=0.2667, how="fixe")
 
     # --- en l'air ---
     def afloat(tracks, share=0.25):
@@ -241,9 +255,14 @@ def bake(folder, out_json, notes):
     n = int(0.5 * FPS) + 1
     fall = afloat(sample(raw, np.linspace(0, raw[0], n)), 0.5)
     fall = {b: np.concatenate([v[:-1], v[:1]]) for b, v in fall.items()}
-    fall = bend(fall, "Hips", SIDE, 14.0)
-    fall = hands(fall, left=(52, 22, 46), right=(52, 22, 46), w=0.9)      # déjà en route vers le sol : la chute ne dure que deux à quatre images
-    k.keep("kit__plunge", "Steel GroundSmash_Loop, corps arqué, poings au-dessus de la tête", fall, loop=True, feet=False)
+    # la chute ne dure que deux à quatre images : le corps pique déjà, poings devant, jambes dans le sillage
+    fall = bend(fall, "Hips", SIDE, 42.0)
+    fall = bend(bend(fall, "Spine1", SIDE, 8.0), "Head", SIDE, -34.0)
+    for side, sign, thigh, shin in (("Left", 1, (0.16, -0.62, -0.77), (0.06, -0.86, -0.50)), ("Right", -1, (0.20, -0.30, -0.93), (0.08, -0.92, -0.38))):
+        fall = aim(pack, fall, M + side + "UpLeg", M + side + "Leg", np.multiply(thigh, (sign, 1, 1)), np.ones(n))
+        fall = aim(pack, fall, M + side + "Leg", M + side + "Foot", np.multiply(shin, (sign, 1, 1)), np.ones(n))
+    fall = hands(fall, left=(40, 54, 0), right=(40, 54, 0))
+    k.keep("kit__plunge", "Steel GroundSmash_Loop, corps en piqué, deux poings tendus devant", fall, loop=True, feet=False)
 
     # --- garde : avant-bras croisés devant le visage, appuis bas et larges ---
     def block(tracks, w, a):
@@ -311,14 +330,20 @@ def bake(folder, out_json, notes):
     ground["Left"] = base["Left"] + np.stack([12 * down, 22 * down, 0 * down], 1)
     ground["Right"] = base["Right"] + np.stack([-10 * down, -22 * down, 0 * down], 1)
     ult = shift(ult, y=ramp(n, (0.25, 0), (0.30, 10), (0.50, 6), (0.84, 0)), z=ramp(n, (0.25, 0), (0.275, -24), (0.35, -6), (0.43, -22), (0.52, -14), (0.80, 0)))
+    # finale propre à l'ultime : un seul poing planté, l'épaule droite plonge, le bras gauche reste haut et ouvert
     ult = bend(ult, "Hips", SIDE, -14 * down)
-    ult = bend(ult, "Spine1", SIDE, -24 * down)
+    ult = bend(ult, "Hips", ROLL, -8 * down)
+    ult = bend(ult, "Spine1", SPIN, -24 * down)
+    ult = bend(ult, "Spine1", ROLL, -12 * down)
+    ult = bend(ult, "Spine1", SIDE, -18 * down)
     ult = bend(ult, "Neck", SIDE, -26 * down)
     ult = bend(ult, "Head", SIDE, -22 * down)
     fists = ramp(n, (0.25, 0), (0.275, 1), (0.48, 1), (0.70, 0))
     thud = ramp(n, (0.30, 0), (0.37, 5), (0.45, 0))
-    ult = place(ult, left=np.stack([46 + 0 * thud, 42 + 0 * thud, 11 + thud], 1), right=np.stack([46 + 0 * thud, 42 + 0 * thud, 11 + thud], 1), w=fists)      # écartés : ils se voient de dos
-    k.keep("kit__ultimate", "Steel GroundSmash_End, les deux poings plantés au sol, tête levée, bassin qui rebondit, redressé dès 0,50 s", stand(settle(pack.reach(ult, ground), 0.62), 0.30, 0.60), impact=0.30, how="fixe")
+    ult = place(ult, right=np.stack([42 + 0 * thud, 44 + 0 * thud, 11 + thud], 1), w=fists)
+    sway = np.sin(2 * np.pi * (clock(ult) - 0.30) / 0.5)
+    ult = hands(ult, left=np.stack([62 + 0 * sway, -26 + 3 * sway, ramp(n, (0.25, 50), (0.30, 34), (0.37, 46), (0.55, 40))], 1), w=ramp(n, (0.25, 0), (0.285, 1), (0.52, 1), (0.84, 0)))
+    k.keep("kit__ultimate", "Steel GroundSmash_End, poing droit planté au sol, bras gauche haut et ouvert, bassin qui rebondit, redressé dès 0,50 s", stand(settle(pack.reach(ult, ground), 0.62), 0.30, 0.60), impact=0.30, how="fixe")
     joins["élan de l'ultime (0,48) vers ultime (0,25)"] = gaps(k.at("kit__ult_windup", 0.48)[1], 0, k.at("kit__ultimate", 0.25)[1], 0)
 
     # --- réception de la plongée : le jeu l'ouvre sur l'image 0, sans fondu ; poings à un souffle du sol, choc, rebond du poids, puis garde ---

@@ -1,11 +1,11 @@
 {
  "gestes": {
   "ual__Sword_Idle": {
-   "source": "Greystone Idle",
+   "source": "Greystone Idle, respiration et balancement amplifiés",
    "images_par_s": 30,
    "duree_s": 29.9667,
    "boucle": true,
-   "pied_le_plus_bas_cm": -0.0,
+   "pied_le_plus_bas_cm": -0.01,
    "lame_sous_le_sol_cm": 0.0,
    "secousse_main_cm": 0.1,
    "raccord_boucle_cm": 0.0
@@ -38,7 +38,7 @@
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 6.9
+   "secousse_main_cm": 6.8
   },
   "kit__combo_1": {
    "source": "Greystone Attack_A_Med, buste armé de 25° de plus, puis élan de B_Med",
@@ -74,10 +74,10 @@
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 4.8,
    "secousse_main_cm": 62.4,
-   "impact_s": 0.383,
+   "impact_s": 0.37,
    "impact_vitesse_max_s": 0.35,
-   "coup": "tombant, au sol",
-   "pointe_max_m_s": 70.6
+   "coup": "donné",
+   "pointe_max_m_s": 70.7
   },
   "kit__charge_hold": {
    "source": "Greystone Attack_PrimaryC à 0,50 s, entrée 0,25 s puis tenue 2 s",
@@ -90,7 +90,7 @@
     0.25,
     2.25
    ],
-   "secousse_main_cm": 5.3
+   "secousse_main_cm": 5.6
   },
   "kit__charge_release": {
    "source": "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, élan qui continue, puis garde",
@@ -123,11 +123,11 @@
    "pointe_max_m_s": 86.3
   },
   "kit__rising": {
-   "source": "Kwang Ability_Q_Throw : coup de bas en haut",
+   "source": "Kwang Ability_Q_Throw : coup de bas en haut, genou gauche qui monte",
    "images_par_s": 60,
    "duree_s": 0.6333,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.19,
+   "pied_le_plus_bas_cm": 0.08,
    "lame_sous_le_sol_cm": 0.0,
    "secousse_main_cm": 18.6,
    "impact_s": 0.05,
@@ -153,21 +153,21 @@
    "pointe_max_m_s": 65.3
   },
   "kit__skill_throw": {
-   "source": "Greystone Attack_D_Med, bras tendu vers la cible",
+   "source": "Greystone Attack_D_Med ouvert bras lancé, tendu vers la cible dès 0,05 s, le corps suit",
    "images_par_s": 60,
-   "duree_s": 0.8,
+   "duree_s": 0.7667,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.0,
+   "pied_le_plus_bas_cm": -0.26,
    "lame_sous_le_sol_cm": 0.0,
    "tenue_s": [
-    0.15,
+    0.05,
     0.35
    ],
-   "secousse_main_cm": 12.0,
-   "impact_s": 0.15,
-   "impact_vitesse_max_s": 0.1,
+   "secousse_main_cm": 8.9,
+   "impact_s": 0.05,
+   "impact_vitesse_max_s": 0.0,
    "coup": "donné",
-   "pointe_max_m_s": 56.4
+   "pointe_max_m_s": 55.3
   },
   "quaternius__ultimate_greystone": {
    "source": "Greystone Ability_Ultimate : épée au ciel puis plantée",
@@ -187,15 +187,15 @@
    "pointe_max_m_s": 93.6
   },
   "quaternius__ultimate": {
-   "source": "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm, genoux écrasés puis redressement",
+   "source": "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm, pose basse lame tendue jusqu'à 1,36 s, puis redressement",
    "images_par_s": 60,
-   "duree_s": 1.3333,
+   "duree_s": 1.9,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.0,
+   "pied_le_plus_bas_cm": -0.2,
    "lame_sous_le_sol_cm": 0.0,
    "tenue_s": [
     0.3,
-    0.39
+    1.36
    ],
    "secousse_main_cm": 47.1,
    "impact_s": 0.3,
@@ -209,8 +209,8 @@
    "duree_s": 0.5,
    "boucle": false,
    "pied_le_plus_bas_cm": 22.89,
-   "lame_sous_le_sol_cm": 19.3,
-   "secousse_main_cm": 0.5
+   "lame_sous_le_sol_cm": 15.1,
+   "secousse_main_cm": 0.6
   },
   "proc__plunge_plant": {
    "source": "Greystone Ability_Ultimate, 3,38 à 3,50 s, épée plantée devant, retirée dès 0,20 s, puis garde",
@@ -219,11 +219,11 @@
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 32.5,
-   "secousse_main_cm": 12.9,
+   "secousse_main_cm": 42.3,
    "impact_s": 0.07,
    "impact_vitesse_max_s": 0.0,
    "coup": "donné",
-   "pointe_max_m_s": 13.3
+   "pointe_max_m_s": 20.3
   },
   "kit__dash": {
    "source": "Kwang Sprint_Fwd_Start, 0,30 à 0,55 s, bassin -12 cm, buste +20°",
@@ -257,28 +257,27 @@
    "images_par_s": 60,
    "duree_s": 0.3667,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.03,
+   "pied_le_plus_bas_cm": 0.0,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 14.6
+   "secousse_main_cm": 9.9
   },
   "ual__Jump_Loop": {
-   "source": "Greystone Jump_Fall, lame basse, bras souple",
+   "source": "Greystone Jump_Fall : ramassé, puis jambes vers le sol et bras qui montent",
    "images_par_s": 60,
-   "duree_s": 1.2,
-   "boucle": true,
-   "pied_le_plus_bas_cm": 3.83,
+   "duree_s": 6.0,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 8.91,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 0.2,
-   "raccord_boucle_cm": 0.0
+   "secousse_main_cm": 0.6
   },
   "kit__land": {
    "source": "Greystone Jump_Recovery",
    "images_par_s": 60,
    "duree_s": 0.7,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.16,
+   "pied_le_plus_bas_cm": -0.09,
    "lame_sous_le_sol_cm": 2.4,
-   "secousse_main_cm": 7.3
+   "secousse_main_cm": 12.6
   },
   "death_greystone": {
    "source": "Greystone Death",
@@ -345,14 +344,14 @@
    "RightHand": 0.0
   },
   "chute vers réception": {
-   "LeftFoot": 0.0,
-   "RightFoot": 0.0,
-   "LeftHand": 0.0,
-   "RightHand": 0.0
+   "LeftFoot": 3.8,
+   "RightFoot": 4.2,
+   "LeftHand": 6.7,
+   "RightHand": 5.5
   },
   "kit__charge_release (fin) vers attente": {
    "LeftFoot": 0.5,
-   "RightFoot": 0.2,
+   "RightFoot": 0.1,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
@@ -363,8 +362,8 @@
    "RightHand": 0.0
   },
   "kit__rising (fin) vers attente": {
-   "LeftFoot": 0.0,
-   "RightFoot": 0.0,
+   "LeftFoot": 0.6,
+   "RightFoot": 0.6,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
@@ -438,7 +437,7 @@
    "kit__spin": {
     "RightHand": 0.0,
     "Hips": 0.0,
-    "LeftFoot": 0.3,
+    "LeftFoot": 0.4,
     "RightFoot": 0.0
    },
    "kit__rising": {
@@ -454,10 +453,10 @@
     "RightFoot": 14.0
    },
    "kit__skill_throw": {
-    "RightHand": 127.2,
-    "Hips": 23.6,
-    "LeftFoot": 22.0,
-    "RightFoot": 14.8
+    "RightHand": 125.0,
+    "Hips": 20.6,
+    "LeftFoot": 22.1,
+    "RightFoot": 16.2
    },
    "quaternius__ultimate": {
     "RightHand": 0.0,
@@ -478,10 +477,10 @@
     "RightFoot": 1.1
    },
    "kit__jump_start": {
-    "RightHand": 35.5,
-    "Hips": 45.3,
-    "LeftFoot": 52.7,
-    "RightFoot": 45.4
+    "RightHand": 17.2,
+    "Hips": 20.0,
+    "LeftFoot": 1.2,
+    "RightFoot": 2.8
    },
    "death": {
     "RightHand": 29.3,

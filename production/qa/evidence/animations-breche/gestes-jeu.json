@@ -160,21 +160,21 @@
    ]
   },
   "kit__dash_attack": {
-   "source": "Steel CowCatcher_Charge, épaule en bélier, jambes qui poussent",
+   "source": "Steel CowCatcher_Charge, poing droit tendu derrière l'épaule, fente plantée",
    "images_par_s": 60,
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 8.4,
+   "secousse_main_cm": 34.9,
    "impact_s": 0.267,
    "mains_ecart_cm": [
-    -3.0,
-    41.6
+    58.0,
+    47.8
    ],
    "bassin_course_cm": [
     0.6,
-    35.3,
-    29.8
+    51.3,
+    38.8
    ]
   },
   "Jump_Loop": {
@@ -230,16 +230,16 @@
    ]
   },
   "kit__plunge": {
-   "source": "Steel GroundSmash_Loop, corps arqué, poings au-dessus de la tête",
+   "source": "Steel GroundSmash_Loop, corps en piqué, deux poings tendus devant",
    "images_par_s": 60,
    "duree_s": 0.5,
    "boucle": true,
-   "pied_le_plus_bas_cm": 7.93,
-   "secousse_main_cm": 0.6,
+   "pied_le_plus_bas_cm": 22.22,
+   "secousse_main_cm": 0.7,
    "raccord_boucle_cm": 0.0,
    "mains_ecart_cm": [
-    49.5,
-    48.9
+    39.2,
+    39.0
    ],
    "bassin_course_cm": [
     0.2,
@@ -318,16 +318,16 @@
    ]
   },
   "kit__ultimate": {
-   "source": "Steel GroundSmash_End, les deux poings plantés au sol, tête levée, bassin qui rebondit, redressé dès 0,50 s",
+   "source": "Steel GroundSmash_End, poing droit planté au sol, bras gauche haut et ouvert, bassin qui rebondit, redressé dès 0,50 s",
    "images_par_s": 60,
    "duree_s": 0.9667,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 172.3,
+   "secousse_main_cm": 180.3,
    "impact_s": 0.3,
    "mains_ecart_cm": [
-    43.9,
-    46.0
+    65.5,
+    42.0
    ],
    "bassin_course_cm": [
     0.6,
@@ -473,8 +473,8 @@
    "RightHand": 0.0
   },
   "kit__dash_attack (fin) vers attente": {
-   "LeftFoot": 0.9,
-   "RightFoot": 9.0,
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },

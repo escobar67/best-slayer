@@ -242,6 +242,44 @@ def bake(folder, out_json, notes):
     three = pack.reach(three, {stay: ground[stay]})
     k.keep("kit__combo_3", "coup 3 du modèle, jambe vers la cible, bras opposé écarté", three, impact=0.1794, how="fixe")
 
+    # --- frappe après l'esquive : coup de pied sauté, jambe droite tendue vers la cible en diagonale ; le jeu avance le corps, les pieds ne touchent qu'à la fin ---
+    hit_at, n = 0.1794, int(round(0.60 * FPS)) + 1      # impact du geste du modèle ; le jeu entre 0,05 s avant
+    fly = still(n)
+    stood = feet(fly)
+    up = ramp(n, (0.090, 0.5), (0.140, 1), (0.330, 1), (0.450, 0))
+    fly = shift(fly, y=14 * up, z=ramp(n, (0.090, -4), (0.140, 16), (0.220, 24), (0.330, 12), (0.420, -14), (0.550, 0)))
+    fly = bend(fly, "Hips", SPIN, 34 * up)
+    fly = bend(fly, "Hips", SIDE, -16 * up)
+    fly = bend(fly, "Hips", ROLL, 20 * up)
+    fly = bend(fly, "Head", SPIN, -22 * up)
+    fly = bend(fly, "Head", ROLL, -12 * up)
+    way = lambda *stops: np.stack([ramp(n, *[(t, p[i]) for t, p in stops]) for i in range(3)], 1)
+    out = hit_at - 0.012
+    fly = point(fly, "RightUpLeg", "RightLeg", way((0.100, (-0.45, 0.70, 0.0)), (out, (-0.66, 0.74, 0.20)), (0.290, (-0.66, 0.74, 0.16)), (0.370, (-0.35, 0.70, -0.50))), up)
+    fly = point(fly, "RightLeg", "RightFoot", way((0.100, (0.05, 0.05, -1.0)), (out, (-0.66, 0.74, 0.22)), (0.290, (-0.66, 0.74, 0.14)), (0.370, (-0.10, -0.30, -0.95))), up)
+    fly = point(fly, "RightFoot", "RightToeBase", (-0.35, 0.45, 0.82), 0.8 * up)
+    fly = point(fly, "LeftUpLeg", "LeftLeg", (0.20, 0.62, -0.72), up)
+    fly = point(fly, "LeftLeg", "LeftFoot", (0.05, -0.90, -0.35), up)
+    fly = hand(fly, "Right", way((0.090, (40, 20, -20)), (out, (30, -42, -30)), (0.330, (32, -36, -26))), up)
+    fly = hand(fly, "Left", way((0.090, (40, -10, 0)), (out, (48, 22, 30)), (0.330, (52, 10, 24))), up)
+    own, w = feet(fly), ramp(n, (0.330, 0), (0.440, 1))[:, None]
+    fly = pack.reach(fly, {s: own[s] * (1 - w) + stood[s] * w for s in stood})
+    k.keep("kit__dash_attack", "attente de Demain-9 lancée en coup de pied sauté, jambe droite tendue trois images", fly, impact=hit_at, how="fixe", feet=False)
+
+    # --- pas d'ultime : celui du modèle, puis elle reste ramassée, prête à repartir ; le jeu relance le pas avant la fin ---
+    step = pack.model_clip("kit__ult_step", FPS)[1]
+    m, n = count(step), int(round(0.95 * FPS)) + 1
+    step = {b: np.concatenate([v, np.repeat(v[-1:], n - m, 0)]) for b, v in step.items()}
+    grounded = feet(step)
+    coil = ramp(n, (0.16, 0), (0.42, 1), (0.60, 1), (0.84, 0))
+    step = shift(step, y=-5 * coil, z=-9 * coil)
+    step = bend(step, "Hips", SPIN, 12 * coil)
+    step = bend(step, "Spine1", SPIN, 20 * coil)
+    step = bend(step, "Head", SPIN, -28 * coil)
+    step = hand(step, "Right", (50, -32, -18), coil)
+    step = hand(step, "Left", (38, 30, -12), coil)
+    k.keep("kit__ult_step", "pas d'ultime du modèle, puis ramassée comme un ressort jusqu'au pas suivant", settle(pack.reach(step, grounded), 0.62), impact=0.0667, how="fixe", feet=False)
+
     # --- coups reçus : pieds de l'attente plantés ; le jeu entre à 0,05 s (léger) et 0,08 s (lourd) ---
     n = int(round(0.3333 * FPS)) + 1
     base = still(n)
@@ -285,7 +323,7 @@ def bake(folder, out_json, notes):
     k.keep("Death01", "Greystone Death sur Demain-9 : projetée, retournée en l'air, couchée sur le flanc", blow, feet=False)
 
     calm = pack.world(*(sample(rest, [0.0]),) * 2)
-    for name in ("kit__hit_front", "kit__hit_heavy", "kit__dive_land"):
+    for name in ("kit__hit_front", "kit__hit_heavy", "kit__dive_land", "kit__dash_attack", "kit__ult_step"):
         joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, calm, 0)
     for info in k.report.values():
         for gone in ("lame_sous_le_sol_cm", "pointe_max_m_s", "coup", "impact_vitesse_max_s"):

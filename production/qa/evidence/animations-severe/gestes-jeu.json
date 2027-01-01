@@ -1,7 +1,7 @@
 {
  "gestes": {
   "banque__Spell_Simple_Idle_Loop": {
-   "source": "Gideon TravelMode_Hover_Idle, corps suspendu, mains écartées",
+   "source": "Gideon TravelMode_Hover_Idle, corps suspendu, une main basse, l'autre ouverte",
    "images_par_s": 60,
    "duree_s": 4.0,
    "boucle": true,
@@ -9,8 +9,8 @@
    "secousse_main_cm": 0.0,
    "raccord_boucle_cm": 0.0,
    "mains_ecart_cm": [
-    53.9,
-    57.2
+    34.4,
+    55.2
    ],
    "bassin_course_cm": [
     5.4,
@@ -42,11 +42,11 @@
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": 2.72,
-   "secousse_main_cm": 27.6,
+   "secousse_main_cm": 22.2,
    "impact_s": 0.102,
    "mains_ecart_cm": [
-    47.8,
-    84.5
+    18.2,
+    87.0
    ],
    "bassin_course_cm": [
     4.7,
@@ -55,16 +55,16 @@
    ]
   },
   "kit__combo_2": {
-   "source": "Gideon Cast, revers de la main droite vers le haut à gauche",
+   "source": "Gideon Cast, revers de la main gauche, du bas à droite vers le haut à gauche",
    "images_par_s": 60,
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": 4.24,
-   "secousse_main_cm": 16.4,
+   "secousse_main_cm": 7.2,
    "impact_s": 0.102,
    "mains_ecart_cm": [
-    57.7,
-    22.6
+    54.6,
+    23.9
    ],
    "bassin_course_cm": [
     4.4,
@@ -73,16 +73,16 @@
    ]
   },
   "kit__combo_3": {
-   "source": "Gideon Cosmic_Rift, bras au ciel puis abattus",
+   "source": "Gideon Cosmic_Rift, bras droit au ciel puis abattu, gauche en contrepoids",
    "images_par_s": 60,
    "duree_s": 0.8,
    "boucle": false,
    "pied_le_plus_bas_cm": 7.77,
-   "secousse_main_cm": 13.7,
+   "secousse_main_cm": 24.0,
    "impact_s": 0.333,
    "mains_ecart_cm": [
-    71.9,
-    61.9
+    67.9,
+    69.9
    ],
    "bassin_course_cm": [
     3.7,
@@ -113,12 +113,12 @@
    "images_par_s": 60,
    "duree_s": 0.6667,
    "boucle": false,
-   "pied_le_plus_bas_cm": 8.04,
-   "secousse_main_cm": 9.1,
+   "pied_le_plus_bas_cm": 8.67,
+   "secousse_main_cm": 9.3,
    "impact_s": 0.301,
    "mains_ecart_cm": [
     59.3,
-    46.8
+    37.8
    ],
    "bassin_course_cm": [
     8.7,
@@ -132,11 +132,11 @@
    "duree_s": 0.5333,
    "boucle": false,
    "pied_le_plus_bas_cm": 10.37,
-   "secousse_main_cm": 38.2,
+   "secousse_main_cm": 22.0,
    "impact_s": 0.135,
    "mains_ecart_cm": [
-    69.6,
-    66.5
+    68.8,
+    67.3
    ],
    "bassin_course_cm": [
     17.4,
@@ -255,10 +255,10 @@
    "duree_s": 0.3,
    "boucle": false,
    "pied_le_plus_bas_cm": 7.73,
-   "secousse_main_cm": 1.1,
+   "secousse_main_cm": 1.5,
    "mains_ecart_cm": [
-    55.8,
-    59.2
+    54.7,
+    59.7
    ],
    "bassin_course_cm": [
     0.9,
@@ -267,14 +267,14 @@
    ]
   },
   "kit__run_stop": {
-   "source": "du vol à l'attente, buste retenu, jambes en avant",
+   "source": "du vol à l'attente, buste retenu, jambes tenues sous le corps",
    "images_par_s": 60,
    "duree_s": 0.3667,
    "boucle": false,
    "pied_le_plus_bas_cm": 6.03,
-   "secousse_main_cm": 0.7,
+   "secousse_main_cm": 0.6,
    "mains_ecart_cm": [
-    54.4,
+    52.3,
     60.2
    ],
    "bassin_course_cm": [
@@ -289,10 +289,10 @@
    "duree_s": 0.5333,
    "boucle": false,
    "pied_le_plus_bas_cm": 2.37,
-   "secousse_main_cm": 6.4,
+   "secousse_main_cm": 7.7,
    "mains_ecart_cm": [
-    53.7,
-    57.8
+    34.0,
+    58.3
    ],
    "bassin_course_cm": [
     0.1,
@@ -301,15 +301,15 @@
    ]
   },
   "Hover": {
-   "source": "Gideon CosmicRift, chute bras levés, jambes tendues",
+   "source": "Gideon CosmicRift, chute un bras en voilure, l'autre vers le sol",
    "images_par_s": 60,
    "duree_s": 6.0,
    "boucle": false,
    "pied_le_plus_bas_cm": 8.95,
-   "secousse_main_cm": 1.5,
+   "secousse_main_cm": 1.1,
    "mains_ecart_cm": [
-    62.7,
-    68.3
+    66.9,
+    64.2
    ],
    "bassin_course_cm": [
     4.8,
@@ -323,10 +323,10 @@
    "duree_s": 0.5333,
    "boucle": false,
    "pied_le_plus_bas_cm": 9.51,
-   "secousse_main_cm": 7.5,
+   "secousse_main_cm": 14.7,
    "mains_ecart_cm": [
-    49.2,
-    56.1
+    65.1,
+    62.7
    ],
    "bassin_course_cm": [
     4.3,
@@ -343,7 +343,7 @@
    "secousse_main_cm": 12.6,
    "mains_ecart_cm": [
     67.1,
-    60.1
+    60.3
    ],
    "bassin_course_cm": [
     2.6,
@@ -376,8 +376,8 @@
    "pied_le_plus_bas_cm": -0.0,
    "secousse_main_cm": 5.3,
    "mains_ecart_cm": [
-    53.7,
-    59.1
+    36.1,
+    59.7
    ],
    "bassin_course_cm": [
     18.7,
