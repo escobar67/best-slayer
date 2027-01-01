@@ -30,8 +30,8 @@ namespace BSBossExecutionStageDetail
 	const TCHAR* const StagedKey = TEXT("execution");
 	/** Rendu avant la fin, le héros quitte son geste dès qu'il va plus vite que cela (cm/s). */
 	constexpr double FreedSpeedCm = 60.0;
-	/** Le signe se pose au torse : part de la demi-hauteur du boss, au-dessus de son milieu. */
-	constexpr double SignLift = 0.45;
+	/** Le signe se pose sur le torse du boss affaissé : part de sa demi-hauteur, au-dessus de son milieu. */
+	constexpr double SignLift = 0.12;
 	constexpr int32 SignZ = 9; // au-dessus de la pince (8), sous le HUD (10)
 }
 
