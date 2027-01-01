@@ -636,8 +636,8 @@ namespace BSMenuHubLayoutDetail
 		L.R = 0.45f;
 		L.G = 0.85f;
 		L.B = 1.f;
-		L.Energy = 1.4f;
-		L.Range = 10.f;
+		L.Energy = 2.6f; // la brèche éclaire ses claveaux et les marches
+		L.Range = 12.f;
 		K.Lights.Add(L);
 	}
 

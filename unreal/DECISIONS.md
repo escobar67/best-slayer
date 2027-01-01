@@ -501,6 +501,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-121. La Porte de l'Arène tient une déchirure dans son anneau, plus de spirale** : ciel d'orage presque noir, arcs qui sautent des claveaux aux lèvres. Elle garde la teinte froide du parvis (ou celle du foyer choisi) : le rouge reste aux monstres.
 - **FX-122. Le repère du HUD d'une porte porte un éclair au lieu d'une arche, et garde l'acier** : en rouge, il se confondrait avec les flèches de danger.
 - **FX-123. Le souffle de sortie se déduit de l'ennemi né à moins de 4 m depuis moins d'une demi-seconde** : même règle chez l'invité, rien de plus sur le réseau. L'ouverture prend le son `rift_open`, la fermeture `rift_close`, au lieu de la herse de métal.
+- **FX-124. Les portes, la Faille et la Porte de l'Arène sont dessinées par un shader, sur une seule vitre tournée vers l'œil** (retour de Juan David, 1/1 : « trop simple, on cherche du AAA »). `Vfx/BSPortalPane`, source unique `unreal/tools/portail-preview/portail.hlsl`, matières créées par `setup_portal_materials.py` : orage en volume, lèvres déchiquetées, filaments, étincelles ; derrière la Porte de l'Arène, on voit l'arène (toujours la Fonderie pour l'instant). Sans ces matières, l'ancien dessin en maillage prend le relais.
 
 ## 8. PvP Débordement
 

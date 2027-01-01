@@ -8,6 +8,7 @@ class UPointLightComponent;
 class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UBSPortalPane;
 
 /** Repère de la partie dans l'arène. */
 enum class EBSMatchMark : uint8
@@ -87,6 +88,10 @@ private:
 	void TearOpen(float DeltaSeconds, float Fade);
 	/** Porte : déchirure électrique (Vfx/BSAaaTear.h), fêlure à l'annonce puis grande ouverte. Rend l'éclat de sa lampe (cd). */
 	float GateOpen(float DeltaSeconds, float Fade);
+	/** Vitre qui peint la déchirure, accrochée au premier appel ; faux : matière absente, dessin en maillage gardé. */
+	bool HangPane();
+	UPROPERTY(Transient) TObjectPtr<UBSPortalPane> Pane;
+	bool bPaneAsked = false;
 	/** Rouge des monstres (adapté au daltonisme), ou violet pour une vague de Faille. */
 	FLinearColor GateColor(bool bRift) const;
 	/** Tourne la déchirure vers le joueur, sans à-coup. */

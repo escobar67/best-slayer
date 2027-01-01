@@ -18,6 +18,7 @@
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaRift.h"
 #include "Vfx/BSAaaTear.h"
+#include "Vfx/BSPortalPane.h"
 #include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
@@ -659,6 +660,16 @@ void ABSMatchMarker::WatchBirths(float RadiusCm, float RestS)
 	}
 }
 
+bool ABSMatchMarker::HangPane()
+{
+	if (!bPaneAsked)
+	{
+		bPaneAsked = true;
+		Pane = UBSPortalPane::Hang(*this, TEXT("M_PortailPlaie"));
+	}
+	return Pane != nullptr;
+}
+
 float ABSMatchMarker::GateOpen(float DeltaSeconds, float Fade)
 {
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
@@ -700,6 +711,11 @@ float ABSMatchMarker::GateOpen(float DeltaSeconds, float Fade)
 		const float M = 0.01f * static_cast<float>(FVector::Dist(Hero->GetActorLocation(), Light->GetComponentLocation()));
 		Candela = FMath::Min(Candela, BSSoftLamp::HeroLux * FMath::Max(M * M, 0.25f));
 	}
+	if (HangPane())
+	{
+		Pane->ShowTear(Look, Tear);
+		return Candela;
+	}
 	// La feuille est lue sur place : l'acteur des effets possède à la fois elle et ce dessin
 	Vfx->SetOverlay(GetFName(), [&Look, Tear](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaTear::Draw(Glow, Dust, Look, Tear, Eye); });
 	return Candela;
@@ -724,6 +740,12 @@ void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)
 	Tear.SizeK = SizeK;
 	Tear.EnergyRef = Vfx->GetEnergyRef();
 	Tear.bCalm = Vfx->GetFlashGate().bPhotosensitive;
+	if (HangPane())
+	{
+		const FBSVfxSheet& Rip = Vfx->GetConfig().RiftTear;
+		Pane->ShowTear(Rip, BSAaaRift::AsGate(Look, Rip, Tear));
+		Tear.bBeamOnly = true;
+	}
 	// La feuille est lue sur place : l'acteur des effets possède à la fois elle et ce dessin
 	Vfx->SetOverlay(GetFName(), [&Look, &Rip = Vfx->GetConfig().RiftTear, Tear](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaRift::Draw(Glow, Dust, Look, Rip, Tear, Eye); });
 }

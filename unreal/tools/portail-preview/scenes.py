@@ -46,6 +46,29 @@ def develop(x, before):
     return (np.power(y, 1 / 2.2) * 255).astype(np.uint8)[..., ::-1]
 
 
+def decor(shot, patches, hero, shots):
+    """La capture sans l'ancienne porte, et ce qui passe devant la nouvelle."""
+    img = cv2.imread(os.path.join(shots, shot + ".png")).astype(np.float32)
+    src = img.copy()
+    for x0, y0, x1, y1, dx, dy in patches:
+        if dx == "etire":  # bande propre étirée : ici le décor est fait de lignes horizontales
+            src[y0:y1, x0:x1] = cv2.resize(src[y0:y1, dy[0]:dy[1]], (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC)
+            dx = dy = 0
+        m = np.zeros(img.shape[:2], np.float32)
+        m[y0 + 6:y1 - 6, x0 + 6:x1 - 6] = 1
+        m = cv2.GaussianBlur(m, (0, 0), 5 if x1 - x0 < 400 else 22)[..., None]
+        img = img * (1 - m) + np.roll(src, (-dy, -dx), (0, 1)) * m
+    mask = np.zeros(img.shape[:2], np.float32)
+    if hero:
+        soft = np.zeros_like(mask)
+        cv2.fillPoly(soft, [np.array(hero)], 1.0)
+        mask = cv2.GaussianBlur(soft, (0, 0), 1.2)
+        img = img * (1 - mask[..., None]) + src * mask[..., None]
+    if shot == FAILLE:
+        mask[124:252, 652:1268] = 0.8  # le bandeau du HUD passe devant
+    return img, mask
+
+
 def main():
     step, shots, tmp, dest, only = sys.argv[1:6]
     os.makedirs(dest, exist_ok=True)
@@ -59,24 +82,7 @@ def main():
             cv2.imwrite(os.path.join(dest, name + ".png"), out)
             print(name, int((out.min(axis=2) >= 226).sum()), "pixels brûlés")
             continue
-        img = cv2.imread(os.path.join(shots, shot + ".png")).astype(np.float32)
-        src = img.copy()
-        for x0, y0, x1, y1, dx, dy in patches:
-            if dx == "etire":  # bande propre étirée : ici le décor est fait de lignes horizontales
-                src[y0:y1, x0:x1] = cv2.resize(src[y0:y1, dy[0]:dy[1]], (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC)
-                dx = dy = 0
-            m = np.zeros(img.shape[:2], np.float32)
-            m[y0 + 6:y1 - 6, x0 + 6:x1 - 6] = 1
-            m = cv2.GaussianBlur(m, (0, 0), 5 if x1 - x0 < 400 else 22)[..., None]
-            img = img * (1 - m) + np.roll(src, (-dy, -dx), (0, 1)) * m
-        mask = np.zeros(img.shape[:2], np.float32)
-        if hero:
-            soft = np.zeros_like(mask)
-            cv2.fillPoly(soft, [np.array(hero)], 1.0)
-            mask = cv2.GaussianBlur(soft, (0, 0), 1.2)
-            img = img * (1 - mask[..., None]) + src * mask[..., None]
-        if shot == FAILLE:
-            mask[124:252, 652:1268] = 0.8  # le bandeau du HUD passe devant
+        img, mask = decor(shot, patches, hero, shots)
         if "parvis" in marks:
             cv2.ellipse(img, (929, 292), (105, 92), 0, 0, 360, (8, 6, 4), -1, cv2.LINE_AA)
         cv2.imwrite(os.path.join(dest, name + "_fond.png"), img)

@@ -90,6 +90,32 @@ namespace BSAaaTear
 		return FMath::Clamp((DistCm - Cfg.N(TEXT("near_hide_m"), 2.2f) * 100.f) / FMath::Max((Cfg.N(TEXT("near_full_m"), 6.f) - Cfg.N(TEXT("near_hide_m"), 2.2f)) * 100.f, 1.f), 0.f, 1.f);
 	}
 
+	float ShaderTime(float TimeS, bool bCalm) { return FMath::Fmod(FMath::Max(TimeS, 0.f) * (bCalm ? 0.35f : 1.f), 900.f); }
+
+	FPane Pane(const FBSVfxSheet& Cfg, const FTear& Tear, float DistCm)
+	{
+		FPane Out;
+		const float Fade = FMath::Clamp(Tear.Fade, 0.f, 1.f);
+		Out.LiftM = Cfg.N(TEXT("lift_m"), 0.12f);
+		Out.HighM = Cfg.N(TEXT("height_m"), 4.7f);
+		Out.HalfM = Cfg.N(TEXT("half_width_m"), 1.15f) * Cfg.N(TEXT("pane_wide"), 1.1f);
+		Out.TimeS = ShaderTime(Tear.TimeS, Tear.bCalm);
+		// Elle se referme en deux temps : les lèvres se rejoignent, puis le trait se rétracte vers son milieu
+		Out.Open = FMath::Max(Tear.Open, 0.f) * BSVfxMath::SmoothStep(0.35f, 1.f, Fade);
+		Out.From = FMath::Max(1.f - Tear.Crack, 0.5f - 1.5f * Fade);
+		Out.To = FMath::Min(1.f, 0.5f + 1.5f * Fade);
+		if (!Tear.bCalm)
+		{
+			const float Clap = Tear.OpenS >= 0.f ? FMath::Exp(-7.f * Tear.OpenS) : 0.f;
+			// Avant l'ouverture, la fêlure bat comme le repère du HUD (1,5 fois par seconde)
+			const float Omen = (1.f - FMath::Clamp(Tear.Open, 0.f, 1.f)) * (0.35f + 0.35f * FMath::Sin(FullTurn * 1.5f * Tear.TimeS));
+			Out.Rush = FMath::Max(FMath::Max(Surge(Cfg, Tear.SurgeS), Clap), Omen) * Fade;
+		}
+		else { Out.Rush = 0.3f * Surge(Cfg, Tear.SurgeS) * Fade; }
+		Out.Force = Tear.Crack <= 0.001f || Fade <= 0.001f ? 0.f : Near(Cfg, DistCm);
+		return Out;
+	}
+
 	void Arc(FBSVfxMesh& Glow, const FVector& A, const FVector& B, const FVector& Camera, float SwayCm, float WidthCm, int32 Seed,
 		const FLinearColor& Core, const FLinearColor& Sheath, bool bFork)
 	{

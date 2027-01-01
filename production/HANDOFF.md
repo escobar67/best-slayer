@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01 (Claude, même fil, PR 597) : **portails refaits en shader, la version en maillage était « trop simple » (Juan David).** FX-124. Sur le PC : compiler, puis lancer `unreal/tools/setup_portal_materials.py` (inclus dans `matin.ps1`) ; sans lui, l'ancien dessin reste affiché.
+  Voir sans PC : `python3 unreal/tools/portail-preview/ombre.py <sortie> <captures>`. **Jamais compilé avec MSVC ni vu dans Unreal (P105) ; coût GPU non mesuré.**
 - 2026-12-31, nuit (Claude, fil « Refondre les portails et vortex », posé sur la PR 582) : **portes des vagues, Faille de partie et Porte de l'Arène refaites en déchirures électriques ; plus d'arche de pierre, plus de spirale.**
   Dessin commun `Vfx/BSAaaTear` (réglages `Data/vfx.json > gate_tear` et `match_rift > tear`), pose dans `ABSMatchMarker::GateOpen`, Porte dans `Vfx/BSHubPortal`. Décisions FX-119 à FX-123.
   Voir sans PC, sur de vraies captures : `bash unreal/tools/portail-preview/preview.sh <sortie> <captures>`, puis `planche.py`. **Jamais vu dans Unreal : compiler (MSVC), puis filmer une courte scène de vague et le hub (P105).** Son d'ouverture non écouté.

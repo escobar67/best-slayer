@@ -1,7 +1,5 @@
 #include "Vfx/BSAaaRift.h"
 
-#include "Vfx/BSAaaTear.h"
-
 namespace BSAaaRift
 {
 	// Naît avec AgeS : l'éclair tombe (crack_s), puis les lèvres claquent
@@ -20,13 +18,12 @@ namespace BSAaaRift
 		return YawDeg + Off * (1.f - FMath::Exp(-Cfg.N(TEXT("turn_speed"), 2.2f) * FMath::Max(Dt, 0.f)));
 	}
 
-	void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear, const FVector& Camera)
+	BSAaaTear::FTear AsGate(const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear)
 	{
-		const FLinearColor Violet = Cfg.Color(TEXT("color"));
 		BSAaaTear::FTear Big;
 		Big.Foot = Tear.Foot;
 		Big.Toward = Tear.Toward;
-		Big.Color = Violet;
+		Big.Color = Cfg.Color(TEXT("color"));
 		Big.TimeS = Tear.AgeS;
 		Big.Crack = BSAaaTear::CrackAt(Rip, Tear.AgeS);
 		Big.Open = Opening(Rip, Tear.AgeS, 1.f);
@@ -36,7 +33,13 @@ namespace BSAaaRift
 		Big.EnergyRef = Tear.EnergyRef;
 		Big.Seed = 2;
 		Big.bCalm = Tear.bCalm;
-		BSAaaTear::Draw(Glow, Dust, Rip, Big, Camera);
+		return Big;
+	}
+
+	void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear, const FVector& Camera)
+	{
+		const FLinearColor Violet = Cfg.Color(TEXT("color"));
+		if (!Tear.bBeamOnly) { BSAaaTear::Draw(Glow, Dust, Rip, AsGate(Cfg, Rip, Tear), Camera); }
 		const float Open = FMath::Clamp(Opening(Rip, Tear.AgeS, Tear.Fade), 0.f, 1.f);
 		if (Open <= 0.002f)
 		{

@@ -898,6 +898,56 @@ BS_TEST(FBSAaaGateTearTest, "BestSlayer.Aaa.Porte.Dechirure")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaPortalPaneTest, "BestSlayer.Aaa.Porte.Vitre")
+{
+	FAll D;
+	BS_TRUE("Données", D.bOk);
+	const FBSVfxSheet& Cfg = D.Vfx.GateTear;
+	BSAaaTear::FTear Tear;
+	Tear.Open = 1.f;
+	Tear.TimeS = 3.f;
+	const float Far = 1500.f;
+	const BSAaaTear::FPane Full = BSAaaTear::Pane(Cfg, Tear, Far);
+	BS_TRUE("Ouverte : entière et pleine", Full.Force > 0.999f && Full.From <= 0.f && Full.To >= 1.f && Full.Open > 0.99f && Full.Rush < 0.001f);
+	BS_TRUE("Plus large qu'un Tank", Full.HalfM > 1.f && Full.HalfM < 1.6f && Full.HighM > 4.f);
+	BS_TRUE("Contre l'objectif : rien", BSAaaTear::Pane(Cfg, Tear, 150.f).Force <= 0.f);
+	Tear.OpenS = 0.f;
+	BS_TRUE("L'ouverture claque", BSAaaTear::Pane(Cfg, Tear, Far).Rush > 0.9f);
+	Tear.OpenS = -1.f;
+	Tear.SurgeS = 0.02f;
+	BS_TRUE("Un monstre sort : elle souffle", BSAaaTear::Pane(Cfg, Tear, Far).Rush > 0.8f);
+	Tear.bCalm = true;
+	BS_TRUE("Photosensible : un simple soupir, au ralenti", BSAaaTear::Pane(Cfg, Tear, Far).Rush < 0.35f && BSAaaTear::Pane(Cfg, Tear, Far).TimeS < 1.5f);
+	Tear.bCalm = false;
+	Tear.SurgeS = -1.f;
+	// Elle se referme : les lèvres d'abord, le trait ensuite
+	Tear.Fade = 0.3f;
+	const BSAaaTear::FPane Shutting = BSAaaTear::Pane(Cfg, Tear, Far);
+	BS_TRUE("Lèvres jointes, trait raccourci", Shutting.Open < 0.001f && Shutting.From > 0.01f && Shutting.To < 0.99f && Shutting.From < Shutting.To);
+	Tear.Fade = 0.f;
+	BS_TRUE("Refermée : rien", BSAaaTear::Pane(Cfg, Tear, Far).Force <= 0.f);
+	// Annonce : l'éclair descend du ciel, lèvres closes, et la fêlure bat sans s'éteindre
+	Tear.Fade = 1.f;
+	Tear.Open = 0.f;
+	Tear.Crack = 0.5f;
+	BS_TRUE("L'éclair descend", FMath::Abs(BSAaaTear::Pane(Cfg, Tear, Far).From - 0.5f) < 0.001f);
+	BS_TRUE("Temps bouclé après des heures", BSAaaTear::ShaderTime(50000.f, false) < 900.f);
+	Cfg.N(TEXT("pane_wide"), 0.f);
+	D.Vfx.RiftTear.N(TEXT("pane_wide"), 0.f);
+	BS_TRUE("Largeur réglée", Cfg.Missing.Num() == 0 && D.Vfx.RiftTear.Missing.Num() == 0);
+	// La Faille se peint comme une porte, sous son trait vers le ciel
+	BSAaaRift::FTear Rift;
+	Rift.AgeS = 3.f;
+	const BSAaaTear::FPane Big = BSAaaTear::Pane(D.Vfx.RiftTear, BSAaaRift::AsGate(D.Vfx.MatchRift, D.Vfx.RiftTear, Rift), Far);
+	BS_TRUE("Faille ouverte", Big.Open > 0.8f && Big.Force > 0.999f);
+	FBSVfxMesh Whole, Dust, Beam, None;
+	BSAaaRift::Draw(Whole, Dust, D.Vfx.MatchRift, D.Vfx.RiftTear, Rift, FVector(1500, 0, 250));
+	Rift.bBeamOnly = true;
+	BSAaaRift::Draw(Beam, None, D.Vfx.MatchRift, D.Vfx.RiftTear, Rift, FVector(1500, 0, 250));
+	BS_TRUE("Vitre posée : il ne reste que le trait", Beam.Vertices.Num() > 0 && Beam.Vertices.Num() < Whole.Vertices.Num() / 4 && None.Vertices.Num() == 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaHubPortalTest, "BestSlayer.Aaa.Porte.Parvis")
 {
 	BSHubPortal::FPortal Portal;

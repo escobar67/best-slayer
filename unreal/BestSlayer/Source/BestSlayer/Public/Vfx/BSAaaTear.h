@@ -44,6 +44,22 @@ namespace BSAaaTear
 	BESTSLAYER_API float HeightCm(const FBSVfxSheet& Cfg, float SizeK);
 	/** Part de l'effet gardée quand l'œil est à DistCm : il s'efface avant de barrer l'écran. */
 	BESTSLAYER_API float Near(const FBSVfxSheet& Cfg, float DistCm);
+	/** Ce que la matière M_PortailPlaie reçoit (Vfx/BSPortalPane), à la taille 1 ; tailles en m. */
+	struct BESTSLAYER_API FPane
+	{
+		float LiftM = 0.f, HighM = 0.f, HalfM = 0.f;
+		float TimeS = 0.f;
+		float Open = 0.f;
+		/** Souffle : sortie d'un monstre, claquement de l'ouverture, ou battement de la fêlure qui prévient. */
+		float Rush = 0.f;
+		/** Part visible, du pied (0) à la pointe (1). */
+		float From = 0.f, To = 1.f;
+		/** 0 : rien à dessiner (refermée, ou l'œil contre elle). */
+		float Force = 0.f;
+	};
+	BESTSLAYER_API FPane Pane(const FBSVfxSheet& Cfg, const FTear& Tear, float DistCm);
+	/** Temps donné aux matières des portails : plus lent en mode photosensible, et bouclé pour rester précis. */
+	BESTSLAYER_API float ShaderTime(float TimeS, bool bCalm);
 	BESTSLAYER_API void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FTear& Tear, const FVector& Camera);
 	/** Arc brisé de A à B, tourné vers l'œil : cœur net et gaine douce. SwayCm : ampleur des cassures ; Seed : son tracé. */
 	BESTSLAYER_API void Arc(FBSVfxMesh& Glow, const FVector& A, const FVector& B, const FVector& Camera, float SwayCm, float WidthCm, int32 Seed,

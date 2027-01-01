@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Vfx/BSVfxTypes.h"
+#include "Vfx/BSAaaTear.h"
 
 /**
  * Faille de partie : la déchirure violette d'un événement de carte, sans dépendance au moteur. C'est la déchirure des portes
@@ -21,7 +21,11 @@ namespace BSAaaRift
 		float EnergyRef = 4.f;
 		/** Option photosensible. */
 		bool bCalm = false;
+		/** La déchirure est peinte par une vitre (Vfx/BSPortalPane) : ne dessiner que le trait vers le ciel. */
+		bool bBeamOnly = false;
 	};
+	/** La même, décrite comme une porte des vagues. */
+	BESTSLAYER_API BSAaaTear::FTear AsGate(const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear);
 	/** Ouverture (0 à 1) : l'éclair tombe d'abord, puis les lèvres s'écartent et respirent ; Fade la referme. */
 	BESTSLAYER_API float Opening(const FBSVfxSheet& Rip, float AgeS, float Fade);
 	/** Hauteur finale de la déchirure (cm). */
