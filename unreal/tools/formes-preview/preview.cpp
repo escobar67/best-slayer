@@ -316,8 +316,8 @@ int main(int Argc, char** Argv)
 				if (!bTaken) { BSAaaRecipes::SwordArc(Sim, C, K.Center, K.Dir, K.ReachCm, K.HalfDeg, K.Side, K.TiltDeg, K.bFinisher, BSVfxMath::HexToLinear(TEXT("#40F2D9"), FLinearColor(0, 1, 1))); }
 				if (K.bFinisher) { BSVfxRecipes::FantassinFinisher(Sim, C, Feet, K.Dir, K.ReachCm, Show.Replaces()); }
 			}
-			else if (Hero == "severe") { BSVfxRecipes::SevereCast(Sim, C, Feet, K.Dir, K.bFinisher); }
-			else if (Hero == "breche") { BSVfxRecipes::BrecheSwing(Sim, C, Feet, K.Dir, Base); }
+			else if (Hero == "severe") { BSVfxRecipes::SevereCast(Sim, C, Feet, K.Dir, K.bFinisher, Show.Replaces()); }
+			else if (Hero == "breche") { BSVfxRecipes::BrecheSwing(Sim, C, Feet, K.Dir, Base, Show.Replaces()); }
 			else { BSVfxRecipes::DemainKick(Sim, C, Feet, K.Dir, Base, K.bFinisher, Show.Replaces()); }
 		}
 		else if (Word == "geste") // geste <id> <line|burst|ready> départ arrivée rayon (m)
