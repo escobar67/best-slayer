@@ -73,7 +73,7 @@ const TArray<const TCHAR*>& FBSFonderieKit::Modules()
 		TEXT("cheminee"), TEXT("ciel"), TEXT("banniere"), TEXT("engrenages"),
 		TEXT("effondrement"), TEXT("herse"), TEXT("lampe_eteinte"), TEXT("seuil"),
 		TEXT("vantail_g"), TEXT("vantail_d"), TEXT("portail"), TEXT("breche_g"), TEXT("breche_d"), TEXT("pilier_brise"), TEXT("fond_brise"), TEXT("grue"), TEXT("verriere"),
-		TEXT("poche"), TEXT("dalle_porte"), TEXT("grande_roue")};
+		TEXT("poche"), TEXT("dalle_porte"), TEXT("grande_roue"), TEXT("eclats_a"), TEXT("eclats_b")};
 	return Names;
 }
 
@@ -281,6 +281,10 @@ void FBSFonderieKit::Build(const FBSArenaLayout& Layout, bool bBackdrop, FBSFond
 			const FVector Fit(Wide, 1, 1);
 			const bool bDoor = Layout.BossDoorSide == Side && i == Layout.BossDoorBay;
 			const bool bFurnace = Layout.FurnaceSide == Side && i == Layout.FurnaceBay;
+			if (!bDoor && !bFurnace)   // éclats de pierre au pied du muret ; porte et coulée restent nettes
+			{
+				Put((i * 5 + Side * 3) % 4 < 2 ? TEXT("eclats_a") : TEXT("eclats_b"), W(X, 0, 0), Yaw, Fit);
+			}
 			if (IsBreach(Layout, Side, i))
 			{
 				// brèche : arc arraché, ciel derrière ; la lune entre et découpe les gravats

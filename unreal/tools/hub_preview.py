@@ -18,12 +18,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 # Mêmes unités que le jeu : lune en lux (puissance du soleil de Blender), lampes en candelas (4π W par candela)
 CD_PER_ENERGY = 9.0
-NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void"]
-HUB = {"Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
+NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void", "DallePale", "Dalle", "DalleSombre"]
+HUB = {"DallePale": "MI_Hub_DallePale", "Dalle": "MI_Hub_Dalle", "DalleSombre": "MI_Hub_DalleSombre", "Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
 PBR = "assets/textures/pbr/"
 # Matières de la Fonderie, telles que build_fonderie.py les règle (valeurs lues dans arena_fonderie.json, arrondies)
 SHARED = {
-    "Floor": {"dossier": PBR + "sol_dalles_chateau", "moyenne": 0.25, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#464c56", "relief": 1.0, "rugosite": [0.7, 0.95], "metal": 0.0, "ao": 1.0},
+    "Floor": {"dossier": PBR + "sol_dalles_chateau", "moyenne": 0.25, "motif_m": 6.0, "desaturation": 0.85, "teinte": "#464c56", "relief": 1.0, "rugosite": [0.7, 0.95], "metal": 0.0, "ao": 1.0},
     "Pale": {"dossier": PBR + "mur_grand_appareil", "moyenne": 0.3, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#6d7078", "relief": 1.0, "rugosite": [0.7, 0.98], "metal": 0.0, "ao": 1.0},
     "Dark": {"dossier": PBR + "mur_chateau", "moyenne": 0.25, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#3a3e46", "relief": 1.0, "rugosite": [0.8, 0.95], "metal": 0.0, "ao": 1.0},
     "Iron": {"dossier": PBR + "porte_fer_forge", "moyenne": 0.2, "motif_m": 1.5, "desaturation": 0.7, "teinte": "#3a3d42", "relief": 1.0, "rugosite": [0.4, 0.75], "metal": 0.9, "ao": 0.0, "abime": [0.0, 0.9]},
@@ -164,20 +164,22 @@ def usure(mat, name, spec, uv, color, rough, normal):
         # usure.HLSL > casser : plaques parties, gravats au fond
         if floor:
             far = m("SQRT", add(mul(G[0], G[0]), mul(G[2], G[2])))
-            torn, per_m = add(0.22, mul(mul(0.78, step(2.0, 5.5, far)), step(0.30, 0.52, slow(0.33, 2.6)))), 1 / 12.0
+            torn, per_m = add(0.22, mul(mul(0.78, step(2.0, 5.5, far)), step(0.30, 0.52, slow(0.33, 2.6)))), 1 / 9.0
         else:
             torn, per_m = mul(stone, add(0.10, mul(0.90, step(0.42, 0.66, slow(0.40, 5.0))))), 1 / 9.0
-        cr, cg, cb, ca = read("casse", mul(u, per_m), mul(v, per_m))
+        cr, cg, cb, ca = read("casse", add(mul(u, per_m), 0.60 if floor else 0.0), sub(mul(v, per_m), 0.21 if floor else 0.0))
         gr, gg, gb, _ = read("gravats", mul(u, 0.42), mul(v, 0.42))
         k = step(0.25, 0.55, torn)
         bed = mul(step(0.50, 0.80, cb), k)
         tone = mul(mul(add(1.0, mul(k, sub(mul(2.0, ca), 1.0))), add(1.0, mul(bed, sub(add(0.25, mul(1.3, gb)), 1.0)))), add(1.0, mul(mul(mul(0.16, k), step(0.15, 0.38, cb)), sub(1.0, bed))))
         tone = mul(tone, add(1.0, mul(mul(0.24, sub(mul(2.0, gb), 1.0)), sub(1.0, bed))))
         part = add(0.16, mul(0.84, bed))
-        color = scale(mix(bed, color, scale(mix(0.6, color, lum.outputs[0]), m("ADD", 0.80, 0.0))), tone)
+        color = scale(mix(bed, color, scale(mix(0.6, color, lum.outputs[0]), m("ADD", 0.60 if floor else 0.80, 0.0))), tone)
         keep = sub(1.0, bed)
         px = add(mul(px, keep), add(mul(k, sub(mul(2.0, cr), 1.0)), mul(part, sub(mul(2.0, gr), 1.0))))
         py = add(mul(py, keep), add(mul(k, sub(1.0, mul(2.0, cg))), mul(part, sub(1.0, mul(2.0, gg)))))
+        if floor:
+            px, py = mul(px, 1.5), mul(py, 1.5)   # relief=1.5 ; les fissures y passent aussi, à peine plus creusées qu'en jeu
         wear = m("MAXIMUM", m("MAXIMUM", crack, chip), bed)
         rough = add(mul(rough, sub(1.0, wear)), mul(0.93, wear))
         if not floor:
@@ -542,7 +544,7 @@ def main():
             tongue(v, to_blender(VIEWS[view][0]))
         elif parts[0] == "f":
             q = [v[i:i + 3] for i in (1, 4, 7, 10)]
-            faces.setdefault(NAMES[int(v[0])], []).append(q[:3] if q[2] == q[3] else q)
+            faces.setdefault(NAMES[int(v[0])], []).append((q[:3] if q[2] == q[3] else q, v[13]))
         else:
             lamp = bpy.data.lights.new("lampe", "POINT")
             lamp.color = [c ** 2.2 for c in v[3:6]]
@@ -556,7 +558,7 @@ def main():
             bpy.context.collection.objects.link(o)
     for name, polys in faces.items():
         verts, index, uvs = [], [], []
-        for poly in polys:
+        for poly, seed in polys:
             a, b, c = (Vector(p) for p in poly[:3])
             n = (b - a).cross(c - a)
             index.append(list(range(len(verts), len(verts) + len(poly))))
@@ -569,7 +571,7 @@ def main():
                 if abs(long[1]) > abs(long[0]):
                     flat = [(v, -u) for u, v in flat]
             verts.extend(to_blender(p) for p in poly)
-            uvs.extend(flat)
+            uvs.extend((u + seed, v - (seed * 7.31) % 12.0) for u, v in flat)
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], index)
         layer = mesh.uv_layers.new(name="UVMap")

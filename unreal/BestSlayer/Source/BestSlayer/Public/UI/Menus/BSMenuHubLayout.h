@@ -10,7 +10,7 @@
 struct FBSMenuColor;
 struct FBSMenuHearth;
 
-enum class EBSMenuHubMat : uint8 { Floor, Pale, Mid, Dark, Cloth, Iron, Bronze, Wood, Straw, Slate, Flame, Cold, Far, Core, Void, Count };
+enum class EBSMenuHubMat : uint8 { Floor, Pale, Mid, Dark, Cloth, Iron, Bronze, Wood, Straw, Slate, Flame, Cold, Far, Core, Void, DallePale, Dalle, DalleSombre, Count };
 
 struct FBSMenuHubFace
 {
@@ -20,6 +20,9 @@ struct FBSMenuHubFace
 	FVector C = FVector(0, 0, 0);
 	FVector D = FVector(0, 0, 0);
 	EBSMenuHubMat Mat = EBSMenuHubMat::Pale;
+	/** Décalage de la texture (m) propre à la pièce, 0 à 12 : ses fissures et son grain s'arrêtent à ses joints (ShiftUV). */
+	float Seed = 0.f;
+	FVector2D ShiftUV() const { return FVector2D(Seed, FMath::Fmod(Seed * 7.31f, 12.f)); }
 };
 
 struct FBSMenuHubLight

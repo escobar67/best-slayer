@@ -3345,7 +3345,7 @@ static void SaveHubScene(const FBSMenuHubDecor& D, const char* Name = "hub_scene
 			{
 				std::fprintf(F, " %.4f %.4f %.4f", P.X + At.X, P.Y + At.Y, P.Z + At.Z);
 			}
-			std::fprintf(F, "\n");
+			std::fprintf(F, " %.4f\n", static_cast<double>(Face.Seed));
 		}
 	};
 	Put(D.Faces, FVector(0, 0, 0));

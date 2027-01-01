@@ -402,12 +402,26 @@ float broken = smoothstep(0.42, 0.5, rd.noise(p * 0.3)) * lerp(0.45, 1.0, worn);
 float width = (0.0016 + 0.0032 * rd.noise(p * 1.3 + 2.0)) * lerp(0.8, 1.7, worn);
 col *= 1.0 + 0.22 * CRACKS * broken * smoothstep(width * 4.0, width * 1.5, c);
 float open_crack = smoothstep(width, width * 0.35, c) * broken;
-col = lerp(col, crack * 0.5, open_crack * CRACKS);
+col = lerp(col, crack * (0.55 + 1.3 * smoothstep(0.50, 0.72, rd.noise(p * 31.0))), open_crack * CRACKS);   // au fond, des cailloux prennent encore le jour
 float r = length(G.xz);
 float metal = 0.0;
 // bitume éclaté : fissures et nids-de-poule scannés, à la suite des grandes fissures
-""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.15, 1.20, 0.94, 0.55, 0.0, 0.40, "0.61",
+""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.15, 1.20, 0.82, 0.60, 0.0, 0.40, "0.61",
                             casse="0.20 + 0.80 * smoothstep(5.0, 10.0, r) * smoothstep(0.38, 0.58, usure.lent(G * 0.29 + 6.0))", fond="float3(1.95, 1.78, 1.5)") + """
+// la piste a été coulée par bandes de 5 m, sciée en travers tous les 7,5 m : joints droits, garnis de bitume, rongés et arrachés par endroits.
+// Ils donnent l'échelle, et les fissures s'y arrêtent : chaque panneau a son ton
+float2 pn_p = float2(G.x + 0.02 * (rd.noise(p * 0.9) - 0.5), -G.z + 0.02 * (rd.noise(p * 0.9 + 5.0) - 0.5));
+float2 pn_c = floor(pn_p / float2(5.0, 7.5) + 0.5);
+float2 pn_d = abs(frac(pn_p / float2(5.0, 7.5) + 0.5) - 0.5);
+pn_d = (0.5 - pn_d) * float2(5.0, 7.5);
+float pn_bord = min(pn_d.x, pn_d.y);
+col *= lerp(0.82, 1.20, rd.hash(float3(pn_c, 3.0)));
+float pn_large = 0.016 + 0.060 * smoothstep(0.52, 0.72, rd.fbm(p * 1.7 + 51.0));   // lèvre arrachée
+float pn_joint = 1.0 - smoothstep(pn_large, pn_large + 0.010, pn_bord);
+col *= 1.0 + 0.35 * smoothstep(pn_large + 0.05, pn_large + 0.012, pn_bord) * (1.0 - pn_joint);
+col = lerp(col, crack * (0.50 + 1.2 * smoothstep(0.55, 0.72, rd.noise(p * 27.0))), 0.90 * pn_joint);
+tilt += (pn_d.x < pn_d.y ? float3(sign(frac(pn_p.x / 5.0 + 0.5) - 0.5), 0.0, 0.0) : float3(0.0, 0.0, -sign(frac(pn_p.y / 7.5 + 0.5) - 0.5))) * 0.45 * smoothstep(pn_large + 0.03, pn_large, pn_bord) * (1.0 - pn_joint);
+us_fente = max(us_fente, pn_joint);
 col *= float3(1.16, 1.02, 0.86);   // bitume cuit par le soleil : sous le ciel doré, un gris neutre tournait au violet, couleur de la Faille
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
@@ -458,8 +472,13 @@ float quiet = lerp(0.55, 1.0, smoothstep(3.0, 8.0, r));
 float inside = smoothstep(0.012, -0.012, coat);
 col *= 1.0 - 0.30 * inside * (1.0 - flake) * quiet;
 float grimy = smoothstep(0.30, 0.66, 0.6 * rd.fbm(p * 1.1 + 27.0) + 0.4 * rd.fbm(p * 6.0 + 2.0));   // peinture encrassée par plaques, pas un aplat blanc
-col = lerp(col, PAINT * lerp(float3(0.34, 0.31, 0.27), float3(0.86, 0.84, 0.80), grimy) * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * 0.75 * quiet);
+col = lerp(col, PAINT * lerp(float3(0.34, 0.31, 0.27), float3(0.86, 0.84, 0.80), grimy) * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * lerp(0.48, 0.66, smoothstep(9.0, 16.0, r)) * quiet);
 tex_r = lerp(tex_r, 0.62, inside * flake * quiet);
+// la couche de peinture est mince et sèche : elle lisse l'enrobé, et les gravillons la percent un à un
+float coated = inside * flake * quiet;
+float pips = smoothstep(0.50, 0.82, 0.55 * rd.noise(p * 41.0) + 0.45 * rd.noise(p * 87.0 + 3.0)) * smoothstep(0.40, 0.72, rd.fbm(p * 1.3 + 19.0));
+col = lerp(col, crack * (1.1 + 1.6 * rd.noise(p * 71.0)), 0.55 * pips * coated);
+tilt = tilt * (1.0 - 0.65 * coated) + float3(rd.noise(p * 52.0) - 0.5, 0.0, rd.noise(p * 52.0 + 9.0) - 0.5) * 0.22 * coated;
 col = lerp(col, crack * 0.32, skid * (0.55 + 0.45 * rd.noise(p * 9.0)) * 0.85 * quiet);
 // usure large : dalles refaites plus sombres, plages poncées par le vent
 float wide_wear = rd.fbm(p * 0.075 + 23.0);

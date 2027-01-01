@@ -75,7 +75,7 @@ def build(name, spec, master):
             if kind != "ao" or spec["ao"] > 0.0:
                 report["errors"].append("texture absente : " + source)
             continue
-        tex = import_texture(source, "{}/{}".format(TEX_ROOT, name[len("MI_Hub_"):].lower()), kind)
+        tex = import_texture(source, "{}/{}".format(TEX_ROOT, spec.get("textures", name[len("MI_Hub_"):].lower())), kind)
         if tex is not None:
             mel.set_material_instance_texture_parameter_value(mi, param, tex)
     scalars = {"Echelle": 1.0 / spec["motif_m"], "Desaturation": spec["desaturation"], "Valeur": 1.0 / spec["moyenne"],

@@ -24,7 +24,7 @@ import zlib
 
 import bpy
 import bmesh  # après bpy, qui le fournit
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -127,7 +127,7 @@ class HubProp(ep.Prop):
 
 
 # --- Petits ateliers --------------------------------------------------------------------------------------------------
-def lathe(B, at, prof, kind, sides=48, depth=1.0, keel=0.0, res=3, cut=None, lean=0.0, wobble=0.0, seed=0, caps=True):
+def lathe(B, at, prof, kind, sides=48, depth=1.0, keel=0.0, res=3, cut=None, lean=0.0, wobble=0.0, seed=0, caps=True, eclats=None):
     """Pièce tournée : profil (rayon, hauteur) lissé, écrasée en profondeur, arête pincée à l'avant (-Y), bois ou paille cabossés."""
     rows = forge._resample([(r, z, 0.0) for r, z in prof], res) if res > 1 else [(r, z, 0.0) for r, z in prof]
     rnd = random.Random(seed)
@@ -154,7 +154,55 @@ def lathe(B, at, prof, kind, sides=48, depth=1.0, keel=0.0, res=3, cut=None, lea
             if (ring[0].co - ring[sides // 2].co).length > 1e-3:
                 bm.faces.new(list(reversed(ring)) if flip else ring)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4)
+    if eclats:   # (hauteurs et rayons des arêtes saillantes, nombre)
+        def rebord(rnd):
+            (r, z), a = rnd.choice(eclats[0]), rnd.uniform(0, 2 * math.pi)
+            return Vector((at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2] + z)), Vector((math.cos(a), math.sin(a), 0.35)).normalized()
+        ebrecher(bm, rebord, seed, eclats[1])
     return B.add_bm(bm, kind, "root", 0.0, recalc=cut is None, smooth=True)
+
+
+def ebrecher(bm, rebords, seed, n, taille=(0.025, 0.06)):
+    """Pierre ancienne : éclats taillés à plat dans les arêtes, peau irrégulière. `rebords` : (x, y, z, direction vers l'extérieur) ;
+    chaque éclat ramène les sommets proches sous un plan penché, rongé par le bruit."""
+    rnd = random.Random(seed)
+    coupes = []
+    for _ in range(n):
+        at, out = rebords(rnd)
+        r = rnd.uniform(*taille) * (1.9 if rnd.random() < 0.22 else 1.0)
+        face = (out + Vector((rnd.uniform(-0.45, 0.45), rnd.uniform(-0.45, 0.45), rnd.uniform(-0.3, 0.5)))).normalized()
+        coupes.append((at, face, r, at.dot(face) - 0.34 * r))
+    for v in bm.verts:
+        co = v.co.copy()
+        for at, face, r, d in coupes:
+            loin = (co - at).length
+            over = co.dot(face) - d + 0.10 * r * noise.noise(co * 55.0)
+            if loin < 2.2 * r and over > 0:
+                co -= face * over
+        v.co = co + co.normalized() * 0.0016 * noise.noise(co * 21.0)
+    bm.normal_update()
+    return bm
+
+
+def dalle_usee(B, size, at, seed, n, kind="h_pierre"):
+    """Socle carré aux angles épaufrés."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation(at) @ Matrix.Diagonal((*size, 1.0)))
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.012, segments=2, affect="EDGES")
+    for axe, pas in ((0, 0.022), (1, 0.022), (2, 0.022)):
+        for k in range(1, int(size[axe] / pas)):
+            no = Vector([1.0 if i == axe else 0.0 for i in range(3)])
+            co = Vector(at) + no * (k * pas - size[axe] / 2)
+            bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=co, plane_no=no, dist=1e-5)
+
+    def rebord(rnd):
+        sx, sy = rnd.choice((-1, 1)), rnd.choice((-1, 1))
+        t = rnd.choice((1.0, rnd.uniform(-1, 1), rnd.uniform(-1, 1)))   # un éclat sur trois emporte un angle
+        x, y = (sx, sy * t) if rnd.random() < 0.5 else (sx * t, sy)
+        out = Vector((x if abs(x) == 1 else 0.0, y if abs(y) == 1 else 0.0, 0.9))
+        return Vector((at[0] + x * size[0] / 2, at[1] + y * size[1] / 2, at[2] + size[2] / 2)), out.normalized()
+    ebrecher(bm, rebord, seed, n)
+    return B.add_bm(bm, kind, "root", 0.0, smooth=True)
 
 
 def plank(B, size, at, kind="h_bois", rot=(0, 0, 0), bevel=0.012, seed=0):
@@ -861,9 +909,10 @@ def build_vasque():
     """Vasque de l'allée : pied de pierre tourné, coupe de bronze à godrons. Braises : hub_embers.py. Feu à 1,11 m."""
     B = HubProp("vasque", (1.0, 0.50, 0.16))
     B.tex = 1024
-    rbox(B, (0.80, 0.80, 0.13), (0, 0, 0.065), "h_pierre", "root", bevel=0.014)
-    rbox(B, (0.66, 0.66, 0.05), (0, 0, 0.152), "h_pierre", "root", bevel=0.012)
-    lathe(B, (0, 0, 0.176), [(0.30, 0), (0.315, 0.025), (0.30, 0.055), (0.245, 0.075), (0.215, 0.12), (0.185, 0.28), (0.180, 0.40), (0.205, 0.46), (0.235, 0.475), (0.235, 0.505), (0.17, 0.53)], "h_pierre", sides=56)
+    dalle_usee(B, (0.80, 0.80, 0.13), (0, 0, 0.065), 3, 15)
+    dalle_usee(B, (0.66, 0.66, 0.05), (0, 0, 0.152), 8, 9)
+    lathe(B, (0, 0, 0.176), [(0.30, 0), (0.315, 0.025), (0.30, 0.055), (0.245, 0.075), (0.215, 0.12), (0.185, 0.28), (0.180, 0.40), (0.205, 0.46), (0.235, 0.475), (0.235, 0.505), (0.17, 0.53)], "h_pierre", sides=120, res=5,
+          seed=12, eclats=([(0.315, 0.03), (0.235, 0.49), (0.215, 0.12), (0.185, 0.28)], 20))
     lathe(B, (0, 0, 0.70), [(0.12, 0), (0.15, 0.02), (0.11, 0.05), (0.10, 0.075), (0.14, 0.095)], "h_bronze", sides=48)
     coupe = [(0.12, 0), (0.25, 0.025), (0.36, 0.085), (0.425, 0.165), (0.445, 0.235), (0.455, 0.262), (0.492, 0.272), (0.500, 0.290), (0.490, 0.306), (0.440, 0.306), (0.420, 0.275), (0.36, 0.215), (0.20, 0.17), (0.002, 0.165)]
     lathe(B, (0, 0, 0.785), coupe, "h_bronze", sides=80)

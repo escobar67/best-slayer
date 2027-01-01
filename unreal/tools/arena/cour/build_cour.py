@@ -72,6 +72,7 @@ TEXTURES = {
     "Bruit": ("arena/macro.png", "linear"),
     "SolA": ("pbr/sol_dalles_cour/albedo.jpg", "color"), "SolN": ("pbr/sol_dalles_cour/normal.jpg", "normal"),
     "SolR": ("pbr/sol_dalles_cour/rough.jpg", "grey"), "SolO": ("pbr/sol_dalles_cour/ao.jpg", "grey"), "SolH": ("pbr/sol_dalles_cour/height.jpg", "grey"),
+    "GrainA": ("pbr/pierre_grain/albedo.jpg", "color"), "GrainN": ("pbr/pierre_grain/normal.jpg", "normal"),   # pierre nue des dalles saines
 }
 SAMPLERS = {"color": COLOR, "normal": NORMAL, "grey": GREY, "linear": LINEAR}
 textures = {}
@@ -389,25 +390,59 @@ float spec = 0.35;
 
 # arena_floor.gdshader : dalles scannées, joints en creux, centre sombre et mat, bords mouillés. Trois échelles, jamais de grille
 BODY_FLOOR = """
-float2 uv = G.xz / Tile;
+// dallage taillé : rangs de 1,5 m, dalles de 1,3 à 2,6 m, joints un peu tors. Chaque dalle lit un autre endroit de la photo, tourné d'un
+// quart de tour au hasard : ses fissures s'arrêtent à ses joints. Plus d'une dalle sur deux est restée saine.
+float2 d_p = G.xz + 0.05 * (float2(rd.noise(float3(G.x * 1.1, 21.0, G.z * 1.1)), rd.noise(float3(G.x * 1.1, 27.0, G.z * 1.1))) - 0.5);
+float d_rang = floor(d_p.y / 1.5);
+float d_large = lerp(1.3, 2.6, rd.hash(float3(d_rang, 4.0, 1.0)));
+float d_x = d_p.x / d_large + 7.0 * rd.hash(float3(d_rang, 9.0, 2.0));
+float d_col = floor(d_x);
+float3 d_h = float3(rd.hash(float3(d_rang, d_col, 3.0)), rd.hash(float3(d_rang, d_col, 6.0)), rd.hash(float3(d_rang, d_col, 8.0)));
+float2 d_c = float2(frac(d_x) - 0.5, frac(d_p.y / 1.5) - 0.5) * float2(d_large, 1.5);   // mètres depuis le centre de la dalle
+float2 d_b = 0.5 * float2(d_large, 1.5) - abs(d_c);
+float d_bord = min(d_b.x, d_b.y);   // mètres jusqu'au joint
+float d_casse = smoothstep(0.50, 0.66, d_h.x + 0.30 * (rd.noise(float3(G.x * 0.16, 33.0, G.z * 0.16)) - 0.5));   // dalles brisées, par foyers
+float2 d_cs = d_h.y < 0.25 ? float2(1.0, 0.0) : (d_h.y < 0.5 ? float2(0.0, 1.0) : (d_h.y < 0.75 ? float2(-1.0, 0.0) : float2(0.0, -1.0)));
+float2 d_uv = float2(d_cs.x * G.x + d_cs.y * G.z, -d_cs.y * G.x + d_cs.x * G.z);
+float2 uv = d_uv / Tile + d_h.yz * 3.0;
 float3 tex = Texture2DSample(A, ASampler, uv).rgb;
 float3 flat_tone = Texture2DSampleLevel(A, ASampler, uv, 11.0).rgb / max(Texture2DSampleLevel(A, ASampler, uv, 7.0).rgb, 0.01);
 float3 col = tex * clamp(flat_tone, 0.7, 1.4) * Tint * Value;
 float tex_r = Texture2DSample(R, RSampler, uv).r;
 float height = Texture2DSample(Hm, HmSampler, uv).r;
+// dalle saine : pierre nue, taillée d'un bloc. La photo du dallage (petits pavés) ne sert plus qu'aux dalles brisées
+float2 g_uv = d_uv * 0.40 + d_h.zx * 5.0;
+float3 g_tex = Texture2DSample(P, PSampler, g_uv).rgb;
+float g_gris = dot(g_tex, float3(0.2126, 0.7152, 0.0722)) / 0.1247;
+float d_nue = 1.0 - smoothstep(0.35, 0.65, d_casse);
+col = lerp(col, lerp(g_gris.xxx, g_tex / float3(0.1594, 0.1185, 0.0834), 0.35) * float3(0.198, 0.196, 0.171) * lerp(0.95, 1.05, g_gris) * Tint * Value, d_nue);
+height = lerp(height, saturate(0.5 * g_gris), d_nue);
+tex_r = lerp(tex_r, saturate(0.92 - 0.14 * g_gris), d_nue);
 float hollow = lerp(1.0, Texture2DSample(O, OSampler, uv).r, AoStrength);
-float joint = 1.0 - smoothstep(JointLevel * 0.5, JointLevel, height);
+// joints de la photo : ils ne restent francs que dans une dalle brisée ; ailleurs, un grain de taille
+float joint = (1.0 - smoothstep(JointLevel * 0.5, JointLevel, height)) * (1.0 - d_nue);
+hollow = lerp(1.0, hollow, 1.0 - d_nue);
+// joint taillé, mangé par endroits : il s'ouvre aux angles et sur les bords épaufrés
+float d_ronge = 0.012 + 0.050 * smoothstep(0.50, 0.85, rd.fbm(float3(G.x * 2.3, 15.0, G.z * 2.3)) + 0.20 * smoothstep(0.22, 0.0, max(d_b.x, d_b.y)));
+float d_joint = 1.0 - smoothstep(d_ronge, d_ronge + 0.014, d_bord);
+joint = max(joint, d_joint);
+col *= lerp(0.74, 1.26, d_h.z) * lerp(float3(1.03, 1.0, 0.95), float3(0.96, 1.0, 1.05), d_h.y);
+col *= 1.0 + 0.30 * smoothstep(d_ronge + 0.05, d_ronge + 0.016, d_bord) * (1.0 - d_joint);   // arête usée, à nu
 col *= hollow * lerp(1.0, 1.0 - JointDark, joint);
 tex_r = lerp(tex_r, JointRough, joint);
+// de jour : sable et poussière tassés dans les joints, débordant un peu sur les bords ; par plages, ailleurs le joint reste vide et noir
+float d_sable = Vary * smoothstep(0.36, 0.56, rd.fbm(float3(G.x * 0.55, 17.0, G.z * 0.55)));
+d_sable *= max(d_joint, 0.55 * smoothstep(d_ronge + 0.10, d_ronge, d_bord) * smoothstep(0.42, 0.60, rd.fbm(float3(G.x * 7.0, 19.0, G.z * 7.0))));
+col = lerp(col, float3(0.30, 0.255, 0.195) * Value * (0.75 + 0.5 * rd.noise(float3(G.x * 60.0, 1.0, G.z * 60.0))), 0.80 * d_sable);
 tex_r -= WearPolish * smoothstep(WearLevel, 1.0, height);
-float2 tn = (Texture2DSample(Nm, NmSampler, uv).xy * 2.0 - 1.0);
+float2 tn = lerp(Texture2DSample(Nm, NmSampler, uv).xy * 2.0 - 1.0, (Texture2DSample(Pn, PnSampler, g_uv).xy * 2.0 - 1.0) * 1.3, d_nue);
+tn = float2(d_cs.x * tn.x - d_cs.y * tn.y, d_cs.y * tn.x + d_cs.x * tn.y);
+// dévers de la dalle, arête arrondie qui plonge dans le joint
+tn += (d_h.xy - 0.5) * 0.10 + (d_b.x < d_b.y ? float2(sign(d_c.x), 0.0) : float2(0.0, sign(d_c.y))) * 0.75 * smoothstep(d_ronge + 0.035, d_ronge, d_bord);
 float m_big = Texture2DSample(Mac, MacSampler, G.xz / 61.0).r;
 float m_mid = Texture2DSample(Mac, MacSampler, G.xz / 23.0 + float2(0.37, 0.71)).b;
 float m_wet = Texture2DSample(Mac, MacSampler, G.xz / 37.0 + float2(0.13, 0.29)).g;
 col *= lerp(0.78, 1.18, m_big) * lerp(0.92, 1.06, m_mid);
-// chaque dalle garde sa teinte : la photo ne se lit plus comme un motif
-float slab = rd.noise(float3(G.x * 0.55, 3.0, G.z * 0.55));
-col *= lerp(0.88, 1.12, slab);
 float r = length(G.xz);
 // usure large : passages polis et plaques sombres, hors du centre où l'on se bat
 float worn = smoothstep(0.32, 0.68, 0.6 * Texture2DSample(Mac, MacSampler, G.zx / 29.0 + float2(0.61, 0.17)).r + 0.4 * m_mid);
@@ -425,8 +460,8 @@ col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.
 col *= 1.0 + 0.32 * Vary * smoothstep(9.0, 17.0, r);   // de jour, la pierre du pourtour a pâli au soleil ; le centre reste sombre et mat
 // fissures et éclats scannés : larges au pourtour, plus rares au centre où l'on se bat
 float3 tilt = float3(0.0, 0.0, 0.0);
-""" + usure.pierre("Abime * lerp(0.55, 1.0, smoothstep(4.0, 13.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.42 + 9.0)))", 0.19, 1.35, 0.72, 1.4, 0.0, 0.45, "0.17",
-                            casse="Abime * (0.22 + 0.78 * smoothstep(3.0, 6.5, r) * smoothstep(0.34, 0.54, usure.lent(G * 0.31 + 4.0)))") + """
+""" + usure.pierre("Abime * lerp(0.18, 1.15, d_casse) * lerp(0.6, 1.0, smoothstep(4.0, 13.0, r)) * (0.45 + smoothstep(0.28, 0.58, usure.lent(G * 0.42 + 9.0)))", 0.19, 1.35, 0.72, 1.4, 0.0, 0.45, "(d_h.yz * 5.0)",
+                            casse="Abime * d_casse * (0.22 + 0.78 * smoothstep(3.0, 6.5, r) * smoothstep(0.30, 0.50, usure.lent(G * 0.31 + 4.0)))", relief=1.3) + """
 // le sol raconte : la méridienne de l'observatoire, son huit gravé jour après jour (l'analemme), arrêté le soir où l'étoile est morte.
 // Laiton terni, jamais lumineux ; effacé au centre, où les zones de danger restent seules.
 float calm = lerp(0.4, 1.0, smoothstep(4.0, 11.0, r));
@@ -988,7 +1023,7 @@ def build_materials(arena, waves, grade, render):
                      "JointRough": st["joint_rough"], "WearLevel": st["wear_level"], "WearPolish": st["wear_polish"], "Relief": st["normal_strength"],
                      "Wet": 0.55, "WetRough": 0.22, "WetCenter": wet["center"], "WetInner": wet["inner"], "WetOuter": wet["outer"],
                      "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0, "Patch": 0.25, "Vary": 0.0, "Abime": 1.0},
-                    {"Tint": (0.82, 0.83, 0.85)}, {"A": "SolA", "Nm": "SolN", "R": "SolR", "O": "SolO", "Hm": "SolH", "Mac": "Bruit"})
+                    {"Tint": (0.82, 0.83, 0.85)}, {"A": "SolA", "Nm": "SolN", "R": "SolR", "O": "SolO", "Hm": "SolH", "P": "GrainA", "Pn": "GrainN", "Mac": "Bruit"})
     metal = surface("M_Cour_Metal", BODY_METAL, {"Rough": 0.5, "Metal": 0.75, "Wear": 0.5, "GlowGain": 0.0, "Abime": 0.0},
                     {"Tint": (0.32, 0.25, 0.17), "Patina": (0.24, 0.29, 0.27), "Glow": (1.0, 0.65, 0.35)}, glow=True)
     cloth = surface("M_Cour_Etoffe", BODY_CLOTH, vectors={"Tint": "#2E2522", "Thread": (0.46, 0.43, 0.37)}, uv1=True, two_sided=True, sway=True)
@@ -1016,7 +1051,7 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * ({"Nuit": 0.83}.get(place, 1.0) if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
+        make("Sol", floor, {"Value": st["stone_value"] * ({"Nuit": 0.83}.get(place, 1.0) if lit else 0.43), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#D0C6BC"})   # la teinte de Godot tire sur le mauve : un gris de plus
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         edge, bleach = (1.7, 0.33 if place == "Nuit" else 0.0) if lit else (0.2, 0.95)   # la nuit, la lune ne lave que le haut des murs
         if not lit:   # les teintes de Godot tirent sur le mauve

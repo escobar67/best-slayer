@@ -75,9 +75,10 @@ CASSER = """
 
 
 def pierre(zone, par_m=0.4, frais=1.45, creux=0.85, pente=1.0, coulures=0.8, taches=0.35, graine="0.0", ton="float3(0.36, 0.33, 0.30)",
-           casse=None, casse_m=12.0, fond=0.80, relief=1.0):
+           casse=None, casse_m=12.0, fond=0.80, relief=1.0, casse_graine=None):
     """Pierre, béton, bitume : fissures, éclats plus clairs, coulures des murs, taches du sol. `zone`, `graine` : expressions HLSL.
-    `casse` : zone (HLSL) des plaques parties, None = aucune ; `casse_m` : côté de la planche en mètres ; `fond` : clarté des gravats (nombre ou float3) ; `relief` : force de leur pente."""
+    `casse` : zone (HLSL) des plaques parties, None = aucune ; `casse_m` : côté de la planche en mètres ; `fond` : clarté des gravats (nombre ou float3) ; `relief` : force de leur pente ;
+    `casse_graine` : décalage de la planche, pour choisir où tombent les trous (au hub : de part et d'autre de l'allée)."""
     return """
 float us_fente = 0.0;   // pour ce qui se peint par-dessus : la peinture part avec la pierre
 if (UsureOn > 0.5)
@@ -100,7 +101,7 @@ if (UsureOn > 0.5)
     tilt += (us_sol ? float3(us.z, 0.0, us.w) : (us_est ? float3(0.0, -us.w, us.z) : float3(us.z, -us.w, 0.0))) * {pente};
 }}
 """.format(zone=zone, par_m=par_m, frais=frais, creux=creux, pente=pente, coulures=coulures, taches=taches, graine=graine, ton=ton, casser="" if casse is None else CASSER.format(
-    casse=casse, lire=1.0 / casse_m, graine=graine, fond=fond, relief=relief))
+    casse=casse, lire=1.0 / casse_m, graine=casse_graine or graine, fond=fond, relief=relief))
 
 
 def fer(zone, valeur=1.0, coulures=0.6, graine="0.0"):
@@ -157,7 +158,7 @@ ARENA_SOL = """
     float3 dalle = tilt;
     tilt = float3(0.0, 0.0, 0.0);
 """ + pierre("0.42 + smoothstep(0.28, 0.56, usure.lent(G * 0.50 + 1.7))", 0.17, 1.60, 0.86, 1.4, 0.0, 0.65,
-             casse="0.22 + 0.78 * smoothstep(2.0, 5.5, length(G.xz)) * smoothstep(0.30, 0.52, usure.lent(G * 0.33 + 2.6))") + """
+             casse="0.22 + 0.78 * smoothstep(2.0, 5.5, length(G.xz)) * smoothstep(0.30, 0.52, usure.lent(G * 0.33 + 2.6))", casse_m=9.0, fond=0.60, relief=1.5, casse_graine="float2(0.60, 0.21)") + """
     rough = tex_r;
     tilt = dalle + float3(-tilt.z, tilt.x, tilt.y);
 }

@@ -531,6 +531,51 @@ namespace BSRadomeDecorImpl
 		}
 	}
 
+	/** Bitume brisé : croûtes soulevées et miettes, par foyers loin du centre. Rien ne dépasse de 7 cm, sans collision. */
+	void RadomeBrokenTrack(FRadomeBuilder& M, const FBSRadomeLayout& L)
+	{
+		constexpr double Floor = 0.04;   // dessus de la piste
+		constexpr int32 Spots = 30;
+		auto H = [](double K) { return BSRadomeSpace::Hash(K); };
+		auto Chunk = [&](const FVector2D& P, double Size, double Low, double High, double Lean, int32 Sides, EMat Mat, double Key)
+		{
+			const double Way = DecorTau * H(Key * 1.3);
+			auto Rim = [&](int32 v, double Scale, double Y)
+			{
+				const int32 W = v % Sides;
+				const double B = DecorTau * (W + 0.5 * H(Key + W * 2.3)) / Sides;
+				const double Rr = Size * Scale * (0.68 + 0.5 * H(Key * 2.7 + W * 1.9));
+				const double X = std::cos(B) * Rr, Z = std::sin(B) * Rr;
+				return FVector(P.X + X, Floor + Y + Lean * (X * std::cos(Way) + Z * std::sin(Way)), P.Y + Z);
+			};
+			FVector Mid(0, 0, 0);
+			for (int32 v = 0; v < Sides; ++v) { Mid = Mid + Rim(v, 0.92, High) * (1.0 / Sides); }
+			for (int32 v = 0; v < Sides; ++v)
+			{
+				const FVector A0 = Rim(v, 1.0, Low), A1 = Rim(v + 1, 1.0, Low), B0 = Rim(v, 0.92, High), B1 = Rim(v + 1, 0.92, High);
+				M.Quad(Mat, A0, A1, B1, B0, (A0 + A1) * 0.5 - Mid, 0.35);
+				M.Tri(Mat, B0, B1, Mid, DecorUp, 0.5);
+				M.Tri(Mat, A0, A1, FVector(P.X, Floor + Low, P.Y), DecorUp * -1.0, 0.1);   // volume fermé : aucune arête libre sur la piste
+			}
+		};
+		for (int32 k = 0; k < Spots; ++k)
+		{
+			const double A = DecorTau * (k + 0.7 * H(k * 3.1)) / Spots, R = 7.5 + (L.PlayRadius - 9.5) * std::sqrt(H(k * 5.3));
+			const FVector2D C(std::cos(A) * R, std::sin(A) * R);
+			for (int32 i = 0; i < 5; ++i)   // croûtes décollées
+			{
+				const double B = DecorTau * (i + 0.6 * H(k + i * 7.7)) / 5.0, D = 0.3 + 0.45 * H(k * 1.9 + i);
+				Chunk(FVector2D(C.X + std::cos(B) * D, C.Y + std::sin(B) * D), 0.22 + 0.2 * H(k * 2.3 + i), -0.03, 0.028 + 0.014 * H(i * 1.1 + k), 0.07, 6, EMat::Track, k * 11.3 + i);
+			}
+			for (int32 i = 0; i < 22; ++i)   // miettes
+			{
+				const double B = DecorTau * H(k * 9.1 + i * 1.7), U = H(k * 6.7 + i * 2.9), D = 0.2 + 2.1 * U * U;
+				const double Size = 0.028 + 0.07 * H(k + i * 5.1) * (1.0 - 0.5 * U);
+				Chunk(FVector2D(C.X + std::cos(B) * D, C.Y + std::sin(B) * D), Size, -0.004, std::min(Size * 0.7, 0.05), 0.15, 5, i % 5 == 0 ? EMat::Concrete : EMat::Track, k * 23.7 + i * 1.7);
+			}
+		}
+	}
+
 	void RadomeIsland(FRadomeBuilder& M, const FBSRadomeIsland& I, bool bModules)
 	{
 		const FRadomeFrame F = FRadomeFrame::Yawed(FVector(I.Pos.X, 0, I.Pos.Y), I.RotRad);
@@ -1249,6 +1294,7 @@ void FBSRadomeDecor::Build(const FBSRadomeLayout& Layout, const FBSRadomeModules
 		RadomeIsland(M, Layout.Islands[i], Modules.bIslands);
 		RadomeDebris(M, Layout.Islands[i], i, Layout.IslandDebris);
 	}
+	RadomeBrokenTrack(M, Layout);
 	RadomeSlabs(M, Layout);
 	RadomeSky(M);
 	const FBSRadomeDecorConfig& C = Layout.Decor;

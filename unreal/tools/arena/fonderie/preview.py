@@ -298,10 +298,10 @@ def surface(m, slot):
 
 
 def mould(px, py):
-    """Moule du Contremaître incrusté (même calcul que build_fonderie_kit.mould_code) : plaque, arête, rainure, crasse, creux."""
+    """Distance au moule du Contremaître (même calcul que build_fonderie_kit.mould_code), pour la crasse et la rouille au contact."""
     m = look.MOULD
     qy = S.math("ABSOLUTE", py)
-    iron = run = None
+    iron = None
     for x, y, hx, hy, deg, r, flare in [m["runner"]] + list(m["parts"]):
         ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         ox, oy = px - x, qy - y
@@ -311,35 +311,8 @@ def mould(px, py):
         ay = S.math("ABSOLUTE", ly) - (1.0 + along * flare) * hy + r
         ux, uy = S.math("MAXIMUM", ax, 0.0), S.math("MAXIMUM", ay, 0.0)
         d = S.math("SQRT", ux * ux + uy * uy) + S.math("MINIMUM", S.math("MAXIMUM", ax, ay), 0.0) - r
-        side = S.math("GREATER_THAN", ax, ay)
-        go = lx + (ly - lx) * side
-        if iron is None:
-            iron, run = d, go
-        else:
-            run = run + (go - run) * S.math("LESS_THAN", d, iron)
-            iron = S.math("MINIMUM", iron, d)
-    slot = None
-    for x, y, hx, hy, deg in m["slots"]:
-        ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-        ox, oy = px - x, qy - y
-        d = S.math("MAXIMUM", S.math("ABSOLUTE", ox * ca + oy * sa) - hx, S.math("ABSOLUTE", oy * ca - ox * sa) - hy)
-        slot = d if slot is None else S.math("MINIMUM", slot, d)
-    near = lambda half, soft, x: 1.0 - step(half - soft, half + soft, S.math("ABSOLUTE", x))
-    hold = m["calm"] + (1.0 - m["calm"]) * step(m["calm_from"], m["calm_to"], S.math("SQRT", px * px + py * py))
-    pitch, inset, radius = m["bolt"]
-    bx, by = (S.math("FRACT", run / pitch + 0.5) - 0.5) * pitch, iron + inset
-    bolt = S.math("SQRT", bx * bx + by * by)
-    pitch, half, reach = m["lug"]
-    iron = S.math("MINIMUM", iron, S.math("MAXIMUM", S.math("ABSOLUTE", S.math("FRACT", run / pitch) - 0.5) * pitch - half, S.math("ABSOLUTE", iron - reach * 0.5) - reach * 0.6))
-    plate = (1.0 - step(-0.008, 0.008, iron)) * hold
-    head = (1.0 - step(radius - 0.005, radius + 0.005, bolt)) * hold
-    inside = S.math("LESS_THAN", iron, 0.0)
-    lip = S.math("MAXIMUM", near(m["lip_half"], 0.004, iron), near(0.011, 0.003, slot - 0.012) * inside)
-    lip = S.math("MAXIMUM", lip * (0.45 + 0.55 * step(0.38, 0.56, noise(vec(px + 0.6, py + 0.6), 1.7, 3.0))) * hold, head * 0.75)
-    dent = near(m["groove_half"] * 0.9, m["groove_half"] * 0.2, iron + m["groove_at"])
-    groove = S.math("MAXIMUM", S.math("MAXIMUM", dent, 1.0 - step(-0.004, 0.004, slot)), near(0.017, 0.005, bolt - radius - 0.012)) * hold
-    grime = (1.0 - step(0.0, 0.16, iron)) * (1.0 - inside) * hold
-    return plate, lip, groove, grime
+        iron = d if iron is None else S.math("MINIMUM", iron, d)
+    return iron
 
 
 def floor(joint):
@@ -363,7 +336,7 @@ def floor(joint):
     zone = (zone * (0.60 + 0.80 * noise(vec(px + 6.2, py + 6.2), 0.31, 4.0)) + 0.30 * worn).sat()
     cu, cv, _ = split(uvs(0))
     crack, chip, sx, sy = usure_lire(vec(cu * f["crack_tile"] + S.math("FRACT", tone * 37.31), cv * f["crack_tile"] - S.math("FRACT", tone * 71.93)), zone)
-    rust = grease = pale = 0.0
+    grease = pale = 0.0
     if joint:
         crack = chip = sx = sy = S.math("MULTIPLY", tone, 0.0)
     else:
@@ -377,23 +350,21 @@ def floor(joint):
         c = cscale(cmix(c, cscale(f["wear"], f["casse_fond"] * (0.55 + 0.45 * grey)), bed), tone_k)
         sx, sy = sx * (1.0 - bed) + kx * (1.0 / f["lip"]), sy * (1.0 - bed) + ky * (1.0 / f["lip"])
         chip = S.math("MAXIMUM", chip, bed)
-        _, flake, stain = planche("taches", cscale(vec(py, -1.0 * px), 0.155))
+        _, _, stain = planche("taches", cscale(vec(py, -1.0 * px), 0.155))
         where = noise(vec(px + 20.0, py + 20.0), 0.12, 4.0)
         grease = step(0.50, 0.74, stain) * step(0.44, 0.60, where)
         pale = (1.0 - step(0.20, 0.44, stain)) * (1.0 - step(0.40, 0.54, where))
         c = cscale(c, (1.0 - f["grease"] * grease) * (1.0 + f["pale"] * pale))
-        rust = step(0.35, 0.75, flake * step(0.42, 0.62, noise(vec(px + 35.0, py + 35.0), 0.22, 4.0))) * 0.85
     c = cmix(c, cscale(f["wear"], grey), worn * step(0.35, 0.6, spot) * f["edge_wear"])
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
     c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(f["moss_from"], f["moss_to"], edge) * 0.8)
-    plate = groove = lip = 0.0
     if not DEBORDEMENT:
-        plate, lip, groove, grime = mould(px, py)
-        c = cscale(c, 1.0 - 0.45 * grime)
-        c = cmix(c, cscale(cscale(vec(*look.MOULD["iron"]), 0.7 + 0.6 * macro), 0.75 + 0.5 * spot), plate)
-        c = cmix(c, cscale(look.MOULD["rust"], 0.6 + 0.8 * spot), plate * rust)
-        c = cscale(cmix(c, look.MOULD["lip"], lip), 1.0 - groove * look.MOULD["groove"])
+        iron = mould(px, py)
+        outside = S.math("GREATER_THAN", iron, 0.0)
+        drunk = (1.0 - step(0.0, 0.55, iron + 0.5 * (noise(vec(px + 2.2, py + 2.2), 1.3, 4.0) - 0.4))) * step(0.40, 0.62, noise(vec(px + 35.0, py + 35.0), 0.33, 4.0)) * outside
+        c = cmix(c, cscale(look.MOULD["rust"], 0.6 + 0.8 * grey), drunk * 0.55)
+        c = cscale(c, 1.0 - 0.6 * (1.0 - step(0.0, 0.13, iron)) * outside)
     soot = 0.0
     spots = [(i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in ARENA["islands"]["items"]]
     for (gx, gz), r in spots:
@@ -413,16 +384,9 @@ def floor(joint):
     rough = rough * (1.0 - f["slab_gloss"] + 1.5 * f["slab_gloss"] * rc)
     rough = rough + (f["rough_wet"] - rough) * wet
     rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * f["harm_rough"] + 0.12 * pale - 0.05 * grease + (1.0 - sharp) * f["wear_rough"]).sat()
-    if not DEBORDEMENT:
-        dry = 1.0 - pud
-        rough = rough + (look.MOULD["rough"] + 0.16 * spot - rough) * (plate * dry)
-        rough = rough + (look.MOULD["lip_rough"] - rough) * (lip * dry)
-        rough = rough + (0.9 - rough) * (groove * dry)
-    bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - groove})
-    calm = (1.0 - pud) * (1.0 - plate) * f["lip"]
-    S.put(bump.inputs["Normal"], penche(f["tex"], uv, f["normal"], 1.0 - pud, sx * calm, sy * calm))
+    calm = (1.0 - pud) * f["lip"]
     lean = cscale(vec(ra - 0.5, rb - 0.5), 2.0 * f["slab_tilt"] * (1.0 - pud))
-    n = S.node("ShaderNodeVectorMath", {0: S(bump.outputs[0]), 1: lean}, operation="ADD")
+    n = S.node("ShaderNodeVectorMath", {0: penche(f["tex"], uv, f["normal"], 1.0 - pud, sx * calm, sy * calm), 1: lean}, operation="ADD")
     principled(c, rough, 0.0, S(S.node("ShaderNodeVectorMath", {0: S(n.outputs[0])}, operation="NORMALIZE").outputs[0]))
 
 

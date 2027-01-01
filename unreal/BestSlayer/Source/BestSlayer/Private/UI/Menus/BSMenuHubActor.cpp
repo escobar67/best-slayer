@@ -74,7 +74,10 @@ namespace BSMenuHubActorDetail
 			{nullptr, FColor(126, 206, 220), 1.4f},                               // Cold
 			{nullptr, FColor(44, 54, 70), 0.f},                                   // Far
 			{nullptr, FColor(255, 188, 70), 0.4f},                                // Core
-			{nullptr, FColor(3, 4, 8), 0.f}};                                     // Void
+			{nullptr, FColor(3, 4, 8), 0.f},                                      // Void
+			{TEXT("Hub/MI_Hub_DallePale"), FColor(92, 94, 98), 0.f},              // DallePale
+			{TEXT("Hub/MI_Hub_Dalle"), FColor(76, 79, 85), 0.f},                  // Dalle
+			{TEXT("Hub/MI_Hub_DalleSombre"), FColor(66, 64, 63), 0.f}};           // DalleSombre
 		static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EBSMenuHubMat::Count), "Une apparence par matière du hub");
 		return Looks[static_cast<int32>(Mat)];
 	}
@@ -423,6 +426,10 @@ static void Gather(const TArray<FBSMenuHubFace>& Faces, TArray<FBSArenaMeshBuild
 			B.AddQuad(PA, BSArenaSpace::ToUnreal(F.D), PC, PB);
 		}
 		OrientUV(B, First, F.Mat);
+		for (int32 I = First; F.Seed > 0.f && I < B.UV0.Num(); ++I)
+		{
+			B.UV0[I] = B.UV0[I] + F.ShiftUV();
+		}
 	}
 }
 }
