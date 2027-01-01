@@ -114,6 +114,7 @@ protected:
 	virtual bool OnRelease(FName AttackId) override;
 	virtual FVector ActiveTick(float Dt) override;
 	virtual void BossTick(float Dt) override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual FVector IdleMove(const FVector& ToTarget, float DistCm) override;
 	virtual void CleanupEffects() override;
 	virtual float IncomingMultiplier() const override;
@@ -197,6 +198,10 @@ private:
 	void TickHop(float Dt);
 	/** Décolle vers To (cm, au sol) en Seconds. */
 	void HopTowards(const FVector& To, float Seconds);
+	/** Bond coupé net (Étourdi, phase, mort) : elle retombe de là où elle est, au lieu de sauter d'un coup à l'arrivée. */
+	void DropFromHop();
+	void TickFall(float Dt);
+	void LandHop(const FVector& At);
 	/** Bond sur le héros (« pounce ») : point d'arrivée, gardé dans l'arène. */
 	FVector PounceTarget() const;
 
@@ -226,6 +231,11 @@ private:
 	float HopSpan = 0.8f;
 	FVector HopFrom = FVector::ZeroVector;
 	FVector HopTo = FVector::ZeroVector;
+	// Chute d'un bond coupé
+	float FallLeft = 0.f;
+	float FallSpan = 0.f;
+	FVector FallFrom = FVector::ZeroVector;
+	FVector FallTo = FVector::ZeroVector;
 	bool bHopReady = false;
 	FVector PounceTo = FVector::ZeroVector;
 	int32 PounceZone = 0;

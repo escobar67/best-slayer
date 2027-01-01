@@ -4,6 +4,7 @@
 
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Enemies/BSEnemyBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/BSHeroCombat.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -1199,6 +1200,11 @@ void ABSVfxWorld::FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS
 		// Un boss à genoux n'est plus dans sa capsule : ses fissures flottaient à côté de lui. Le signe d'exécution parle seul
 		const ABSBossBase* Chief = Cast<ABSBossBase>(Marked[I]);
 		if (Chief && (Chief->IsDead() || Chief->GetBossState() == EBSBossState::Stunned))
+		{
+			continue;
+		}
+		// Un ennemi abattu non plus : son corps se défaisait, et ses fissures restaient seules en l'air
+		if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Marked[I]); Foe && Foe->IsDead())
 		{
 			continue;
 		}

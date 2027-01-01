@@ -69,6 +69,12 @@ namespace BSCrapaudMath
 	BESTSLAYER_API FVector FarPoint(const FVector& ArenaCenter, float StartRad, int32 Points, float Radius, const FVector& Target, bool bHasTarget);
 	/** Position pendant le bond à la part K (0..1) : ligne droite de From à To, arc de hauteur Height (sin(K π)). */
 	BESTSLAYER_API FVector HopPosition(const FVector& From, const FVector& To, float K, float Height);
+	/** Durée (s) de la chute d'un bond coupé, de HeightCm de haut : lourde, jamais instantanée ni flottante. */
+	BESTSLAYER_API float FallSeconds(float HeightCm);
+	/** Position pendant cette chute à la part K (0..1) : elle accélère vers le sol. */
+	BESTSLAYER_API FVector FallPosition(const FVector& From, const FVector& To, float K);
+	/** Où elle retombe : sous elle, écartée du héros d'au moins GapCm (Away s'ils sont confondus), à LimitCm du centre au plus. */
+	BESTSLAYER_API FVector FallSpot(const FVector& At, const FVector& Hero, float GapCm, const FVector& Away, const FVector& ArenaCenter, float LimitCm);
 }
 
 /**

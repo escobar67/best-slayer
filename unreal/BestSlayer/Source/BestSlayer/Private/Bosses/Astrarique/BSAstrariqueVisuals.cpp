@@ -35,6 +35,9 @@ namespace
 	constexpr float AstraShellFlash = 1.5f;
 	/** Coup encaissé fermé : part de cet éclat. À plein, des coups enchaînés gardaient la coque blanche et cachaient les gestes. */
 	constexpr float AstraShellHitShare = 0.35f;
+	/** Éclat de la coque au repos, puis pendant une préparation ou une attaque : pleine, elle cachait le corps et tous ses gestes. */
+	constexpr float AstraShellRest = 0.6f;
+	constexpr float AstraShellActing = 0.35f;
 
 	/** Coque : gonflement à l'ouverture (part de sa taille, s), maille d'hexagones (colonnes, rangées, °/s). */
 	constexpr float AstraShellSwell = 0.35f;
@@ -452,7 +455,10 @@ void UBSAstrariqueVisuals::TickShell(float Dt)
 	const float Shown = Shell.ShownAlpha();
 	const FVector Size = Shell.IsVisible() ? ShellSizeCm * Swell : FVector::ZeroVector;
 	const float Burst = Boss->IsGuardClosed() ? Shell.Flash * AstraShellHitShare : Shell.Flash;
-	AstraLit(ShellMaterial, ShellEnergy * Shown * (1.f + AstraShellFlash * Burst));
+	const bool bActing = Boss->GetBossState() == EBSBossState::Windup || Boss->GetBossState() == EBSBossState::Active;
+	ShellCalm = FMath::FInterpTo(ShellCalm, bActing ? AstraShellActing : AstraShellRest, Dt, 8.f);
+	const float Veil = Boss->IsGuardClosed() ? ShellCalm : 1.f; // l'ouverture garde tout son éclat
+	AstraLit(ShellMaterial, ShellEnergy * Shown * (Veil + AstraShellFlash * Burst));
 	PlaceShape(ShellShape, At, FRotator::ZeroRotator, Size);
 	// Maille d'hexagones : discrète fermée, elle flambe à chaque coup encaissé.
 	ShellYaw += AstraLatticeTurnDeg * Dt;

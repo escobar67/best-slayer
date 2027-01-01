@@ -42,10 +42,10 @@
 		}
 	},
 	"enemies": {
-		"_doc": "enemy_animator.gd : CLIPS, BLEND (0,12), fondu de la mort (0,05), MOVE_THRESHOLD, MOVE_RATE_MIN / MAX, désynchronisation de l'idle à l'apparition (identifiant modulo 997 × 0,37 s). types > <id> > clips : clips propres à un type (vide = noms ci-dessous).",
+		"_doc": "enemy_animator.gd : CLIPS, BLEND (0,12), fondu de la mort (0,16 ; Godot 0,05, où un ennemi courbé se redressait d'une image à l'autre), MOVE_THRESHOLD, MOVE_RATE_MIN / MAX, désynchronisation de l'idle à l'apparition (identifiant modulo 997 × 0,37 s). types > <id> > clips : clips propres à un type (vide = noms ci-dessous).",
 		"clips": { "idle": "idle", "move": "move", "attack_windup": "attack_windup", "attack": "attack", "hit": "hit", "death": "death" },
 		"blend_s": 0.12,
-		"death_blend_s": 0.05,
+		"death_blend_s": 0.16,
 		"move_threshold_ms": 0.35,
 		"move_rate": [0.6, 1.6],
 		"spawn_desync_s": 0.37,

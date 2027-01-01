@@ -4,6 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "TimerManager.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyFx.h"
@@ -172,6 +173,9 @@ float ABSTank::IncomingMultiplier(const FVector& From, bool bArea) const
 
 // ---------------------------------------------------------------- Pétard
 
+/** Temps où sa coque se voit encore dans la boule de feu (s) : deux à trois images. */
+static constexpr float PetardBlownS = 0.045f;
+
 ABSPetard::ABSPetard()
 {
 	EnemyId = TEXT("petard");
@@ -289,6 +293,15 @@ void ABSPetard::Explode(const FVector& At, bool bKilledDuringFuse)
 	Blast(At, Brain.T.Radius, Data.Damage, true, Brain.T.Knockback, Credit);
 	BP_OnExplode(At, Brain.T.Radius);
 	ABSVfxWorld::PetardExplode(this, At, Brain.T.Radius);
+	// La boule de feu l'emporte : sinon il restait entier, posé devant les flammes, jusqu'à son retrait (0,23 s)
+	FTimerHandle Gone;
+	GetWorldTimerManager().SetTimer(Gone, [WeakThis = TWeakObjectPtr<ABSPetard>(this)]()
+	{
+		if (WeakThis.IsValid())
+		{
+			WeakThis->GetMesh()->SetVisibility(false, true);
+		}
+	}, PetardBlownS, false);
 	UBSAudioSubsystem::Cue(this, TEXT("petard.explode"), At, EnemyId.ToString());
 }
 

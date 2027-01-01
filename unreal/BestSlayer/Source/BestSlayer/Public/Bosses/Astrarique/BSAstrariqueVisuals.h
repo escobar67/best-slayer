@@ -99,6 +99,8 @@ private:
 	/** Temps depuis l'ouverture : la coque gonfle en éclatant. */
 	float ShellOpenAge = 0.f;
 	float ShellYaw = 0.f;
+	/** Part de l'éclat de la coque fermée, plus faible quand elle prépare ou frappe. */
+	float ShellCalm = 0.6f;
 	/** Reste du gonflement d'un changement de phase (1 → 0). */
 	float PhaseSwell = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> ShellLattice;
