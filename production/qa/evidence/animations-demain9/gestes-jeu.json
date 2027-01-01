@@ -1,0 +1,89 @@
+{
+ "gestes": {
+  "Jump_Loop": {
+   "source": "Greystone Jump_Fall, genou gauche monté, un bras haut devant, un bras bas derrière",
+   "images_par_s": 60,
+   "duree_s": 2.5,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 2.96,
+   "secousse_main_cm": 0.0,
+   "raccord_boucle_cm": 0.0
+  },
+  "kit__jump_start": {
+   "source": "Greystone Jump_Start puis Jump_Apex, bras lancés, genou qui monte",
+   "images_par_s": 60,
+   "duree_s": 0.5,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -5.46,
+   "secousse_main_cm": 6.3
+  },
+  "kit__dive": {
+   "source": "Kwang Knockback_Bwd retourné en coup de pied sauté, jambe droite tendue en diagonale",
+   "images_par_s": 60,
+   "duree_s": 0.5,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 56.77,
+   "secousse_main_cm": 1.5,
+   "raccord_boucle_cm": 0.0
+  },
+  "kit__dive_land": {
+   "source": "Greystone Ability_Ultimate (réception), jambe tendue de côté, une main au sol, l'autre derrière",
+   "images_par_s": 60,
+   "duree_s": 0.6333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 3.9
+  },
+  "temps__incantation": {
+   "source": "Gideon Blackhole_Start : ramassé, vrille d'un tour, bras qui s'ouvrent",
+   "images_par_s": 60,
+   "duree_s": 0.6,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 77.4,
+   "tour_source_deg": 306
+  },
+  "kit__hit_front": {
+   "source": "Greystone HitReact_Front sur les pieds de l'attente, épaule arrachée en arrière",
+   "images_par_s": 60,
+   "duree_s": 0.3333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 0.0,
+   "secousse_main_cm": 16.3
+  },
+  "kit__hit_heavy": {
+   "source": "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "secousse_main_cm": 9.0
+  }
+ },
+ "raccords_cm": {
+  "saut (fin) vers en l'air": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_front (fin) vers attente": {
+   "LeftFoot": 1.1,
+   "RightFoot": 1.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_heavy (fin) vers attente": {
+   "LeftFoot": 0.1,
+   "RightFoot": 0.2,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__dive_land (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.4,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  }
+ }
+}

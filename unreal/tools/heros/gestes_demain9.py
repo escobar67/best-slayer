@@ -1,0 +1,196 @@
+"""Gestes de Demain-9, pris à Greystone, Gideon, Kwang et Steel (Paragon) : composition et cuisson, en Python ordinaire.
+
+  BS_HEROS_GLB=<chr_demain_9_tripo_jeu.glb> python gestes_demain9.py <BS_Packs/Saved/reciblage/demain_9> <clips_demain_9.json> <chiffres.json>
+Écrit cuit/<geste>.json (repris par recibler_packs.py > cuire). Mêmes noms et durées que les gestes du modèle.
+Seuls les gestes faibles du relevé sont refaits : coups reçus, piqué et sa réception, élan d'ultime, saut et pose en l'air.
+Restent ceux du modèle : attente, course, tous les coups de pied, esquive, compétence, rebond, pas d'ultime, mort.
+Repère : composant d'Unreal, cm, face à +Y, gauche +X. Aucun geste de pack n'entre dans le dépôt (licence Unreal).
+"""
+import json
+import sys
+
+import numpy as np
+
+from controler_packs import FPS, M, Kitchen, aim, between, carry, gaps, join, lean, part, ramp, sample
+
+HIPS, SIDE, SPIN, ROLL = M + "Hips", (-1, 0, 0), (0, 0, 1), (0, 1, 0)      # degrés positifs : vers l'avant, vers sa droite, vers sa gauche
+LEGS = [M + s + b for s in ("Left", "Right") for b in ("UpLeg", "Leg", "Foot", "ToeBase")]
+
+
+def bake(folder, out_json, notes):
+    k = Kitchen(folder)
+    pack, joins = k.pack, {}
+    count = lambda tracks: len(tracks[HIPS])
+    clock = lambda tracks: np.arange(count(tracks)) / FPS
+
+    def bend(tracks, bone, axis, deg):
+        return lean(pack, tracks, M + bone, axis, deg)
+
+    def shift(tracks, x=0.0, y=0.0, z=0.0):
+        tracks = {b: v.copy() for b, v in tracks.items()}
+        tracks[HIPS][:, :3] += np.stack([np.broadcast_to(v, count(tracks)) for v in (x, y, z)], 1)
+        return tracks
+
+    def feet(tracks):
+        dst = pack.world(tracks, tracks)
+        return {s: dst[M + s + "Foot"][:, :3].copy() for s in ("Left", "Right")}
+
+    def hand(tracks, side, goal, w=1.0):
+        """Main amenée à `goal`, compté depuis le haut du buste (x vers l'extérieur, y avant, z haut)."""
+        sign, dst = (1 if side == "Left" else -1), pack.world(tracks, tracks)
+        return carry(pack, tracks, side, dst[M + "Spine2"][:, :3] + np.asarray(goal, float) * [sign, 1, 1], (sign * 0.7, -0.5, -0.5), np.broadcast_to(w, count(tracks)))
+
+    def point(tracks, bone, child, goal, w=1.0):
+        return aim(pack, tracks, M + bone, M + child, goal, np.broadcast_to(w, count(tracks)))
+
+    def closed(tracks):
+        return {b: np.concatenate([v[:-1], v[:1]]) for b, v in tracks.items()}
+
+    rest = pack.model_clip("Idle_Loop", FPS)
+    still = lambda n: {b: np.repeat(v, n, 0) for b, v in sample(rest, [0.0]).items()}
+
+    def settle(tracks, begin):
+        end = clock(tracks)[-1]
+        calm, w = sample(rest, clock(tracks) - end, True), ramp(count(tracks), (begin, 0), (end, 1))
+        return {b: between(v, calm[b], w) for b, v in tracks.items()}
+
+    def upper(base, clip, w):
+        """Haut du corps de `clip` posé sur les jambes de `base`."""
+        return {b: v if b == HIPS or b in LEGS else between(v, clip[b], w) for b, v in base.items()}
+
+    # --- en l'air : un genou monté, bras décalés pour l'équilibre (plus de croix) ---
+    model_air = pack.model_clip("Jump_Loop", FPS)[1]
+    air_z = float(model_air[HIPS][:, 2].mean())
+
+    def afloat(tracks, share=0.25):
+        tracks = {b: v.copy() for b, v in tracks.items()}
+        tracks[HIPS][:, :2] *= 0.3
+        tracks[HIPS][:, 2] = air_z + share * (tracks[HIPS][:, 2] - tracks[HIPS][:, 2].mean())
+        return tracks
+
+    n = int(2.5 * FPS) + 1
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    raw = k.take("Jump_Fall", "greystone")
+    air = closed(afloat(sample(raw, np.linspace(0, raw[0], n))))
+    air = bend(air, "LeftUpLeg", SIDE, -30 + 4 * np.sin(a))
+    air = bend(air, "LeftLeg", SIDE, 42 + 5 * np.sin(a - 0.8))
+    air = bend(air, "RightUpLeg", SIDE, 8 + 4 * np.sin(a + 2.0))
+    air = bend(air, "Hips", SIDE, 9.0)
+    air = hand(air, "Left", np.stack([44 + 2 * np.sin(a), -16 + 3 * np.sin(a), -16 + 4 * np.sin(2 * a)], 1))
+    air = hand(air, "Right", np.stack([46 + 2 * np.sin(a), 12 + 3 * np.sin(a + 1), 20 + 4 * np.sin(2 * a + 1)], 1))
+    k.keep("Jump_Loop", "Greystone Jump_Fall, genou gauche monté, un bras haut devant, un bras bas derrière", air, loop=True, feet=False)
+    top = {b: v[:1] for b, v in air.items()}
+
+    leap = join([(part(k.take("Jump_Start", "greystone"), [(0, 0.10), (0.05, 0.15), (0.17, 0.28)]), 0), (part(k.take("Jump_Apex", "greystone"), [(0, 0.0), (0.33, 0.23)]), 0.08)])
+    n = count(leap)
+    leap = afloat(leap, 0.2)
+    leap = bend(leap, "LeftUpLeg", SIDE, -ramp(n, (0, 0), (0.12, 34), (0.5, 20)))
+    leap = bend(leap, "LeftLeg", SIDE, ramp(n, (0, 0), (0.12, 50), (0.5, 30)))
+    leap = {b: between(v, np.repeat(top[b], n, 0), ramp(n, (0.22, 0), (0.48, 1))) for b, v in leap.items()}
+    k.keep("kit__jump_start", "Greystone Jump_Start puis Jump_Apex, bras lancés, genou qui monte", leap, feet=False)
+    joins["saut (fin) vers en l'air"] = gaps(k.at("kit__jump_start", 0.5)[1], 0, k.at("Jump_Loop", 0)[1], 0)
+
+    # --- piqué : coup de pied sauté en diagonale ; la ligne va de la main gauche (haut) au pied droit (bas, devant) ---
+    n = int(0.5 * FPS) + 1
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    raw = k.take("Knockback_Bwd", "kwang")
+    dive = closed(sample(raw, np.linspace(0, 0.5, n)))
+    dive[HIPS][:, :3] = [0, 0, air_z - 2]
+    dive = bend(dive, "Hips", SPIN, 48.0)
+    dive = bend(dive, "Hips", SIDE, -26.0)
+    dive = bend(dive, "Hips", ROLL, 20.0)
+    way = np.stack([-0.76 + 0.02 * np.sin(a), 0.48 + 0 * a, -0.44 + 0.02 * np.cos(a)], 1)
+    dive = point(dive, "RightUpLeg", "RightLeg", way)
+    dive = point(dive, "RightLeg", "RightFoot", way + [0, 0, -0.03])
+    dive = point(dive, "RightFoot", "RightToeBase", (-0.25, 0.75, 0.45))
+    dive = point(dive, "LeftUpLeg", "LeftLeg", np.stack([0.12 + 0 * a, 0.90 + 0 * a, 0.22 + 0.05 * np.sin(a)], 1))
+    dive = point(dive, "LeftLeg", "LeftFoot", np.stack([-0.10 + 0 * a, -0.62 + 0.05 * np.sin(a + 1), -0.75 + 0 * a], 1))
+    dive = hand(dive, "Left", np.stack([46 + 1.5 * np.sin(a), -22 + 3 * np.sin(a), 34 + 3 * np.sin(2 * a)], 1))
+    dive = hand(dive, "Right", np.stack([26 + 0 * a, 34 + 1.5 * np.sin(a), -14 + 2 * np.sin(2 * a + 1)], 1))
+    dive = bend(dive, "Head", SIDE, 18.0)
+    k.keep("kit__dive", "Kwang Knockback_Bwd retourné en coup de pied sauté, jambe droite tendue en diagonale", dive, loop=True, feet=False)
+
+    land = part(k.take("Ability_Ultimate", "greystone"), [(0, 3.36), (0.06, 3.40), (0.20, 3.52), (0.40, 3.78), (0.62, 3.90)])
+    n = count(land)
+    land[HIPS][:, :2] -= land[HIPS][:1, :2]
+    ground = feet(land)
+    land = shift(land, z=-ramp(n, (0, -6), (0.06, 3), (0.20, 0)))
+    land = bend(land, "Spine1", SIDE, -ramp(n, (0, 16), (0.20, 20), (0.45, 0)))
+    land = bend(land, "Head", SIDE, -ramp(n, (0, 20), (0.20, 26), (0.45, 0)))
+    land = hand(land, "Left", (50, -26, 12), ramp(n, (0, 0.9), (0.22, 0.8), (0.42, 0)))
+    k.keep("kit__dive_land", "Greystone Ability_Ultimate (réception), jambe tendue de côté, une main au sol, l'autre derrière", settle(pack.reach(land, ground), 0.22))
+
+    # --- élan d'ultime : ramassé, puis vrille complète en montant (c'est le jeu qui monte le corps, 48 cm) ---
+    cast = part(k.take("Blackhole_Start", "gideon"), [(0, 0.0), (0.05, 0.28), (0.13, 0.60), (0.20, 0.80), (0.34, 1.10), (0.48, 1.55), (0.60, 1.72)])
+    n = count(cast)
+    dst = pack.world(cast, cast)
+    left = dst[M + "LeftUpLeg"][:, :2] - dst[M + "RightUpLeg"][:, :2]
+    yaw = np.degrees(np.unwrap(np.arctan2(left[:, 1], left[:, 0])))
+    sense = np.sign(yaw[-1] - yaw[0])
+    want = sense * ramp(n, (0, 0), (0.12, -38), (0.50, 360))
+    cast = bend(cast, "Hips", SPIN, want - yaw)
+    z = cast[HIPS][:, 2]
+    cast[HIPS][:, :2] = 0
+    cast[HIPS][:, 2] = np.where(clock(cast) < 0.13, z, 0) + np.where(clock(cast) < 0.13, 0, 1) * ramp(n, (0.13, float(z[int(0.13 * FPS)])), (0.34, air_z + 2))
+    cast = bend(cast, "LeftUpLeg", SIDE, 0.0)
+    w = ramp(n, (0.34, 0), (0.50, 1))
+    cast = {b: between(v, np.repeat(top[b], n, 0), 0.75 * w) if b in LEGS else v for b, v in cast.items()}
+    cast = hand(cast, "Left", (48, -6, 32), w)
+    cast = hand(cast, "Right", (48, 6, 8), w)
+    cast = bend(cast, "Spine1", SIDE, -ramp(n, (0.30, 0), (0.50, 14), (0.60, 10)))
+    first = still(n)
+    cast = {b: between(first[b], v, ramp(n, (0, 0), (0.06, 1))) for b, v in cast.items()}
+    k.keep("temps__incantation", "Gideon Blackhole_Start : ramassé, vrille d'un tour, bras qui s'ouvrent", cast)
+    info = k.report["temps__incantation"]
+    info["tour_source_deg"] = round(float(yaw[-1] - yaw[0]))
+
+    # --- coups reçus : pieds de l'attente plantés ; le jeu entre à 0,05 s (léger) et 0,08 s (lourd) ---
+    n = int(round(0.3333 * FPS)) + 1
+    base = still(n)
+    ground = feet(base)
+    jolt = part(k.take("HitReact_Front", "greystone"), [(0, 0.08), (0.05, 0.19), (0.12, 0.25), (0.33, 0.60)])
+    hit = upper(base, {b: v[:n] for b, v in jolt.items()}, ramp(n, (0, 0.5), (0.05, 1), (0.14, 1), (0.33, 0)))
+    hit = shift(hit, y=-ramp(n, (0, 3), (0.05, 12), (0.11, 11), (0.23, -4), (0.33, 0)), z=-ramp(n, (0, 2), (0.06, 12), (0.14, 10), (0.33, 0)))
+    hit = bend(hit, "Hips", SIDE, -ramp(n, (0, 3), (0.05, 10), (0.11, 9), (0.23, -7), (0.33, 0)))
+    hit = bend(hit, "Spine1", SIDE, -ramp(n, (0, 1), (0.05, 2), (0.11, 2), (0.23, -8), (0.33, 0)))
+    hit = bend(hit, "Spine1", SPIN, ramp(n, (0, 4), (0.05, 14), (0.11, 12), (0.33, 0)))
+    hit = bend(hit, "Neck", SIDE, ramp(n, (0, 0), (0.05, 12), (0.11, 12), (0.33, 0)))
+    k.keep("kit__hit_front", "Greystone HitReact_Front sur les pieds de l'attente, épaule arrachée en arrière", pack.reach(hit, ground))
+
+    n = int(round(0.70 * FPS)) + 1
+    base = still(n)
+    ground = feet(base)
+    t = np.arange(n) / FPS
+    hop = lambda start, span: np.sin(np.pi * np.clip((t - start) / span, 0, 1))
+    back = ramp(n, (0.03, 0), (0.15, 36), (0.44, 36), (0.62, 0))
+    ground["Right"] = ground["Right"] + np.stack([0 * back, -back, 9 * hop(0.03, 0.12) + 7 * hop(0.44, 0.18)], 1)
+    thrown = {b: np.repeat(v, n, 0) for b, v in sample(k.take("Steel_KnockBack_Bwd", "steel"), [0.3]).items()}
+    big = upper(base, thrown, ramp(n, (0, 0.35), (0.06, 1), (0.22, 1), (0.44, 0)))
+    big = shift(big, y=-ramp(n, (0, 6), (0.07, 20), (0.20, 26), (0.44, 6), (0.70, 0)), z=-ramp(n, (0, 2), (0.10, 12), (0.24, 18), (0.46, 12), (0.70, 0)))
+    big = bend(big, "Hips", SIDE, -ramp(n, (0, 6), (0.07, 20), (0.20, 17), (0.42, -16), (0.70, 0)))
+    big = bend(big, "Hips", SPIN, ramp(n, (0, 4), (0.07, 16), (0.22, 16), (0.44, 0)))
+    big = bend(big, "Spine1", SIDE, ramp(n, (0, 0), (0.07, 8), (0.22, 10), (0.44, 10), (0.70, 0)))
+    big = bend(big, "Spine1", SPIN, ramp(n, (0, 4), (0.07, 16), (0.22, 14), (0.44, 0)))
+    big = bend(big, "Neck", SIDE, ramp(n, (0, 0), (0.07, 24), (0.24, 24), (0.50, 0)))
+    k.keep("kit__hit_heavy", "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant", settle(pack.reach(big, ground), 0.50))
+
+    calm = pack.world(*(sample(rest, [0.0]),) * 2)
+    for name in ("kit__hit_front", "kit__hit_heavy", "kit__dive_land"):
+        joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, calm, 0)
+    for info in k.report.values():
+        for gone in ("lame_sous_le_sol_cm", "pointe_max_m_s", "coup", "impact_vitesse_max_s"):
+            info.pop(gone, None)
+    with open(notes, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump({"gestes": k.report, "raccords_cm": joins}, handle, ensure_ascii=False, indent=1)
+    with open(out_json, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump({"_doc": "Gestes de Demain-9 repris de Greystone, Gideon, Kwang et Steel (tools/heros/gestes_demain9.py) : boucles. Les clips restent sur le PC (licence).",
+                   "clips": k.table}, handle, ensure_ascii=False, indent=1)
+        handle.write("\n")
+    for name, v in k.report.items():
+        print("{:20}{:6.3f} s  pied {}  secousse {}  boucle {} {}".format(name, v["duree_s"], v["pied_le_plus_bas_cm"], v["secousse_main_cm"], v.get("raccord_boucle_cm", "-"), v.get("tour_source_deg", "")))
+    for name, v in joins.items():
+        print(name, v)
+
+
+if __name__ == "__main__":
+    bake(*sys.argv[1:4])

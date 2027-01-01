@@ -43,11 +43,11 @@ COURTE = [          # les autres héros : une prise de moins d'une minute, sans 
     ("attente", 2.2, []),
     ("course", 2.0, [(0, "avance")]),
     ("arrêt", 1.0, [(0, "halte")]),
-    ("combo", 2.6, [(0.1 + 0.1 * i, "attaque") for i in range(12)]),
-    ("charge", 3.4, [(0.1, "attaque"), (0.1, "tient"), (1.9, "lâche")]),
+    ("combo", 2.6, [(0, "face")] + [(0.1 + 0.1 * i, "attaque") for i in range(12)]),
+    ("charge", 3.4, [(0, "face"), (0.1, "attaque"), (0.1, "tient"), (1.9, "lâche")]),
     ("compétence", 1.8, [(0.1, "lance")]),
     ("dash", 1.2, [(0, "avance"), (0.05, "dash"), (0.4, "halte")]),
-    ("attaque après dash", 1.8, [(0, "avance"), (0.05, "dash"), (0.15, "attaque"), (0.4, "halte")]),
+    ("attaque après dash", 1.8, [(0, "face"), (0, "avance"), (0.05, "dash"), (0.1, "attaque"), (0.4, "halte")]),
     ("saut", 1.8, [(0.1, "saute")]),
     ("plongée", 2.2, [(0.1, "saute"), (0.42, "attaque")]),
     ("touché léger", 1.2, [(0, "halte"), (0.1, "touche")]),
@@ -57,6 +57,7 @@ COURTE = [          # les autres héros : une prise de moins d'une minute, sans 
     ("mort", 3.6, [(0.1 + 0.2 * i, "tue") for i in range(8)])      # répété : un coup juste avant laisse un temps d'invulnérabilité,
 ]
 SCENE = SCENE if HEROS == "fantassin" else COURTE
+FACING = {} if HEROS == "fantassin" else {"combo": 190, "charge": 230, "attaque après dash": 620}      # un ennemi immobile à cette distance (cm) : le contact se lit
 FEW, PAUSE = 3, int(os.environ.get("BS_FILM_PAUSE", "23"))
 ONLY = [m.strip() for m in os.environ.get("BS_FILM_MOMENTS", "").split(",") if m.strip()]     # vide : toute la scène
 SCENE = [row for row in SCENE if not ONLY or row[0] in ONLY or row[0] == "_jauge" and any(m.startswith("ultime") for m in ONLY)]
@@ -73,6 +74,7 @@ class Film:
         self.wait, self.clock, self.index = 0, 0, 0
         self.done, self.log, self.move, self.hunt, self.press, self.notes = set(), [], False, False, 0, []
         self.watch, self.chosen = 0, []
+        self.arrival, self.arrived = 0, False
         self.handle = unreal.register_slate_pre_tick_callback(self.tick)
 
     def reset(self, safe):
@@ -105,12 +107,12 @@ class Film:
     def frappe_fort(self):
         self.reset(0.0)
         self.hurt(20)
-        if HEROS in ("severe", "demain_9", "breche"):      # apply_damage ne porte pas de recul : le coup lourd est annoncé au corps, comme le fait le kit
-            breche = HEROS == "breche"
-            info = unreal.BSBrecheHurtInfo() if breche else unreal.BSHeroHurtInfo()
-            way = self.hero.get_actor_location() + self.hero.get_actor_forward_vector() * 200
-            info.import_text("(bLanded=True,KnockbackCm=1600.0,From=(X=%f,Y=%f,Z=%f))" % (way.x, way.y, way.z) if breche else "(bLanded=True,Knockback=16.0)")
-            self.combat.on_hero_hurt_bp.broadcast(info)
+        # apply_damage ne porte pas de recul : le coup lourd est annoncé au corps, comme le fait le kit
+        breche = HEROS == "breche"
+        info = unreal.BSBrecheHurtInfo() if breche else unreal.BSHeroHurtInfo()
+        way = self.hero.get_actor_location() + self.hero.get_actor_forward_vector() * 200
+        info.import_text("(bLanded=True,KnockbackCm=1600.0,From=(X=%f,Y=%f,Z=%f))" % (way.x, way.y, way.z) if breche else "(bLanded=True,Knockback=16.0)")
+        self.combat.on_hero_hurt_bp.broadcast(info)
 
     def charge_jauge(self):
         for _ in range(40):
@@ -136,6 +138,17 @@ class Film:
             way = unreal.Rotator(roll=0, pitch=0, yaw=self.yaw + turn).get_forward_vector()
             here, ground = self.hero.get_actor_location(), foe.get_actor_location()
             foe.set_actor_location(unreal.Vector(here.x + way.x * 330, here.y + way.y * 330, ground.z), False, True)
+
+    def face(self):
+        """Un seul ennemi, droit devant et immobile, pour voir le contact."""
+        foe = self.nearest()
+        self.chosen = [foe] if foe else []
+        if foe:
+            way, here = unreal.Rotator(roll=0, pitch=0, yaw=self.yaw).get_forward_vector() * FACING[SCENE[self.index][0]], self.hero.get_actor_location()
+            foe.set_actor_location(unreal.Vector(here.x + way.x, here.y + way.y, foe.get_actor_location().z), False, True)
+            foe.set_actor_hidden_in_game(False)
+            foe.set_actor_enable_collision(True)
+            foe.set_actor_tick_enabled(False)
 
     def hurt(self, amount):
         if amount < 99999 and self.index < len(SCENE) and not SCENE[self.index][0].startswith("_"):
@@ -187,8 +200,14 @@ class Film:
             return
         self.wait += 1
         moment = SCENE[self.index][0] if self.index < len(SCENE) else ""
-        self.hold_foes(moment not in ("combat", "ultime"), self.chosen if moment == "ultime dégagé" else ())
+        self.hold_foes(moment not in ("combat", "ultime"), self.chosen if moment in ("ultime dégagé", *FACING) else ())
         if self.wait < 12 * FPS:              # voile de chargement et arrivée du héros (elle peut partir 8 s après le début)
+            return
+        stage = self.hero.get_component_by_class(unreal.BSHeroEntranceComponent)
+        if self.wait == 12 * FPS and stage and self.arrival < 20 * FPS:      # l'arrivée part au lever du voile : on filme une fois finie, pas pendant
+            self.arrival = self.arrival + 1 if stage.is_locked() or not self.arrived else 20 * FPS
+            self.arrived |= stage.is_locked()
+            self.wait -= 1
             return
         if self.wait == 12 * FPS:
             self.pc.set_actor_tick_enabled(False)

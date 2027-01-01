@@ -2,7 +2,7 @@
 
   BS_HEROS_GLB=<chr_breche_tripo_jeu.glb> python gestes_breche.py <BS_Packs/Saved/reciblage/breche> <clips_breche.json> <chiffres.json>
 Écrit cuit/<geste>.json (repris par recibler_packs.py > cuire). Mêmes noms et durées que les gestes du modèle.
-Restent ceux du modèle : esquive, lancer, ultime, garde levée, charge, réceptions, marche en garde, mort.
+Restent ceux du modèle : esquive, lancer, réceptions. Jambes de la marche en garde et fin de la mort : du modèle aussi.
 Repère : composant d'Unreal, cm, face à +Y, gauche +X. Aucun geste de pack n'entre dans le dépôt (licence Unreal).
 """
 import json
@@ -44,6 +44,14 @@ def bake(folder, out_json, notes):
                 sign = 1 if side == "Left" else -1
                 dst = pack.world(tracks, tracks)
                 tracks = carry(pack, tracks, side, dst[M + "Spine2"][:, :3] + np.asarray(goal, float) * [sign, 1, 1], (sign * 0.8, -0.4, -0.6), np.broadcast_to(w, count(tracks)))
+        return tracks
+
+    def place(tracks, left=None, right=None, w=1.0):
+        """Mains amenées à un point du sol, compté depuis l'aplomb du bassin (x vers l'extérieur, y avant, z depuis le sol)."""
+        for side, goal in (("Left", left), ("Right", right)):
+            if goal is not None:
+                sign = 1 if side == "Left" else -1
+                tracks = carry(pack, tracks, side, tracks[HIPS][:, :3] * [1, 1, 0] + np.asarray(goal, float) * [sign, 1, 1], (sign * 0.9, -0.5, 0.2), np.broadcast_to(w, count(tracks)))
         return tracks
 
     stand = take("Idle_Combat")
@@ -129,9 +137,23 @@ def bake(folder, out_json, notes):
     three = hands(three, left=(64, 30, -34), right=(64, 30, -34), w=ramp(n, (0.18, 0), (0.25, 1), (0.34, 1), (0.54, 0)))
     k.keep("kit__combo_3", "Steel GuardBreak_A puis GroundSmash_End, deux poings levés puis abattus de chaque côté", settle(three, 0.31), impact=0.25, how="fixe")
 
-    # --- charge relâchée : part de la charge du modèle, tout le corps pousse les deux remparts ---
-    hold = pack.model_clip("kit__charge_hold", FPS)
-    first = sample(hold, [0.0])
+    # --- charge relâchée : part de la charge, tout le corps pousse les deux remparts ---
+    # La charge : poing droit armé derrière la hanche, le buste se vrille de plus en plus puis tremble ; 6 s jouées une fois, sans boucle
+    n = 6 * FPS + 1
+    t = np.arange(n) / FPS
+    wound = {b: between(v, sample(rest, t, True)[b], 0.5) for b, v in still(n).items()}
+    ground = {s: v * [1.25, 1.15, 1] for s, v in feet(still(n)).items()}
+    twist, shake = ramp(n, (0, 0.25), (0.25, 0.55), (1.3, 1)), ramp(n, (0.5, 0), (1.3, 1)) * np.sin(2 * np.pi * 9 * t)
+    wound = shift(wound, y=-9 * twist, z=-10 - 13 * twist + 0.5 * shake)
+    wound = bend(wound, "Hips", SPIN, 22 * twist)
+    wound = bend(wound, "Hips", SIDE, 6 + 8 * twist)
+    wound = bend(wound, "Spine1", SPIN, 40 * twist + 0.8 * shake)
+    wound = bend(wound, "Head", SPIN, -50 * twist)
+    wound = bend(wound, "Head", SIDE, -10 * twist)
+    wound = hands(wound, right=np.stack([34 + 6 * twist, -14 - 26 * twist, -40 + 4 * twist + 0.6 * shake], 1), left=np.stack([20 - 4 * twist, 40 + 6 * twist, -4 + 0 * t], 1))
+    k.keep("kit__charge_hold", "attente de Steel, appuis bas, poing droit armé derrière la hanche, buste qui se vrille", pack.reach(wound, ground))
+    hold = (6.0, k.ready["kit__charge_hold"])
+    first = sample(hold, [1.0])
     push = part(take("Ability_Bash"), [(0, 0.33), (0.05, 0.37), (0.10, 0.455), (0.22, 0.53), (0.42, 0.68), (0.70, 1.06)])
     n = count(push)
     push[HIPS][:, :2] *= 0.35
@@ -144,7 +166,7 @@ def bake(folder, out_json, notes):
         return np.stack([ramp(n, (0.04 + late, 30), (0.10 + late, out), (0.26 + late, out + 5)), ramp(n, (0.04 + late, 16), (0.10 + late, front), (0.26 + late, front - 6)), ramp(n, (0.04 + late, -10), (0.10 + late, up), (0.26 + late, up + 5))], 1)
     push = hands(push, left=drive(0, 44, 54, 30), w=ramp(n, (0.03, 0), (0.09, 1), (0.32, 1), (0.60, 0)))
     push = hands(push, right=drive(0.035, 46, 50, 16), w=ramp(n, (0.03, 0), (0.11, 1), (0.36, 1), (0.62, 0)))
-    k.keep("kit__charge_release", "charge du modèle puis Steel Ability_Bash, les deux bras poussent et s'écartent", settle(push, 0.28), impact=0.10, how="fixe")
+    k.keep("kit__charge_release", "charge puis Steel Ability_Bash, les deux bras poussent et s'écartent", settle(push, 0.28), impact=0.10, how="fixe")
     joins["charge vers relâché"] = gaps(k.at("kit__charge_release", 0)[1], 0, pack.world(first, first), 0)
 
     ram = part(take("Ability_CowCatcher_Charge"), [(0, 0.12), (0.2167, 0.30), (0.2667, 0.36), (0.70, 0.86)])
@@ -193,14 +215,81 @@ def bake(folder, out_json, notes):
     fall = hands(fall, left=(40, -2, 58), right=(40, -2, 58), w=0.8)
     k.keep("kit__plunge", "Steel GroundSmash_Loop, corps arqué, poings au-dessus de la tête", fall, loop=True, feet=False)
 
-    # --- élan de l'ultime : finit sur l'image où le jeu lance l'ultime du modèle (impact 0,30 - avance 0,05) ---
-    ult = pack.model_clip("kit__ultimate", FPS)
+    # --- garde : avant-bras croisés devant le visage, appuis bas et larges ---
+    def block(tracks, w, a):
+        """Haut du corps en garde pour la part w ; a : respiration."""
+        for bone, axis, deg in (("Hips", SIDE, -4), ("Spine1", SIDE, -8), ("Head", SIDE, -6)):
+            tracks = bend(tracks, bone, axis, deg * w)
+        rise = 1.2 * np.sin(a)
+        return hands(tracks, left=np.stack([-12 + 0 * a, 40 + 0 * a, 8 + rise], 1), right=np.stack([-12 + 0 * a, 33 + 0 * a, 0 + rise], 1), w=w)
+
+    wide = lambda goals: {s: v * [1.35, 1.2, 1] for s, v in goals.items()}
+    raw = take("Ability_Block_Idle")
+    n = int(round(raw[0] * FPS / 2)) * 2 + 1
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    shell = sample(raw, np.linspace(0, raw[0], n))
+    shell = {b: np.concatenate([v[:-1], v[:1]]) for b, v in shell.items()}
+    steady = wide({s: np.repeat(v[:1], n, 0) for s, v in feet(shell).items()})
+    shell = block(shift(shell, z=-14 + 0.8 * np.sin(a)), np.ones(n), a)
+    k.keep("kit__guard_hold", "Steel Ability_Block_Idle, avant-bras croisés, appuis bas", pack.reach(shell, steady), loop=True)
+    kept = {b: v[:1] for b, v in k.ready["kit__guard_hold"].items()}
+
+    n = int(round(0.5 * FPS)) + 1
+    lift = {b: between(v, np.repeat(kept[b], n, 0), ramp(n, (0, 0.15), (0.10, 1))) for b, v in still(n).items()}
+    from_feet, to_feet = feet(still(n)), feet({b: np.repeat(v, n, 0) for b, v in kept.items()})
+    w = ramp(n, (0, 0), (0.10, 1))[:, None]
+    hop = np.stack([0 * w[:, 0], 0 * w[:, 0], 7 * np.sin(np.pi * w[:, 0])], 1)
+    lift = shift(lift, z=-ramp(n, (0.02, 0), (0.12, 9), (0.28, 0)))
+    lift = bend(lift, "Spine1", SIDE, ramp(n, (0.02, 0), (0.12, 10), (0.28, 0)))
+    k.keep("kit__guard_up", "de l'attente à la garde, les avant-bras claquent devant le visage", pack.reach(lift, {s: from_feet[s] * (1 - w) + to_feet[s] * w + hop for s in from_feet}))
+    joins["garde levée (fin) vers garde"] = gaps(k.at("kit__guard_up", 0.5)[1], 0, k.at("kit__guard_hold", 0)[1], 0)
+
+    raw = pack.model_clip("Walk_Carry_Loop", FPS)
+    n = count(raw[1])
+    march, a = copy(raw[1]), 2 * np.pi * np.arange(n) / (n - 1)
+    steps = feet(march)
+    for bone in march:
+        if bone != HIPS and bone not in LEGS and bone in kept:
+            march[bone] = np.repeat(kept[bone], n, 0)
+    march = block(shift(march, z=-12), np.ones(n), 2 * a)
+    march = {b: np.concatenate([v[:-1], v[:1]]) for b, v in pack.reach(march, steps).items()}
+    k.keep("Walk_Carry_Loop", "jambes de la marche du modèle, bassin bas, avant-bras croisés", march, loop=True)
+
+    # --- ultime : ramassé, poings au ciel, puis les deux poings plantés au sol. Le jeu le lance à 0,25 s (impact 0,30 - avance 0,05) ---
+    smash = take("Ability_GroundSmash_End")
+    sky = {b: v.copy() for b, v in sample(smash, [0.05]).items()}
+    sky[HIPS][:, :2] = 0
+    def reared(n, w):
+        up = {b: np.repeat(v, n, 0) for b, v in sky.items()}
+        up = bend(bend(up, "Hips", SIDE, -8 * w), "Spine1", SIDE, -12 * w)
+        return hands(up, left=(20, -8, 62), right=(20, -8, 62))
     n = int(round(0.5333 * FPS)) + 1
-    t = np.arange(n) / FPS
-    wind = {b: between(v, sample(ult, np.interp(t, [0, 0.16, 0.48, 0.54], [0, 0, 0.25, 0.25]))[b], ramp(n, (0.04, 0), (0.24, 1))) for b, v in still(n).items()}
-    wind = bend(shift(wind, z=-ramp(n, (0, 0), (0.10, 16), (0.26, 0))), "Hips", SIDE, ramp(n, (0, 0), (0.10, 14), (0.26, 0)))
-    k.keep("kit__ult_windup", "de l'attente au début de l'ultime du modèle, ramassé puis genou levé", wind)
-    joins["élan de l'ultime (0,48) vers ultime (0,25)"] = gaps(k.at("kit__ult_windup", 0.48)[1], 0, pack.world(*(sample(ult, [0.25]),) * 2), 0)
+    wind = {b: between(v, reared(n, ramp(n, (0.2, 0.3), (0.48, 1)))[b], ramp(n, (0.10, 0), (0.30, 1))) for b, v in still(n).items()}
+    wind = shift(wind, z=-ramp(n, (0, 0), (0.12, 30), (0.28, 0), (0.48, -4)))
+    wind = bend(wind, "Hips", SIDE, ramp(n, (0, 0), (0.12, 20), (0.28, 0)))
+    wind = hands(wind, left=(46, -6, -44), right=(46, -6, -44), w=ramp(n, (0, 0), (0.12, 1), (0.24, 0)))
+    k.keep("kit__ult_windup", "ramassé, puis les deux poings montent au ciel, corps arqué", wind)
+    last = {b: v[-1:] for b, v in k.ready["kit__ult_windup"].items()}
+
+    ult = part(smash, [(0, 0.05), (0.25, 0.07), (0.30, 0.21), (0.40, 0.30), (0.62, 0.48), (0.86, 0.66), (1.20, 0.80)])
+    n = count(ult)
+    ult[HIPS][:, :2] = 0
+    ult = {b: between(np.repeat(last[b], n, 0), v, ramp(n, (0.25, 0), (0.30, 1))) for b, v in ult.items()}
+    down = ramp(n, (0.25, 0), (0.30, 1), (0.62, 1), (0.95, 0))
+    ground = feet(ult)
+    base = {s: v.copy() for s, v in ground.items()}
+    ground["Left"] = base["Left"] + np.stack([12 * down, 22 * down, 0 * down], 1)
+    ground["Right"] = base["Right"] + np.stack([-10 * down, -22 * down, 0 * down], 1)
+    ult = shift(ult, y=ramp(n, (0.25, 0), (0.30, 10), (0.62, 6), (1.0, 0)), z=ramp(n, (0.25, 0), (0.30, -22), (0.38, -8), (0.47, -20), (0.58, -14), (0.95, 0)))
+    ult = bend(ult, "Hips", SIDE, -14 * down)
+    ult = bend(ult, "Spine1", SIDE, -24 * down)
+    ult = bend(ult, "Neck", SIDE, -26 * down)
+    ult = bend(ult, "Head", SIDE, -22 * down)
+    fists = ramp(n, (0.25, 0), (0.30, 1), (0.60, 1), (0.84, 0))
+    thud = ramp(n, (0.30, 0), (0.37, 5), (0.45, 0))
+    ult = place(ult, left=np.stack([24 + 0 * thud, 56 + 0 * thud, 11 + thud], 1), right=np.stack([24 + 0 * thud, 56 + 0 * thud, 11 + thud], 1), w=fists)
+    k.keep("kit__ultimate", "Steel GroundSmash_End, les deux poings plantés au sol, tête levée, bassin qui rebondit, redressé dès 0,62 s", settle(pack.reach(ult, ground), 0.80), impact=0.30, how="fixe")
+    joins["élan de l'ultime (0,48) vers ultime (0,25)"] = gaps(k.at("kit__ult_windup", 0.48)[1], 0, k.at("kit__ultimate", 0.25)[1], 0)
 
     # --- coups reçus : pieds plantés, le buste part en arrière dès 0,05 s, puis dépasse vers l'avant ---
     n = int(round(0.3333 * FPS)) + 1
@@ -232,7 +321,23 @@ def bake(folder, out_json, notes):
     big = bend(big, "Hips", SPIN, ramp(n, (0, 4), (0.06, 16), (0.20, 16), (0.42, 0)))
     k.keep("kit__hit_heavy", "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant", settle(pack.reach(big, ground), 0.50))
 
-    for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__dash_attack", "kit__run_stop", "kit__hit_front", "kit__hit_heavy"):
+    # --- mort : il chancelle, un genou, une main, puis tombe sur le dos ; le bassin rebondit ---
+    drop = part(take("Death_B"), [(0, 0.0), (0.30, 0.50), (0.72, 1.06), (1.02, 1.24)])
+    dst = pack.world(drop, drop)
+    left = dst[M + "LeftUpLeg"][:, :2] - dst[M + "RightUpLeg"][:, :2]
+    yaw = np.degrees(np.unwrap(np.arctan2(left[:, 1], left[:, 0])))
+    drop[HIPS][:, :2] *= 0.4
+    drop = bend(drop, "Hips", SPIN, -0.75 * (yaw - yaw[0]))
+    fall = part(pack.model_clip("Death01", FPS), [(0, 0.96), (0.22, 1.10), (0.44, 1.34), (1.38, 2.40)])
+    drop = join([(drop, 0), (fall, 0.30)])
+    n = count(drop)
+    drop = {b: between(v, drop[b], ramp(n, (0, 0), (0.14, 1))) for b, v in still(n).items()}
+    drop = bend(drop, "Spine1", SIDE, -ramp(n, (0, 0), (0.07, 18), (0.28, 0)))
+    drop = place(drop, right=(44, -14, 10), w=ramp(n, (0.74, 0), (0.94, 1), (1.14, 1), (1.34, 0)))
+    drop = shift(drop, z=ramp(n, (1.26, 0), (1.34, 7), (1.44, 0), (1.50, 2), (1.58, 0)))
+    k.keep("Death01", "Steel Death_B jusqu'au genou, main au sol, puis chute sur le dos du modèle, rebond du bassin", drop)
+
+    for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__ultimate", "kit__dash_attack", "kit__run_stop", "kit__hit_front", "kit__hit_heavy"):
         joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, k.at("Idle_Shield_Loop", 0)[1], 0)
     # Mains vues de dos : écart de la main au plan médian, le plus grand entre l'impact et 0,2 s après
     for name, info in k.report.items():

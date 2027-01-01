@@ -31,7 +31,7 @@ ALL_PACKS = {
     "gideon": {"root": "/Game/ParagonGideon/Characters/Heroes/Gideon", "mesh": "Meshes/Gideon"},
     "steel": {"root": "/Game/ParagonSteel/Characters/Heroes/Steel", "mesh": "Meshes/Steel"},
 }
-PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",)}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
+PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",), "demain_9": ("greystone", "kwang", "gideon", "steel")}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
 LIB = unreal.EditorAssetLibrary
 
 

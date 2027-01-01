@@ -35,6 +35,10 @@
    },
    "loop": false
   },
+  "kit__charge_hold": {
+   "meta": {},
+   "loop": false
+  },
   "kit__charge_release": {
    "meta": {
     "impact": 0.1
@@ -63,8 +67,26 @@
    "meta": {},
    "loop": true
   },
+  "kit__guard_hold": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__guard_up": {
+   "meta": {},
+   "loop": false
+  },
+  "Walk_Carry_Loop": {
+   "meta": {},
+   "loop": true
+  },
   "kit__ult_windup": {
    "meta": {},
+   "loop": false
+  },
+  "kit__ultimate": {
+   "meta": {
+    "impact": 0.3
+   },
    "loop": false
   },
   "kit__hit_front": {
@@ -72,6 +94,10 @@
    "loop": false
   },
   "kit__hit_heavy": {
+   "meta": {},
+   "loop": false
+  },
+  "Death01": {
    "meta": {},
    "loop": false
   }

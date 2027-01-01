@@ -29,8 +29,9 @@ GLB = os.path.join(HERE, "..", "props", "chr_fantassin_tripo_jeu.glb")
 # vole : jamais de pied posé (le jeu ajoute la hauteur de vol, cm). GLB : BS_HEROS_GLB pour les héros dont le modèle reste sur le PC.
 HEROES = {"fantassin": {"glb": GLB, "corps": "Fantassin", "arme": True, "vole": 0.0, "taille": 1.088},
           "severe": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 22.0, "taille": 1.0},
-          "breche": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 1.075}}
-CLOTH = ("robe_", "traine_")        # os de tissu, laissés au jeu (Data/etoffes.json)
+          "breche": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 1.075},
+          "demain_9": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 0.893}}
+CLOTH = ("robe_", "traine_", "voile_")        # os de tissu, laissés au jeu (Data/etoffes.json)
 PRESENTATION = os.path.join(HERE, "..", "..", "BestSlayer", "Data", "presentation.json")
 M = "mixamorig_"
 HAND, FOREARM = M + "RightHand", M + "RightForeArm"
@@ -641,7 +642,9 @@ class Pack:
 
         ibm = self.accessor(g["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
         hips = joints.index(M + "Hips")
-        axes = square(self.ref[M + "Hips"]) @ SWAP @ ibm[hips]
+        tilt = np.rint(world(g["skins"][0]["joints"][hips], False, {})[0] @ ibm[hips])        # modèle rangé couché dans sa scène (Demain-9) : quart de tour à défaire
+        tilt[:3, 3] = 0
+        axes = square(self.ref[M + "Hips"]) @ SWAP @ ibm[hips] @ np.linalg.inv(tilt)
         done, dst = {}, {}
         for i, bone in zip(g["skins"][0]["joints"], joints):
             if bone in self.ref:

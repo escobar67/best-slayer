@@ -87,7 +87,7 @@
   },
   "Hover": {
    "meta": {},
-   "loop": true
+   "loop": false
   },
   "kit__land": {
    "meta": {},

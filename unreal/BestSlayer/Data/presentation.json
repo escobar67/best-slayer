@@ -159,6 +159,11 @@
 				"height": 1.8
 			},
 			"clips_sidecar": "SourceArt/characters/chr_demain_9_tripo_jeu.clips.json",
+			"clip_pack": {
+				"_doc": "Gestes repris de Greystone, Gideon, Kwang et Steel (Paragon, licence Unreal) : tools/heros/gestes_demain9.py. Absents du dépôt ; sans eux, les gestes du modèle jouent.",
+				"path": "AnimationsParagon/demain_9",
+				"sidecar": "Data/clips_demain_9.json"
+			},
 			"hero_clips": {
 				"idle": "Idle_Loop",
 				"run": "Sprint_Loop",
@@ -214,7 +219,7 @@
 			},
 			"clips_sidecar": "SourceArt/characters/chr_breche_tripo_jeu.clips.json",
 			"clip_pack": {
-				"_doc": "Gestes repris de Steel (Paragon, licence Unreal) : tools/heros/gestes_breche.py. Absents du dépôt ; sans eux, les gestes du modèle jouent et la course vient de Data/gaits.",
+				"_doc": "Gestes repris de Steel (Paragon, licence Unreal) : tools/heros/gestes_breche.py. Absents du dépôt ; sans eux, les gestes du modèle jouent (kit__guard_hold manque alors : la garde reprend l'attente) et la course vient de Data/gaits.",
 				"path": "AnimationsParagon/breche", "sidecar": "Data/clips_breche.json"
 			},
 			"hero_clips": {
@@ -244,7 +249,7 @@
 				"jump_cancel": "kit__leap",
 				"ult_windup": "kit__ult_windup",
 				"ultimate": "kit__ultimate",
-				"guard_idle": "Idle_Shield_Loop",
+				"guard_idle": "kit__guard_hold",
 				"guard_run": "Walk_Carry_Loop",
 				"run_speed_ref_ms": 3.5,
 				"hold_from": "heroes/breche.json > poses > kit (hit_hold_s, hit_heavy_hold_s, skill_hold_s, ultimate_hold_s, land_lock_moving_s)",

@@ -117,16 +117,17 @@ def bake(folder, out_json, notes):
     one = cut("Primary_Attack_C_Medium", [(0, 0.055), (0.05, 0.105), (0.102, 0.165), (0.20, 0.23), (0.42, 0.36), (0.68, 0.70)])
     n = count(one)
     # deux diagonales opposées : ici d'en haut à gauche vers le bas à droite, tout le corps tourne à droite ; bassin, épaule, puis poignet
-    def sweep(tracks, way, x, y, z, tilt=1.0, rear=(58, -32)):
+    def sweep(tracks, way, x, y, z, tilt=1.0, rear=(58, -32), at=(0.04, 0.10, 0.18, 0.32)):
         tracks = bend(tracks, "Hips", SPIN, way * ramp(n, (0, -6), (0.10, 10), (0.19, 26), (0.28, 22), (0.54, 0)))
         tracks = bend(tracks, "Hips", ROLL, -way * tilt * ramp(n, (0.04, 0), (0.18, 9), (0.28, 8), (0.52, 0)))
         tracks = bend(tracks, "Spine1", SPIN, way * ramp(n, (0, -10), (0.10, 14), (0.20, 36), (0.29, 30), (0.56, 0)))
         tracks = bend(tracks, "Spine1", ROLL, -way * tilt * ramp(n, (0.05, 0), (0.20, 12), (0.29, 10), (0.54, 0)))
         tracks = bend(tracks, "Head", SPIN, -way * ramp(n, (0.05, 0), (0.20, 30), (0.29, 26), (0.56, 0)))
-        keys = lambda v: ramp(n, *zip((0.04, 0.10, 0.18, 0.32), v))
+        keys = lambda v: ramp(n, *zip(at, v))
         tracks = hands(tracks, right=np.stack([keys(x), keys(y), keys(z)], 1), w=ramp(n, (0.02, 0), (0.08, 1), (0.27, 1), (0.54, 0)))
         return hands(tracks, left=np.stack([0 * clock(tracks) + rear[0], ramp(n, (0.05, 6), (0.20, rear[1])), ramp(n, (0.05, -14), (0.20, way * 12 - 16))], 1), w=ramp(n, (0.03, 0), (0.12, 0.9), (0.27, 0.9), (0.54, 0)))
-    one = sweep(one, 1, (-40, 30, 76, 66), (40, 60, 20, -10), (58, 24, -40, -58), tilt=1.6, rear=(22, 26))
+    one = hands(one, right=(-40, 40, 58), w=ramp(n, (0, 0.5), (0.03, 1), (0.07, 1), (0.10, 0)))      # armé tenu deux images de plus
+    one = sweep(one, 1, (-40, 30, 76, 66), (40, 60, 20, -10), (58, 24, -40, -58), tilt=1.6, rear=(22, 26), at=(0.07, 0.105, 0.18, 0.32))
     one = bend(one, "RightHand", SPIN, ramp(n, (0.03, 0), (0.08, -28), (0.20, 34), (0.45, 0)))
     k.keep("kit__combo_1", "Gideon Primary_Attack_C, revers de la main droite", settle(one, 0.26), impact=0.102, how="fixe", feet=False)
 
@@ -239,24 +240,49 @@ def bake(folder, out_json, notes):
         stop = bend(stop, side + "UpLeg", SIDE, -ramp(n, (0, 0), (0.12, deg), (0.36, 0)))
     k.keep("kit__run_stop", "du vol à l'attente, buste retenu, jambes en avant", stop, feet=False)
 
-    leap = cut("Torn_Space", [(0, 0.0), (0.12, 0.13), (0.30, 0.27), (0.54, 0.42)], legs=0.15, rise=0.15)
-    n = count(leap)
-    t3 = np.arange(int(1.875 * FPS) + 2) / FPS
-    span = t3[-1]
-    air = sample(rest, t3 / span * 4.0, True)
-    wide = sample(take("CosmicRift"), [0.5])
-    for bone in [M + s + b for s in ("Left", "Right") for b in ARMS] + [M + "Spine", M + "Spine1", M + "Spine2", M + "Neck", M + "Head"]:
-        if bone in wide:
-            air[bone] = np.repeat(wide[bone], len(t3), 0)
-    air = life(air, span, 1.0, 1.2)
-    leap = {b: between(v, np.repeat(air[b][:1], n, 0), ramp(n, (0.28, 0), (0.54, 1))) for b, v in leap.items()}
-    k.keep("kit__jump_start", "Gideon Torn_Space, envol genou levé, bras qui s'ouvrent", leap, feet=False)
-    k.keep("Hover", "Gideon CosmicRift à 0,50 s, bras ouverts, jambes suspendues", air, loop=True, feet=False)
-    joins["envol (fin) vers en l'air"] = gaps(k.at("kit__jump_start", 0.54)[1], 0, k.at("Hover", 0)[1], 0)
+    # Trois poses : la montée en flèche (bras le long du sillage), le sommet ramassé bras ouverts, la chute bras levés, jambes tendues
+    def pose(name, second, n):
+        tracks = {b: np.repeat(v, n, 0) for b, v in sample(take(name), [second]).items()}
+        tracks[HIPS][:, :2] = 0
+        tracks[HIPS][:, 2] = FLOAT_Z
+        return tracks
+    def legs(tracks, left, right):
+        for side, (thigh, knee) in (("Left", left), ("Right", right)):
+            tracks = bend(bend(tracks, side + "UpLeg", SIDE, thigh), side + "Leg", SIDE, knee)
+        return tracks
+    def with_legs(tracks, n):
+        hang = sample(rest, np.zeros(n))
+        return {b: hang[b] if b in LEGS else v for b, v in tracks.items()}
+    def rising(n):
+        up = legs(with_legs(pose("TravelMode_Hover_Fwd", 0.5, n), n), (6, 4), (12, 10))
+        up = bend(bend(up, "Hips", SIDE, -6.0), "Spine1", SIDE, -8.0)
+        return hands(up, left=(30, -30, -46), right=(30, -30, -46))
+    def summit(n):
+        up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-46, 62), (-22, 48))
+        return hands(bend(up, "Hips", SPIN, -14.0), left=(66, 4, 8), right=(66, 10, -2))
+    def falling(n):
+        up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-16, 8), (4, 14))
+        up = bend(bend(up, "Hips", SIDE, 10.0), "Head", SIDE, 8.0)
+        return hands(up, left=(40, -8, 58), right=(52, -4, 40))
+
+    n = int(round(0.5333 * FPS)) + 1
+    begin = sample(rest, np.arange(n) / FPS, True)
+    up, peak, down = rising(n), summit(n), falling(n)
+    leap = {b: between(between(between(begin[b], up[b], ramp(n, (0, 0), (0.10, 1))), peak[b], ramp(n, (0.20, 0), (0.36, 1))), down[b], ramp(n, (0.44, 0), (0.70, 1))) for b in begin}
+    leap[HIPS][:, 2] += ramp(n, (0, -8), (0.10, 5), (0.30, 0))
+    k.keep("kit__jump_start", "Gideon : montée en flèche (TravelMode_Hover_Fwd), puis sommet ramassé bras ouverts (CosmicRift)", leap, feet=False)
+    # 6 s jouées une fois, sans boucle : la chute ne repasse jamais par le sommet
+    n = 6 * FPS + 1
+    air = {b: between(np.repeat(v[-1:], n, 0), falling(n)[b], ramp(n, (0, 0), (0.18, 1))) for b, v in leap.items()}
+    sway = life(air, 1.9, 1.0, 1.2)
+    w = ramp(n, (0, 0), (0.3, 1))
+    air = {b: between(v, sway[b], w) for b, v in air.items()}
+    k.keep("Hover", "Gideon CosmicRift, chute bras levés, jambes tendues", air, feet=False)
+    joins["envol (fin) vers en l'air"] = gaps(k.at("kit__jump_start", 0.5333)[1], 0, k.at("Hover", 0)[1], 0)
 
     drop = cut("Torn_Space_Outro", [(0, 0.36), (0.12, 0.52), (0.24, 0.60), (0.54, 1.0)], legs=0.25, rise=0.55)
     n = count(drop)
-    drop = {b: between(np.repeat(air[b][:1], n, 0), v, ramp(n, (0, 0), (0.09, 1))) for b, v in drop.items()}
+    drop = {b: between(np.repeat(air[b][60:61], n, 0), v, ramp(n, (0, 0), (0.09, 1))) for b, v in drop.items()}
     k.keep("kit__land", "Gideon Torn_Space_Outro, genoux et bassin qui amortissent", settle(drop, 0.22), feet=False)
 
     # --- coups reçus et mort ---
@@ -272,7 +298,7 @@ def bake(folder, out_json, notes):
     k.keep("kit__hit_front", "Gideon HitReact_Front, recul dès 0,05 s, puis petit dépassement vers l'avant", settle(hit, 0.09), feet=False)
     big = cut("Stun_Start", [(0, 0.08), (0.05, 0.22), (0.18, 0.34), (0.42, 0.46)], legs=0.2)
     n = count(big)
-    for bone, axis, deg in (("Hips", SIDE, -22), ("Spine", SIDE, -12), ("Spine1", SIDE, -18), ("Neck", SIDE, -16), ("Hips", ROLL, 12), ("Spine1", ROLL, 10), ("Hips", SPIN, 14), ("Spine1", SPIN, 24)):
+    for bone, axis, deg in (("Hips", SIDE, -18), ("Spine", SIDE, -8), ("Spine1", SIDE, -6), ("Neck", SIDE, 14), ("Hips", ROLL, 10), ("Spine1", ROLL, 8), ("Hips", SPIN, 20), ("Spine1", SPIN, 36)):
         big = bend(big, bone, axis, deg * ramp(n, (0, 0.35), (0.05, 1), (0.17, 1), (0.33, -0.25 if axis == SIDE else 0), (0.43, 0)))
     for side, deg in (("Left", 34), ("Right", 20)):      # les jambes restent en arrière du coup : le corps se casse
         big = bend(big, side + "UpLeg", SIDE, -deg * ramp(n, (0, 0.2), (0.06, 1), (0.18, 1), (0.40, 0)))
@@ -280,14 +306,18 @@ def bake(folder, out_json, notes):
     big[HIPS][:, 1] -= ramp(n, (0, 8), (0.05, 30), (0.17, 36), (0.43, 0))
     k.keep("kit__hit_heavy", "Gideon Stun_Start, corps plié en arrière dès 0,05 s", settle(big, 0.24), feet=False)
 
-    over = part(take("Death_Back"), [(0, 0.06), (0.25, 0.50), (0.52, 1.00), (0.80, 1.38), (0.98, 1.62), (1.25, 2.20), (1.55, 2.60), (2.375, 3.06)])
+    # Trois temps : elle tournoie, tombe à genoux, puis bascule sur le dos en 0,35 s
+    over = part(take("Death_Back"), [(0, 0.06), (0.25, 0.50), (0.48, 0.95)])
+    kneel = part(take("Death_Fwd"), [(0, 0.60), (0.16, 0.74), (0.34, 0.84)])
+    back = part(take("Death_Back"), [(0, 1.36), (0.14, 1.45), (0.34, 1.60), (0.60, 2.20), (0.90, 2.60), (1.56, 3.06)])
+    over = join([(over, 0), (kneel, 0.20), (back, 0.26)])
     n = count(over)
-    flat = ramp(n, (0.84, 0), (1.08, 1))       # les jambes suivent le corps au sol au lieu de rester levées
+    flat = ramp(n, (1.02, 0), (1.30, 1))       # les jambes suivent le corps au sol au lieu de rester levées
     for bone in LEGS:
         over[bone] = between(over[bone], np.repeat(over[bone][-1:], n, 0), flat)
     begin = sample(rest, clock(over), True)
     over = {b: between(begin[b], v, ramp(n, (0, 0), (0.16, 1))) for b, v in over.items()}
-    k.keep("banque__Death01", "Gideon Death_Back, tournoie puis tombe sur le dos", over, feet=False)
+    k.keep("banque__Death01", "Gideon Death_Back et Death_Fwd, tournoie, tombe à genoux, puis sur le dos", over)
 
     for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__skill", "kit__dash_attack", "kit__ember_rise", "kit__ultimate", "kit__plunge", "kit__run_stop", "kit__land", "kit__hit_front", "kit__hit_heavy"):
         joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, k.at("banque__Spell_Simple_Idle_Loop", 0)[1], 0)
