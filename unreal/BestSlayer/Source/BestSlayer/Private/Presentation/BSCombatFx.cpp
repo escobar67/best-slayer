@@ -18,6 +18,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -301,6 +302,16 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f)
 	{
+		FBSFormSwing Cut;
+		Cut.Center = Chest;
+		Cut.Dir = Dir;
+		Cut.ReachCm = ReachCm;
+		Cut.HalfDeg = HalfDeg;
+		Cut.Side = Side;
+		Cut.TiltDeg = Tilt;
+		Cut.bFinisher = bFinisher;
+		Cut.Weight = Weight;
+		if (Vfx && UBSBuildFormComponent::Swing(H, Cut)) { return; } // une transformation a sa propre forme de coup
 		if (Vfx)
 		{
 			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight); });

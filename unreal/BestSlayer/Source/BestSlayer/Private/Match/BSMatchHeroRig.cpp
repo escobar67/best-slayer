@@ -33,6 +33,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSHeroItemsComponent.h"
+#include "Match/BSBuildFormComponent.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Net/BSNetForeseen.h"
@@ -1122,6 +1123,8 @@ void UBSMatchHeroRig::FollowForge(const TArray<FString>& Gifts)
 
 void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows)
 {
+	const FString Form = BSBuildForms::FormOf(SourceId);
+	if (Body.IsValid() && !Form.IsEmpty()) { UBSBuildFormComponent::Wear(*Body.Get(), HeroId, Form); } // sur toutes les machines, même sans effet
 	if (Special.IsEmpty())
 	{
 		return;
