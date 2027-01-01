@@ -86,7 +86,7 @@
   },
   "boss_impacts": {
     "signatures": {
-      "astral": {"_doc": "Astrarique : bronze d’horloge et vert-de-gris, plus de violet (réservé à la Faille).", "stone": "#1B2322", "rim": "#A9C2BC", "ember": "#7FB3AE", "debris_color": "#B08D5B", "dust": "#55605C", "flash": "#E6F4EF", "light": "#8CC4BC"}
+      "astral": {"_doc": "Astrarique : bronze d’horloge et vert-de-gris, plus de violet (réservé à la Faille).", "stone": "#1B2322", "rim": "#24564F", "ember": "#5CC9A8", "debris_color": "#B08D5B", "dust": "#2B3532", "flash": "#E6F4EF", "light": "#8CC4BC"}
     },
     "attacks": {
       "contremaitre.purge": {

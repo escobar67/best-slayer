@@ -792,6 +792,18 @@ int main(int Argc, char** Argv)
 			S.Flip.Play(TEXT("death"), At, Up, BSAaaRecipes::DeathTone(BSAaaRecipes::MatterOf(Id), Teal, Of), 1.f, 1.05f);
 		}
 	};
+	// Ce que le jeu dit aux effets à chaque image (ABSVfxWorld::Tick) : où est le héros, où sont les dangers annoncés
+	const auto CrowdDangers = [](FScene& S)
+	{
+		S.Sim.SetHeroAt(FVector(0, 0, 0));
+		S.Sim.SetDangers([](const FVector& P)
+		{
+			static const double Marks[5][3] = {{250, 20, 260}, {700, -60, 260}, {480, 420, 220}, {520, -420, 220}, {1050, 300, 240}};
+			double Gap = 1.0e9;
+			for (const auto& M : Marks) { Gap = std::min(Gap, std::max(std::hypot(P.X - M[0], P.Y - M[1]) - M[2], 0.)); }
+			return static_cast<float>(Gap);
+		});
+	};
 	const std::vector<FShot> Shots = {
 		{"arrivee_sol", {.15f, .35f, .55f, .8f}, [&](FScene& S, float T) {
 			if (T > Dt * 1.01f) { return; }
@@ -813,7 +825,8 @@ int main(int Argc, char** Argv)
 		// Cadran de l'Astrarique : quatre quartiers, deux frappent ; le héros se tient dans un quartier sûr
 		{"cadran", {.3f, .72f, .97f, 1.04f}, [&](FScene& S, float T) {
 			S.Zones.clear();
-			for (int I = 0; I < 2; ++I) { FBSAaaZoneMark Z = Zone(4, FVector(700, 0, 0), 1400, 1400, 0, Violet, std::min(T, 1.f), std::clamp((T - 1.f) / .4f, 0.f, 1.f), 700 + 26 * I); const float A = (135.f + 180.f * I) * Pi / 180.f; Z.Dir = FVector(std::cos(A), std::sin(A), 0); Z.HalfDeg = 45.f; S.Zones.push_back(Z); } }, HighEye, HighAim},
+			const FLinearColor Verdigris = BSVfxMath::HexToLinear(Bosses.TextOr(TEXT("astrarique.attacks.perigee.color"), FString()), Violet); // la teinte du jeu, pas une copie
+			for (int I = 0; I < 2; ++I) { FBSAaaZoneMark Z = Zone(4, FVector(700, 0, 0), 1400, 1400, 0, Verdigris, std::min(T, 1.f), std::clamp((T - 1.f) / .4f, 0.f, 1.f), 700 + 26 * I); const float A = (135.f + 180.f * I) * Pi / 180.f; Z.Dir = FVector(std::cos(A), std::sin(A), 0); Z.HalfDeg = 45.f; S.Zones.push_back(Z); } }, HighEye, HighAim},
 		{"broyeurs", {.2f, .5f, .8f, 1.1f}, [&](FScene& S, float T) {
 			TArray<FBSAaaZoneMark> B; BSAaaZone::GrinderBands(FVector(300, 0, 0), 900.f, 300.f, Red, B); S.Zones.clear(); for (const FBSAaaZoneMark& Z : B) { S.Zones.push_back(Z); }
 			for (int I = 0; I < 1; ++I) { ++Serial; const FBSAaaZoneMark& Z = B[Serial % 4]; FBSVfxEmit Em; Em.Count = 3;
@@ -845,6 +858,7 @@ int main(int Argc, char** Argv)
 				const float An = 2.2f + T * 5; const FVector Fist(930, 110, 200), Mass = Fist + FVector(std::cos(An), std::sin(An), -.28) * 520; BSAaaRecipes::Chain(So, Fist, Mass, 10, 34); BSAaaRecipes::ChainHeat(G, View, Fist, Mass, 10, T, 1.f, 4.f); BSAaaRecipes::Weight(So, Mass, 74, T * 420); BSAaaRecipes::HeadHeat(G, View, Mass, O, 74, T * 420, 1.f, 4.f); }; }},
 		{"coup_leger_metal", {.02f, .06f, .13f, .3f}, Struck("hit_light", false, false, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Light), HitEye, HitAim},
 		{"coup_lourd_chair", {.02f, .06f, .13f, .3f}, Struck("hit_heavy", false, true, EnemyShape, Flesh, BSAaaRecipes::EMatter::Flesh, BSAaaRecipes::EWeight::Heavy), HitEye, HitAim},
+		{"coup_lourd_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_heavy", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), BSAaaRecipes::EMatter::Stone, BSAaaRecipes::EWeight::Heavy), HitEye, HitAim},
 		{"coup_critique", {.02f, .06f, .13f, .3f}, Struck("hit_crit", true, true, EnemyShape, Steel, BSAaaRecipes::EMatter::Metal, BSAaaRecipes::EWeight::Crit), HitEye, HitAim},
 		{"coup_finisher_pierre", {.02f, .06f, .13f, .3f}, Struck("hit_finisher", false, true, EnemyShape, FLinearColor(.12f, .12f, .11f), BSAaaRecipes::EMatter::Stone, BSAaaRecipes::EWeight::Finisher), HitEye, HitAim},
 		{"melee_dix_ennemis", {.06f, .32f, .62f, .9f}, [&](FScene& S, float T) {
@@ -856,12 +870,15 @@ int main(int Argc, char** Argv)
 			{
 				if (std::fabs(T - (.03f + .28f * K)) > Dt * .5f) { continue; }
 				BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, K == 2 ? 340 : 300, K == 2 ? 80 : 60, K % 2 ? 1 : -1, K == 2 ? -20 : 14, K == 2, Teal);
+				FBSVfxHitRoles Roles;
 				for (int I = 0; I < 3; ++I)
 				{
 					const FVector At = Spots[I] + FVector(-35, 0, 110);
 					const bool bLast = K == 2;
-					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1 && K == 1, bLast, false), At, Fw, Teal, 1.f, I > 0 ? .55f : 1.f);
-					BSAaaRecipes::Struck(S.Sim, C, I == 0 ? BSAaaRecipes::EMatter::Metal : I == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, bLast ? BSAaaRecipes::EWeight::Finisher : I == 1 && K == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Light, At, Fw, Teal, K * 3 + I);
+					const int Heft = bLast ? 3 : I == 1 && K == 1 ? 2 : 0;
+					const EBSVfxHitRole Role = Roles.Take(T, FBSVfxHitRoles::Aimed(FVector(0, 0, 0), Fw, Spots[I]), Heft);
+					if (Role != EBSVfxHitRole::Mute) { S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1 && K == 1, bLast, false), At, Fw, Teal, 1.f, Role == EBSVfxHitRole::Full ? 1.f : .45f); }
+					BSAaaRecipes::Struck(S.Sim, C, I == 0 ? BSAaaRecipes::EMatter::Metal : I == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, bLast ? BSAaaRecipes::EWeight::Finisher : I == 1 && K == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Light, At, Fw, Teal, K * 3 + I, false, nullptr, Role);
 				}
 			}
 			if (std::fabs(T - .64f) <= Dt * .5f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[0] + FVector(0, 0, 95), 1.9f, Teal, 3); S.Flip.Play(TEXT("death"), Spots[0] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
@@ -869,6 +886,7 @@ int main(int Argc, char** Argv)
 		{"foule_coup_du_tank", {.36f, .4f, .45f, .5f}, [&](FScene& S, float T) {
 			// V69 : quatorze ennemis, trois héros, un boss, quatre annonces, cinq objets, deux morts ; le Tank frappe à 0,3 s sous le coup final
 			S.Sim.SetBladeCalm(1.f);
+			CrowdDangers(S);
 			static const FVector Spots[14] = {{250, 20, 0}, {200, -130, 0}, {230, 180, 0}, {380, -60, 0}, {410, 150, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}, {900, -330, 0}, {760, 420, 0}, {1050, 200, 0}, {1080, -120, 0}};
 			S.Actors = [&, T] {
 				for (int I = 0; I < 14; ++I) { if ((I == 1 || I == 2) && T > .34f) { continue; } Body(Spots[I], I == 0 ? FProfile{{0, 0}, {60, 2}, {70, 80}, {85, 150}, {60, 190}, {25, 195}, {28, 225}, {0, 235}} : EnemyShape, I % 3 == 0 ? Steel : I % 3 == 1 ? Flesh : FLinearColor(.12f, .12f, .11f)); }
@@ -877,18 +895,21 @@ int main(int Argc, char** Argv)
 			if (At(.3f))
 			{
 				BSVfxRecipes::TankSlam(S.Sim, C, Spots[0], FVector(-1, 0, 0), 260.f, 40.f);
+				const FBSVfxTierScope Ally(S.Sim, EBSVfxTier::Ambient); // le monde d'un allié joue tout à cet étage
 				BSVfxRecipes::SevereWave(S.Sim, C, FVector(150, 330, 0), FVector(.8, -.6, 0), 600.f, 35.f, .3f, false);
 			}
 			if (At(.33f))
 			{
 				BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal);
+				FBSVfxHitRoles Roles;
 				for (int I = 0; I < 5; ++I)
 				{
 					const FVector Hit = Spots[I] + FVector(-35, 0, 110);
-					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1, true, false), Hit, Fw, Teal, 1.f, I > 0 ? .55f : 1.f);
-					BSAaaRecipes::Struck(S.Sim, C, I % 3 == 0 ? BSAaaRecipes::EMatter::Metal : I % 3 == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, I == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Finisher, Hit, Fw, Teal, I);
+					const EBSVfxHitRole Role = Roles.Take(T, FBSVfxHitRoles::Aimed(FVector(0, 0, 0), Fw, Spots[I]), I == 1 ? 2 : 3);
+					if (Role != EBSVfxHitRole::Mute) { S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1, true, false), Hit, Fw, Teal, 1.f, Role == EBSVfxHitRole::Full ? 1.f : .45f); }
+					BSAaaRecipes::Struck(S.Sim, C, I % 3 == 0 ? BSAaaRecipes::EMatter::Metal : I % 3 == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, I == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Finisher, Hit, Fw, Teal, I, false, nullptr, Role);
 				}
-				for (int I = 1; I < 3; ++I) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[I] + FVector(0, 0, 95), 1.9f, Teal, 3 + I); S.Flip.Play(TEXT("death"), Spots[I] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
+				for (int I = 1; I < 3; ++I) { const FBSVfxTierScope Low(S.Sim, EBSVfxTier::Ambient); BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[I] + FVector(0, 0, 95), 1.9f, Teal, 3 + I); S.Flip.Play(TEXT("death"), Spots[I] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
 				const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
 				BSVfxRecipes::ItemBurst(S.Sim, C, Spots[1], 300.f, Look(TEXT("kill_burst"))); BSVfxRecipes::ItemBurst(S.Sim, C, Spots[2], 300.f, Look(TEXT("finisher_blast")), .5f);
 				BSVfxRecipes::ItemStar(S.Sim, C, Spots[3], 320.f, Look(TEXT("skill_nova"))); BSVfxRecipes::ItemCross(S.Sim, C, Spots[4], 260.f, Look(TEXT("kill_shards"))); BSVfxRecipes::ItemWhirl(S.Sim, C, FVector(0, 0, 0), 300.f, Look(TEXT("whirl_cleave")));
@@ -901,6 +922,7 @@ int main(int Argc, char** Argv)
 		{"foule_coup_camera_jeu", {.35f, .37f, .4f, .46f}, [&](FScene& S, float T) {
 			// V69 : quatorze ennemis, trois héros, un boss, quatre annonces, cinq objets, deux morts ; le Tank frappe à 0,3 s sous le coup final
 			S.Sim.SetBladeCalm(1.f);
+			CrowdDangers(S);
 			static const FVector Spots[14] = {{250, 20, 0}, {200, -130, 0}, {230, 180, 0}, {380, -60, 0}, {410, 150, 0}, {430, -230, 0}, {620, 30, 0}, {650, -180, 0}, {680, 250, 0}, {860, 60, 0}, {900, -330, 0}, {760, 420, 0}, {1050, 200, 0}, {1080, -120, 0}};
 			S.Actors = [&, T] {
 				for (int I = 0; I < 14; ++I) { if ((I == 1 || I == 2) && T > .34f) { continue; } Body(Spots[I], I == 0 ? FProfile{{0, 0}, {60, 2}, {70, 80}, {85, 150}, {60, 190}, {25, 195}, {28, 225}, {0, 235}} : EnemyShape, I % 3 == 0 ? Steel : I % 3 == 1 ? Flesh : FLinearColor(.12f, .12f, .11f)); }
@@ -909,18 +931,21 @@ int main(int Argc, char** Argv)
 			if (At(.3f))
 			{
 				BSVfxRecipes::TankSlam(S.Sim, C, Spots[0], FVector(-1, 0, 0), 260.f, 40.f);
+				const FBSVfxTierScope Ally(S.Sim, EBSVfxTier::Ambient); // le monde d'un allié joue tout à cet étage
 				BSVfxRecipes::SevereWave(S.Sim, C, FVector(150, 330, 0), FVector(.8, -.6, 0), 600.f, 35.f, .3f, false);
 			}
 			if (At(.33f))
 			{
 				BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal);
+				FBSVfxHitRoles Roles;
 				for (int I = 0; I < 5; ++I)
 				{
 					const FVector Hit = Spots[I] + FVector(-35, 0, 110);
-					S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1, true, false), Hit, Fw, Teal, 1.f, I > 0 ? .55f : 1.f);
-					BSAaaRecipes::Struck(S.Sim, C, I % 3 == 0 ? BSAaaRecipes::EMatter::Metal : I % 3 == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, I == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Finisher, Hit, Fw, Teal, I);
+					const EBSVfxHitRole Role = Roles.Take(T, FBSVfxHitRoles::Aimed(FVector(0, 0, 0), Fw, Spots[I]), I == 1 ? 2 : 3);
+					if (Role != EBSVfxHitRole::Mute) { S.Flip.Play(FBSAaaFlipConfig::HitEffect(false, I == 1, true, false), Hit, Fw, Teal, 1.f, Role == EBSVfxHitRole::Full ? 1.f : .45f); }
+					BSAaaRecipes::Struck(S.Sim, C, I % 3 == 0 ? BSAaaRecipes::EMatter::Metal : I % 3 == 1 ? BSAaaRecipes::EMatter::Flesh : BSAaaRecipes::EMatter::Stone, I == 1 ? BSAaaRecipes::EWeight::Crit : BSAaaRecipes::EWeight::Finisher, Hit, Fw, Teal, I, false, nullptr, Role);
 				}
-				for (int I = 1; I < 3; ++I) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[I] + FVector(0, 0, 95), 1.9f, Teal, 3 + I); S.Flip.Play(TEXT("death"), Spots[I] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
+				for (int I = 1; I < 3; ++I) { const FBSVfxTierScope Low(S.Sim, EBSVfxTier::Ambient); BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Metal, Spots[I] + FVector(0, 0, 95), 1.9f, Teal, 3 + I); S.Flip.Play(TEXT("death"), Spots[I] + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Metal, Teal), 1.f, 1.05f); }
 				const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
 				BSVfxRecipes::ItemBurst(S.Sim, C, Spots[1], 300.f, Look(TEXT("kill_burst"))); BSVfxRecipes::ItemBurst(S.Sim, C, Spots[2], 300.f, Look(TEXT("finisher_blast")), .5f);
 				BSVfxRecipes::ItemStar(S.Sim, C, Spots[3], 320.f, Look(TEXT("skill_nova"))); BSVfxRecipes::ItemCross(S.Sim, C, Spots[4], 260.f, Look(TEXT("kill_shards"))); BSVfxRecipes::ItemWhirl(S.Sim, C, FVector(0, 0, 0), 300.f, Look(TEXT("whirl_cleave")));

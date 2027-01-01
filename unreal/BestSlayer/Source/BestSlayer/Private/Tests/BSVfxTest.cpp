@@ -1905,24 +1905,65 @@ BS_TEST(FBSVfxOwnHueTest, "BestSlayer.Vfx.Teintes.VioletReserveALaFaille")
 	BS_PASS;
 }
 
-BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.EntailleDExecution")
+BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.UneExecutionParHeros")
 {
 	FBSVfxConfig C;
 	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
-	for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	constexpr float Height = 560.f, Radius = 150.f;
+	const FVector Feet(300, 0, 0), Impact(150, 20, 250);
+	const auto Played = [&](const TCHAR* Hero)
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		S.Density = 0.45f;
-		BSVfxRecipes::BossExecution(S, C, Hero, FVector(300, 0, 0), FVector(200, 0, 280), FVector(1, 0, 0), 560.f, 150.f);
-		float Longest = 0.f;
-		for (const FBSVfxSpear& L : S.GetSpears())
-		{
-			Longest = FMath::Max(Longest, L.LengthCm);
-			BS_TRUE("Bornée dans le temps", L.Life <= C.Budget.DriftMaxS);
-		}
-		BS_TRUE("Une entaille plus grande que le boss, même en qualité basse", Longest > 560.f);
-		BS_TRUE("La pierre se lève derrière lui, jamais devant", S.GetSpikes().Num() == 10 && !S.GetSpikes().ContainsByPredicate([](const FBSVfxSpike& K) { return K.Base.X < 300.0; }));
+		BSVfxRecipes::BossExecution(S, C, Hero, Feet, Impact, FVector(1, 0, 0), Height, Radius);
+		return S;
+	};
+	const FBSVfxSim Sword = Played(TEXT("fantassin")), Fire = Played(TEXT("severe")), Wall = Played(TEXT("breche")), Heel = Played(TEXT("demain_9"));
+	// Une forme par héros, jamais partagée
+	BS_TRUE("Fantassin : une seule grande lame et sa plaie", Sword.GetBlades().Num() == 1 && Sword.GetSpears().Num() == 1 && Sword.GetTongues().Num() == 0);
+	BS_TRUE("Sévère : une colonne de flammes", Fire.GetTongues().Num() >= 7 && Fire.GetBlades().Num() == 0);
+	BS_TRUE("Brèche : un pan de rempart, sans lame ni flamme", Wall.GetSpikes().Num() == 15 && Wall.GetBlades().Num() == 0 && Wall.GetTongues().Num() == 0);
+	BS_TRUE("Demain-9 : le talon, son écho, deux aiguilles", Heel.GetBlades().Num() == 2 && Heel.GetSpears().Num() == 2 && Heel.GetBlades()[1].DelayS > Heel.GetBlades()[0].DelayS + 0.1f);
+	BS_TRUE("Les aiguilles viennent après l'écho", Heel.GetSpears()[0].DelayS > Heel.GetBlades()[1].DelayS);
+	// À la taille du boss, même en qualité basse
+	const auto Arc = [](const FBSVfxBlade& B) { return 2.f * B.R1 * FMath::Sin(FMath::DegreesToRadians(B.HalfDeg)); };
+	BS_TRUE("La lame le traverse de part en part", Arc(Sword.GetBlades()[0]) > Height);
+	BS_TRUE("Le talon va du crâne aux pieds", Arc(Heel.GetBlades()[0]) > Height);
+	float Tall = 0.f;
+	for (const FBSVfxTongue& T : Fire.GetTongues()) { Tall = FMath::Max(Tall, T.HeightCm); }
+	BS_TRUE("La colonne sort par le crâne", Tall > Height * 1.2f);
+	double Low = 1.0e9, High = -1.0e9;
+	for (const FBSVfxSpike& K : Wall.GetSpikes())
+	{
+		if (K.Base.X > Feet.X) { continue; }
+		Low = FMath::Min(Low, K.Base.Y - K.WidthCm * 0.5);
+		High = FMath::Max(High, K.Base.Y + K.WidthCm * 0.5);
+		BS_TRUE("Le pan vole en éclats aussitôt", K.Rise + K.Hold + K.Fall < 0.25f);
 	}
+	BS_TRUE("Le pan est aussi large que lui", High - Low > 2.0 * Radius);
+	for (const FBSVfxSim* S : {&Sword, &Fire, &Wall, &Heel})
+	{
+		for (const FBSVfxSpear& L : S->GetSpears()) { BS_TRUE("Bornée dans le temps", L.Life <= C.Budget.DriftMaxS); }
+		for (const FBSVfxLight& L : S->GetLights()) { BS_TRUE("La lumière reste sur le boss, le sol ne se teinte pas", L.RangeCm < Height && L.At.Z > 200.0); }
+		BS_TRUE("Le coup part du point touché", S->GetLights().ContainsByPredicate([&](const FBSVfxLight& L) { return FVector::Dist(L.At, Impact) < 60.0; }));
+		int32 Furrow = 0;
+		for (const FBSVfxSpike& K : S->GetSpikes()) { Furrow += K.Base.X > Feet.X ? 1 : 0; BS_TRUE("Rien ne se dresse sur le héros", K.Base.X > Feet.X - Radius * 1.5); }
+		BS_EQ("Ses pieds creusent deux sillons derrière lui", Furrow, 10);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxUltimateLightTest, "BestSlayer.Vfx.Ultimes.SolJamaisRepeint")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	FBSVfxSim Hour = BSVfxTestKit::Sim(C), Storm = BSVfxTestKit::Sim(C);
+	BSVfxRecipes::DemainUltimate(Hour, C, FVector(0, 0, 0), 400.f);
+	BSVfxRecipes::FantassinStormRelease(Storm, C, FVector(0, 0, 50), FVector(0, 0, 0), FVector(1, 0, 0), 8);
+	BS_TRUE("Elles éclairent", Hour.GetLights().Num() > 0 && Storm.GetLights().Num() > 0);
+	for (const FBSVfxLight& L : Hour.GetLights()) { BS_TRUE("Demain-9 : jamais plus large que le coup", L.RangeCm <= 400.f); }
+	for (const FBSVfxLight& L : Storm.GetLights()) { BS_TRUE("Fantassin : six mètres au plus", L.RangeCm <= 600.f); }
+	for (const FBSVfxSpike& K : Hour.GetSpikes()) { BS_TRUE("La pierre levée reste de la pierre, pas du kaki", FMath::Max(K.Color.R, K.Color.G) - K.Color.B < 0.03f); }
 	BS_PASS;
 }
 

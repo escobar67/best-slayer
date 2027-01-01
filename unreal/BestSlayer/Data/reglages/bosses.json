@@ -757,7 +757,7 @@
 				"attack_dark_side": "attack_alignment"
 			},
 			"_doc": "Astrarique est une horloge de bronze : ses attaques, sa garde et ses éclats sont vert-de-gris. Le violet reste à la Faille par laquelle elle arrive et repart.",
-			"telegraph": "#7FB3AE",
+			"telegraph": "#5CC9A8",
 			"shatter": {
 				"color": "#7FB3AE",
 				"vanish": {
@@ -795,7 +795,7 @@
 				"damage": 20.0,
 				"knockback": 8.0,
 				"tag": "dial",
-				"color": "#7FB3AE",
+				"color": "#5CC9A8",
 				"strikes": {
 					"1": {
 						"shape": 0,
@@ -858,7 +858,7 @@
 				"damage": 20.0,
 				"knockback": 8.0,
 				"tag": "alignment",
-				"color": "#7FB3AE",
+				"color": "#5CC9A8",
 				"strikes": {
 					"1": {
 						"shape": 1,
@@ -918,7 +918,7 @@
 				"damage": 16.0,
 				"knockback": 6.0,
 				"tag": "pendulum",
-				"color": "#7FB3AE",
+				"color": "#5CC9A8",
 				"delay": 1.0,
 				"warn": 0.9,
 				"gap": 0.35,

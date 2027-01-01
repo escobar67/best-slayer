@@ -177,7 +177,7 @@
 	},
 	"hierarchy": {
 		"_doc": "Trois étages de lecture (audit V9) : danger ennemi, coup du héros, puis ambiance (zones du héros, objets, mutations de forge, traînes). quiet_share = part de lumière gardée par l'ambiance à moins de quiet_m mètres d'un danger annoncé.",
-		"quiet_share": 0.5, "quiet_m": 4.0
+		"quiet_share": 0.2, "quiet_m": 5.0
 	},
 	"heavy": {
 		"_doc": "Étage 2 (audit V9) : corps des coups forts et des ultimes. girth = largeur des lances, langues et lames ; body = force du volume bref du coup fort ; ultimate = force de la pièce maîtresse de l'ultime (mâchoires de tôle, couronne de sept feux, courtines et tours, trois aiguilles). Clé absente : comme avant.",

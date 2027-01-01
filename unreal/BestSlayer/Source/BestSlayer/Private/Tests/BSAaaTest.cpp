@@ -784,6 +784,65 @@ BS_TEST(FBSAaaRecipesTest, "BestSlayer.Aaa.Recettes")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaHitRankTest, "BestSlayer.Aaa.Coups.HierarchieEtFoule")
+{
+	FAll D;
+	BS_TRUE("Données", D.bOk);
+	using BSAaaRecipes::EMatter;
+	using BSAaaRecipes::EWeight;
+	const FVector Chest(0, 0, 100), X(1, 0, 0);
+	const FLinearColor Hero(0.f, 0.8f, 0.7f);
+	const auto Hit = [&](EMatter Matter, EWeight Weight, EBSVfxHitRole Role)
+	{
+		FBSVfxSim One;
+		One.Budget = D.Vfx.Budget;
+		One.Density = 0.45f;
+		BSAaaRecipes::Struck(One, D.Vfx, Matter, Weight, Chest, X, Hero, 4, false, nullptr, Role);
+		return One;
+	};
+	// Force lue à l'écran : surface des traits et des croissants, pesée par leur énergie
+	const auto Force = [](const FBSVfxSim& Sim)
+	{
+		float Sum = 0.f;
+		for (const FBSVfxSpear& L : Sim.GetSpears()) { Sum += L.LengthCm * L.WidthCm * L.Energy; }
+		for (const FBSVfxBlade& B : Sim.GetBlades()) { Sum += B.R1 * FMath::DegreesToRadians(2.f * B.HalfDeg) * B.WidthCm * B.Energy; }
+		return Sum;
+	};
+	for (const EMatter Matter : {EMatter::Metal, EMatter::Flesh, EMatter::Stone})
+	{
+		const FBSVfxSim Light = Hit(Matter, EWeight::Light, EBSVfxHitRole::Full), Heavy = Hit(Matter, EWeight::Heavy, EBSVfxHitRole::Full), Final = Hit(Matter, EWeight::Finisher, EBSVfxHitRole::Full);
+		BS_TRUE("Le coup lourd vaut au moins deux légers", Force(Heavy) >= 2.f * Force(Light));
+		BS_TRUE("La fin de combo vaut au moins deux coups lourds", Force(Final) >= 2.f * Force(Heavy));
+		BS_TRUE("Et sa forme n'est qu'à elle", Final.GetBlades().Num() == 1 && Heavy.GetBlades().Num() == 0 && Light.GetBlades().Num() == 0);
+		BS_TRUE("Deux fois plus de matière projetée, même en densité basse", Final.Count(EBSVfxPart::Chunk) >= 2 * Heavy.Count(EBSVfxPart::Chunk) && Final.Count(EBSVfxPart::Chunk) >= 8);
+		const FBSVfxSim Echo = Hit(Matter, EWeight::Finisher, EBSVfxHitRole::Echo), Mute = Hit(Matter, EWeight::Finisher, EBSVfxHitRole::Mute);
+		BS_TRUE("Voisin : un trait bref, sans gerbe", Echo.GetSpears().Num() == 1 && Echo.GetSpears()[0].Life < 0.12f && Echo.Count(EBSVfxPart::Spark) + Echo.Count(EBSVfxPart::Flare) + Echo.Count(EBSVfxPart::Dust) == 0);
+		BS_TRUE("Au-delà : rien que le corps", Mute.IsEmpty());
+	}
+	// L'orange dit le feu : la limaille de chaque héros reste un blanc chaud
+	for (const TCHAR* Id : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		const FLinearColor C = BSAaaRecipes::Filings(BSAaaRecipes::HeroColor(D.Feedback, Id, Hero));
+		BS_TRUE("Limaille claire", FMath::Min(C.G, C.B) >= 0.45f && C.G > 0.6f * C.R);
+	}
+	// Trente corps balayés d'un même geste, la cible visée au milieu de la liste
+	FBSVfxHitRoles Roles;
+	int32 Full = 0, Echoes = 0;
+	bool bAimedFull = false;
+	for (int32 I = 0; I < 30; ++I)
+	{
+		const EBSVfxHitRole Role = Roles.Take(5.0, I == 7, 3);
+		Full += Role == EBSVfxHitRole::Full ? 1 : 0;
+		Echoes += Role == EBSVfxHitRole::Echo ? 1 : 0;
+		bAimedFull = bAimedFull || (I == 7 && Role == EBSVfxHitRole::Full);
+	}
+	BS_TRUE("La cible du joueur a toujours son coup entier", bAimedFull);
+	BS_TRUE("Deux coups entiers et deux rappels au plus", Full == 2 && Echoes <= FBSVfxHitRoles::EchoMax);
+	BS_TRUE("Le coup suivant du même combo est entier", Roles.Take(5.2, false, 0) == EBSVfxHitRole::Full);
+	BS_TRUE("Devant lui", FBSVfxHitRoles::Aimed(FVector(0, 0, 0), X, FVector(200, 40, 0)) && !FBSVfxHitRoles::Aimed(FVector(0, 0, 0), X, FVector(200, 150, 0)));
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaMatchRiftTest, "BestSlayer.Aaa.Faille.Partie")
 {
 	FAll D;

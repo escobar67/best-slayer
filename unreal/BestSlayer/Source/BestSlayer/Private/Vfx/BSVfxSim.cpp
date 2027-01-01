@@ -443,7 +443,9 @@ void FBSVfxSim::Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const F
 	int32 Want = Emit.Count > 0 ? Emit.Count : Preset.Amount;
 	if (Preset.Kind != EBSVfxPart::Flare)
 	{
-		Want = FMath::Max(FMath::RoundToInt(static_cast<float>(Want) * Density), 1);
+		// Près d'un danger annoncé, l'ambiance naît déjà clairsemée : elle ne lui dispute ni l'œil, ni les particules
+		const float Room = bFoeStones || bSignal ? 1.f : Quiet(NowTier, At);
+		Want = FMath::Max(FMath::RoundToInt(static_cast<float>(Want) * Density * Room), 1);
 	}
 	const FVector Axis = Dir.IsNearlyZero() ? FVector(0, 0, 1) : Dir.GetSafeNormal();
 	FVector U, V;
@@ -755,6 +757,10 @@ void FBSVfxSim::Add(const FBSVfxLight& L)
 	if (L.Rise < 0.15f && L.Life < 0.7f)
 	{
 		N.Energy *= TakeFlash(); // une montée lente n'est pas un flash
+		if (N.Tier != EBSVfxTier::Danger)
+		{
+			N.RangeCm *= FMath::Lerp(1.f, 0.6f, QuietNow); // un danger est au sol : les éclairs des coups restent sur leur cible
+		}
 	}
 	BSVfxSimDetail::AddCapped(Lights, N, Budget.Lights * 3); // l'acteur n'allume que les plus fortes
 }
@@ -1580,7 +1586,12 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(Calmed(T, T.Base), Camera, Glow); }
 	for (const FBSVfxSpear& S : Spears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
 	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
-	for (const FBSVfxSpike& S : Spikes) { BuildSpike(Calmed(S, S.Base), Glow, Solid); }
+	for (const FBSVfxSpike& S : Spikes)
+	{
+		FBSVfxSpike Stone = Calmed(S, S.Base);
+		if (S.bSolid && !S.bFoe && S.Omen == 0) { Stone.HeightCm *= FMath::Lerp(0.4f, 1.f, Quiet(S.Tier, S.Base)); } // une pierre n'a pas de lumière à baisser : elle se fait petite
+		BuildSpike(Stone, Glow, Solid);
+	}
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(Calmed(T, T.Points.Num() > 0 ? T.Points.Last().At : FVector::ZeroVector), Camera, Glow); }
 	for (const FBSVfxZone& Z : Zones) { BuildMelt(Z, Glow, Solid); }
@@ -1643,7 +1654,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 	struct FPuff { double Dist; int32 Index; };
 	TArray<FPuff> Puffs;
 	// Un danger est annoncé près du héros : éclairs et poussière de ses coups s'effacent en partie, la zone et les corps passent devant
-	const float Calm = 1.f - 0.4f * BladeCalm;
+	const float Calm = 1.f - 0.6f * BladeCalm;
 	for (int32 Index = 0; Index < Particles.Num(); ++Index)
 	{
 		const FParticle& P = Particles[Index];
@@ -1686,7 +1697,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		}
 		const float Clear = EyeFade(P.Pos, Camera, 0.f, P.bLoud);
 		if (Clear <= 0.f) { continue; }
-		const float Left = (P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos) * Quiet(P.Tier, P.Pos)) * Clear;
+		const float Left = (P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos) * Quiet(P.Tier, P.Pos) * FMath::Lerp(1.f, BeforeHero(P.Pos, 20.f, Camera), BladeCalm)) * Clear;
 		if (P.Kind == EBSVfxPart::Flare)
 		{
 			// Éclair de contact : un cœur vif et quatre rais en aiguille, dont deux dominent. Tout s'éteint vers le bord : ni disque, ni papier découpé

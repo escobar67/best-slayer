@@ -73,8 +73,8 @@ BS_TEST(FBSVfxRankQuietTest, "BestSlayer.Vfx.Etages.AmbianceBaisseePresDuDanger"
 	using namespace BSVfxRankKit;
 	FBSVfxConfig C;
 	BS_TRUE("Réglages", Load(C));
-	BS_NEAR("Moitié de lumière", C.Budget.QuietShare, 0.5f, 0.001f);
-	BS_NEAR("À moins de 4 m", C.Budget.QuietCm, 400.f, 0.1f);
+	BS_NEAR("Un cinquième de lumière", C.Budget.QuietShare, 0.2f, 0.001f);
+	BS_NEAR("À moins de 5 m", C.Budget.QuietCm, 500.f, 0.1f);
 	const auto Light = [&C](bool bItem, double DangerX, bool bRule)
 	{
 		FBSVfxSim Sim;
@@ -90,7 +90,7 @@ BS_TEST(FBSVfxRankQuietTest, "BestSlayer.Vfx.Etages.AmbianceBaisseePresDuDanger"
 	const float Calm = Light(true, -1.0, true);
 	BS_TRUE("L'objet éclaire", Calm > 1.f);
 	const float Near = Light(true, 60.0, true) / Calm;
-	BS_TRUE("Objet collé au danger : la moitié", Near > 0.42f && Near < 0.6f);
+	BS_TRUE("Objet collé au danger : il s'efface sans disparaître", Near > 0.04f && Near < 0.3f);
 	BS_NEAR("Objet à 9 m du danger : intact", Light(true, 900.0, true) / Calm, 1.f, 0.01f);
 	BS_NEAR("Règle absente : intact", Light(true, 60.0, false) / Calm, 1.f, 0.01f);
 	BS_NEAR("Coup fort au même endroit : intact", Light(false, 60.0, true) / Light(false, -1.0, true), 1.f, 0.01f);
