@@ -31,7 +31,7 @@ public:
 	void Clear();
 
 private:
-	static constexpr int32 MaxImages = 6;
+	static constexpr int32 MaxImages = 2; // deux doubles au plus : au-delà, on ne sait plus laquelle est l'héroïne
 
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Dusk;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMaster;

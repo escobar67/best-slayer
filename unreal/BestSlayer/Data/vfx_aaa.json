@@ -103,8 +103,8 @@
 		"vignette": 0.5,
 		"hold_s": 0.55,
 		"fade_s": 0.6,
-		"image_s": 0.6,
-		"image_rim": 1.5,
-		"image_core": 0.04
+		"image_s": 0.34,
+		"image_rim": 0.7,
+		"image_core": 0.015
 	}
 }

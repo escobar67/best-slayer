@@ -1042,7 +1042,7 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 			const double T = BSBodyMath::Smooth01(Foot.Step);
 			Foot.Err = Foot.StepFrom * (1.0 - T);
 			Foot.YawErr = Foot.StepYaw * (1.0 - T);
-			Foot.Lift = std::sin(BodyPi * FMath::Clamp(Foot.Step, 0.0, 1.0)) * Config.StepLiftLegs * LegCm;
+			Foot.Lift = std::sin(BodyPi * FMath::Clamp(Foot.Step, 0.0, 1.0)) * Config.StepLiftLegs * LegCm * FMath::Clamp(Foot.StepFrom.Size() / FMath::Max(Config.StepLegs * LegCm, 1.0), 1.0, 2.2); // un grand pas se lève plus haut : à ras du sol, il glisserait
 			if (Foot.Step >= 1.0 || !Foot.bContact)
 			{
 				Foot.Step = -1.0;

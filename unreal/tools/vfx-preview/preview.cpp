@@ -671,6 +671,13 @@ int main(int Argc, char** Argv)
 		{"breche_citadel", {.15f, .35f, .55f, .8f}, [&](FBSVfxSim& S) { BrecheCitadelRise(S, C, Z0, F, .7f); }, {}},
 		{"demain_kick", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { DemainKick(S, C, Z0, F, 2, true); }, {}},
 		{"demain_elan_echo", {.034f, .1f, .167f, .22f}, [&](FBSVfxSim& S) { D9Foe(FVector(560, 0, 0), true); D9.Reset(); HeroAt = FVector(467, 0, 0); D9Eye(); D9.Echo(S, C, Z0, HeroAt, 120.f); FBSDemainTarget Foe; Foe.Feet = D9FoeAt; Foe.RadiusCm = 32.f; FBSDemainFx::EchoHit(S, C, F, Foe, Cam); }, {}},
+		// Vus de la vraie caméra de jeu (3,9 m derrière, 10° vers le bas) : ce qui barre l'écran ne se voit que d'ici
+		{"jeu_tempete", {.04f, .12f, .2f, .32f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }, {}},
+		{"jeu_citadelle", {.15f, .3f, .5f, .75f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); BrecheDisc(S, C, Z0, F, 830.f, .48f, 1.f); BrecheCitadelWalls(S, C, Z0, F, 830.f, .48f); }, {}},
+		{"jeu_demain_ultime", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); DemainUltimate(S, C, Z0, 0.f); }, {}},
+		{"jeu_demain_coup", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); DemainKick(S, C, Z0, F, 0, false); }, {}},
+		{"jeu_demain_coup_2", {.03f, .08f, .14f, .22f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); DemainKick(S, C, Z0, F, 1, false); }, {}},
+		{"jeu_severe_onde", {.08f, .2f, .4f, .6f}, [&](FBSVfxSim& S) { BrecheCam(FVector(0, 0, 0)); SevereWave(S, C, Z0, F, 1000.f, 40.f, .4f, false); }, {}},
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
 		{"demain_prepa", {.15f, .35f, .55f, .75f}, [&](FBSVfxSim& S) { DemainWindup(S, C, FVector(300, 0, 0), .6f); }, {}},

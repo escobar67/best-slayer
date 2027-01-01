@@ -378,11 +378,11 @@ namespace BSVfxRecipesDetail
 				Giant.Dir = (D + UpZ * static_cast<double>(FMath::Lerp(0.02f, 0.14f, Hash(I, 312)))).GetSafeNormal();
 				Giant.LengthCm = Reach * 0.85f;
 				Giant.WidthCm = 44.f * Power; // longue et fine : une lame, pas un nuage
-				Giant.Life = 0.36f;
+				Giant.Life = 0.24f;
 				Giant.Sweep = 0.5f;
 				Giant.Energy = 0.85f;
 				Giant.DelayS = 0.012f * static_cast<float>(I % 3);
-				Giant.NearCm = 620.f;
+				Giant.NearCm = 760.f;
 				Unveil(Sim, Giant);
 				Sim.Add(Giant);
 			}
@@ -1919,15 +1919,15 @@ namespace BSVfxRecipes
 		Great.Dir = Yaw(Facing, 8.f);
 		Great.R0 = 270.f; // le vide autour du corps : le héros reste lisible au milieu
 		Great.R1 = S.N(TEXT("ultimate.shock_radius")) * CmPerM * 0.62f;
-		Great.HalfDeg = 104.f; // ouvert derrière lui, côté œil : jamais un anneau
-		Great.WidthCm = 165.f;
+		Great.HalfDeg = 82.f; // ouvert derrière lui, côté œil : jamais un anneau, et aucun ruban en travers de l'écran
+		Great.WidthCm = 135.f;
 		Great.ThickCm = 42.f; // large et mince : un tranchant, pas un tube de lumière
 		Great.Side = -1.f;
 		Great.TiltDeg = 11.f;
-		Great.Life = 0.34f;
+		Great.Life = 0.22f; // un coup, pas une banderole : elle meurt avec le geste
 		Great.Sweep = 0.3f;
 		Great.Energy = 1.f;
-		Great.NearCm = 330.f;
+		Great.NearCm = 540.f;
 		Sim.Add(Great);
 		// Second temps, à l'instant où il retombe : la pierre éclate. Esquilles basses près de lui, dalles arrachées plus loin
 		for (int32 I = 0; I < 32; ++I)
@@ -2854,7 +2854,7 @@ namespace BSVfxRecipes
 				const FVector D = Yaw(F, static_cast<float>(Way) * (Deg + SlackDeg * static_cast<float>(Try) / 4.f));
 				FBSVfxSpike P;
 				P.Base = Center + D * static_cast<double>(RadiusCm * 0.74f);
-				P.Dir = (UpZ + D * static_cast<double>(Tall > 400.f ? 0.04f : 0.16f)).GetSafeNormal();
+				P.Dir = (UpZ + D * static_cast<double>(Tall > 300.f ? 0.04f : 0.16f)).GetSafeNormal();
 				P.HeightCm = Tall * Power;
 				P.WidthCm = WideCm * Power;
 				P.Rise = 0.1f;
@@ -2877,7 +2877,7 @@ namespace BSVfxRecipes
 			// Couronnement en encorbellement : la silhouette d'une tour, même à contre-jour
 			FBSVfxSpike Cap = Best;
 			Cap.Base = Best.Base + Best.Dir * static_cast<double>(Best.HeightCm * 0.97f);
-			Cap.HeightCm = FMath::Min(Best.HeightCm * 0.16f, 72.f);
+			Cap.HeightCm = FMath::Min(Best.HeightCm * 0.16f, 58.f);
 			Cap.WidthCm = Best.WidthCm * 1.02f;
 			Cap.ThickCm = Best.ThickCm * 1.1f;
 			Cap.TopRatio = 1.2f;
@@ -2909,11 +2909,11 @@ namespace BSVfxRecipes
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const int32 Way = Side == 0 ? -1 : 1;
-			const FBSVfxSpike Keep0 = Raise(33.f, Way, 14.f, 540.f, 160.f, Start, Stay, 360 + Side);
+			const FBSVfxSpike Keep0 = Raise(33.f, Way, 14.f, 385.f, 150.f, Start, Stay, 360 + Side);
 			const FVector In = (Center - Keep0.Base).GetSafeNormal();
-			Spring[Side] = Keep0.Base + In * 60.0 + UpZ * static_cast<double>(270.f * Power);
+			Spring[Side] = Keep0.Base + In * 60.0 + UpZ * static_cast<double>(225.f * Power);
 			// L'améthyste coule sur l'arête tournée vers le combat, même si la pierre a dû se baisser
-			Vein(Keep0.Base + In * static_cast<double>(Keep0.WidthCm * 0.45f), Keep0.Base + In * static_cast<double>(Keep0.WidthCm * 0.3f) + UpZ * static_cast<double>(620.f * Power), 40.f, 2.2f, Start, 0.1f + Stay + 0.18f);
+			Vein(Keep0.Base + In * static_cast<double>(Keep0.WidthCm * 0.45f), Keep0.Base + In * static_cast<double>(Keep0.WidthCm * 0.3f) + UpZ * static_cast<double>(440.f * Power), 30.f, 2.2f, Start, 0.1f + Stay + 0.18f);
 			Light(Sim, Keep0.Base + In * 150.0 + UpZ * 240.0, Edge.Body, 3.2f, 900.f, 0.6f, 0.04f, Start);
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(3.f, 1.4f, 1.1f, 1.f, 0.55f, 80.f, Start), Keep0.Base + UpZ * 20.0, UpZ * 0.6 - In, Cfg.BrecheRamp.Dust);
 			Sim.Burst(Cfg.Bursts.Debris, Emit(10.f, 1.3f, 1.7f, 1.f, 1.f, 70.f, Start), Keep0.Base + UpZ * 20.0, UpZ, Cfg.BrecheRamp.Dust);
@@ -2921,13 +2921,13 @@ namespace BSVfxRecipes
 			for (int32 Rank = 0; Rank < 6; ++Rank)
 			{
 				const bool bTower = Rank == 5;
-				const FBSVfxSpike Wall = Raise(56.f + 9.f * static_cast<float>(Rank), Way, 5.f, bTower ? 400.f : (Rank % 2 == 0 ? 285.f : 225.f) * (1.f - 0.05f * static_cast<float>(Rank)),
+				const FBSVfxSpike Wall = Raise(56.f + 9.f * static_cast<float>(Rank), Way, 5.f, bTower ? 310.f : (Rank % 2 == 0 ? 225.f : 175.f) * (1.f - 0.05f * static_cast<float>(Rank)),
 					bTower ? 125.f : 116.f, Start + 0.05f + 0.022f * static_cast<float>(Rank), Stay - 0.04f * static_cast<float>(Rank), 370 + Side * 8 + Rank);
 				if (bTower || Rank == 2) { RampartGlint(Sim, Edge, Wall, (Center - Wall.Base).GetSafeNormal()); }
 			}
 		}
 		// L'ogive : les pierres partent des deux donjons et se rejoignent à la clé
-		const FVector Key = (Spring[0] + Spring[1]) * 0.5 + UpZ * static_cast<double>(165.f * Power);
+		const FVector Key = (Spring[0] + Spring[1]) * 0.5 + UpZ * static_cast<double>(118.f * Power);
 		const float Joined = Start + 0.1f;
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
@@ -2942,7 +2942,7 @@ namespace BSVfxRecipes
 				P.Base = A;
 				P.Dir = (B - A).GetSafeNormal();
 				P.HeightCm = static_cast<float>((B - A).Size()) * 1.3f;
-				P.WidthCm = 78.f * Power;
+				P.WidthCm = 62.f * Power;
 				P.Rise = 0.06f;
 				P.Hold = Stay - 0.1f - 0.02f * static_cast<float>(I);
 				P.Fall = 0.26f;
@@ -2952,7 +2952,7 @@ namespace BSVfxRecipes
 				P.Seed = 390 + Side * 8 + I;
 				P.bMonument = true;
 				P.Face = F * -1.0;
-				P.ThickCm = 92.f * Power;
+				P.ThickCm = 84.f * Power;
 				P.TopRatio = 0.96f;
 				Sim.Fit(P);
 				Sim.Add(P);
@@ -3308,16 +3308,16 @@ namespace BSVfxRecipes
 		B.Center = Feet + UpZ * (S.N(FString(TEXT("aaa.kick.height.")) + I) * CmPerM) - F * 25.0 + UpZ * (bFinisher ? 45.0 : 0.0); // le talon de la lame reste au-dessus du sol
 		B.Dir = F;
 		B.R0 = B.R1 = S.N(TEXT("aaa.kick.radius")) * CmPerM * K;
-		B.HalfDeg = S.N(TEXT("aaa.kick.half_deg")) * K;
-		B.WidthCm = S.N(TEXT("aaa.kick.width")) * CmPerM * K * Cfg.DemainHeavy.Girth * (bFinisher ? 1.f : 0.6f); // coups légers : plus fin que la jambe qui frappe
+		B.HalfDeg = S.N(TEXT("aaa.kick.half_deg")) * K * (bFinisher ? 1.f : 0.78f);
+		B.WidthCm = S.N(TEXT("aaa.kick.width")) * CmPerM * K * Cfg.DemainHeavy.Girth * (bFinisher ? 1.f : 0.42f); // coups légers : plus fin que la jambe qui frappe
 		B.ThickCm = S.N(TEXT("aaa.kick.thickness")) * CmPerM * K * Cfg.DemainHeavy.Girth;
 		B.Side = Step % 2 == 0 ? 1.f : -1.f;
 		B.TiltDeg = S.N(FString(TEXT("aaa.kick.tilt_deg.")) + I);
-		B.Life = S.N(TEXT("aaa.kick.life_s"));
+		B.Life = S.N(TEXT("aaa.kick.life_s")) * (bFinisher ? 1.f : 0.6f); // un coup léger claque : sa lame ne reste pas devant la jambe
 		B.Energy = S.N(TEXT("aaa.volume_energy")) * 0.75f;
 		if (bFinisher && Cfg.DemainHeavy.Body > 0.f) { DemainBody(Sim, Cfg, B); }
 		const FVector Tip = B.Center + F * B.R0;
-		DemainBlade(Sim, Cfg, B, S.I(TEXT("aaa.kick.echoes")) + (bFinisher ? 1 : 0), S.N(TEXT("aaa.kick.echo_gap_s")));
+		DemainBlade(Sim, Cfg, B, bFinisher ? S.I(TEXT("aaa.kick.echoes")) + 1 : 1, S.N(TEXT("aaa.kick.echo_gap_s")) * (bFinisher ? 1.f : 0.6f));
 		Sim.TimeShards(Tip, S.I(TEXT("aaa.kick.shards")) + (bFinisher ? 5 : 0), 4.f, 0.2f, R.Body, &Cfg.DemainSilk);
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(bFinisher ? 6.f : 4.f, 0.9f), Tip, F + UpZ * 0.2, R.Body);
 		Light(Sim, Tip, R.Body, S.N(TEXT("aaa.kick.light_energy")) * K, 350.f, 0.12f);

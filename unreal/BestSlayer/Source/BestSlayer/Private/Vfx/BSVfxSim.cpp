@@ -1993,6 +1993,22 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 		const FVector Wide = FVector::CrossProduct(D, S.Face).GetSafeNormal();
 		const FVector Deep = FVector::CrossProduct(Wide, D).GetSafeNormal();
 		const FVector Du = Wide * static_cast<double>(S.WidthCm * 0.5f * Share), Dv = Deep * static_cast<double>(S.ThickCm * 0.5f * Share);
+		if (S.bMonument)
+		{
+			// Gros blocs taillés empilés, décalés d'une assise à l'autre : le grain, les fentes et les bords cassés de la roche, pas une boîte lisse
+			const int32 Courses = FMath::Clamp(FMath::RoundToInt(S.HeightCm / 105.f), 1, 4);
+			for (int32 I = 0; I < Courses; ++I)
+			{
+				const float K0 = static_cast<float>(I) / static_cast<float>(Courses);
+				const float Slim = FMath::Lerp(1.f, S.TopRatio, K0) * FMath::Lerp(0.98f, 1.12f, Hash(S.Seed * 5 + I, 76));
+				const float Lit = FMath::Lerp(0.62f, 1.f, static_cast<float>(I + 1) / static_cast<float>(Courses)) * FMath::Lerp(0.86f, 1.1f, Hash(S.Seed * 5 + I, 77));
+				const FLinearColor Stone(S.Color.R * Lit, S.Color.G * Lit, S.Color.B * Lit, 1.f);
+				const FVector Slide = Du * static_cast<double>(0.16f * (Hash(S.Seed * 5 + I, 78) - 0.5f));
+				Block(Solid, S.Base + Tip * static_cast<double>(K0) + Slide, Du * static_cast<double>(Slim), Dv * static_cast<double>(Slim), Tip * static_cast<double>(1.12f / static_cast<float>(Courses)),
+					FMath::Lerp(1.f, S.TopRatio, 0.5f), Stone, Mix(Stone, FLinearColor(1.f, 1.f, 1.f), 0.1f), S.Seed * 5 + I, S.bFar, bShowBacks ? nullptr : &LastEye);
+			}
+			return;
+		}
 		const FVector Ring[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
 		const auto Tone = [&S](float Shade) { return FLinearColor(S.Color.R * Shade, S.Color.G * Shade, S.Color.B * Shade, 1.f); };
 		for (int32 I = 0; I < 4; ++I)
