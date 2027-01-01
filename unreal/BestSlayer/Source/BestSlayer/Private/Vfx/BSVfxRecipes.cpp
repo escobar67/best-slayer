@@ -2267,7 +2267,7 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher, bool bShaped)
+	void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher, bool bShaped, const FVector* Palm)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
 		const FBSVfxRamp& R = Cfg.SevereRamp;
@@ -2275,9 +2275,11 @@ namespace BSVfxRecipes
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		if (!bFinisher)
 		{
-			const FVector Hand = Feet + UpZ * 120.0 + F * 55.0;
+			// Palm : la vraie paume ; la flamme y naît et s'étire vers la cible, assez haute pour dépasser de l'épaule, vue de dos
+			const FVector Hand = Palm ? *Palm + UpZ * 12.0 + F * 10.0 : Feet + UpZ * 120.0 + F * 55.0;
+			const float Tall = S.N(TEXT("aaa.flick.height")) * (Palm ? 1.35f : 1.f);
 			// Les lames d'une transformation remplacent ses flammes (Vfx/BSBuildForms)
-			if (!bShaped) { Tongue(Sim, R, Hand - UpZ * 25.0, S.N(TEXT("aaa.flick.height")), 0.14f * Cfg.SevereHeavy.Girth, 0.26f, 2.2f, F * 0.9); }
+			if (!bShaped) { Tongue(Sim, R, Hand - UpZ * 25.0, Tall, (Palm ? 0.19f : 0.14f) * Cfg.SevereHeavy.Girth, 0.26f, 2.2f, F * 0.9); }
 			Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 1.5f), Hand, F + UpZ * 0.4, Mix(R.Body, R.Core, 0.3f));
 			return;
 		}
@@ -3068,9 +3070,9 @@ namespace BSVfxRecipes
 				const int32 Seed = I * 2 + (Bank + 1) / 2;
 				const FVector Out = Side * static_cast<double>(Bank);
 				FBSVfxSpike P;
-				P.Base = Feet + F * static_cast<double>(30.f + 330.f * K + 26.f * (Hash(Seed, 161) - 0.5f)) + Out * static_cast<double>(FMath::Lerp(44.f, 66.f, Hash(Seed, 162)));
+				P.Base = Feet + F * static_cast<double>(30.f + 330.f * K + 26.f * (Hash(Seed, 161) - 0.5f)) + Out * static_cast<double>(FMath::Lerp(58.f, 82.f, Hash(Seed, 162)));
 				P.Dir = (UpZ + Out * static_cast<double>(FMath::Lerp(0.5f, 1.1f, Hash(Seed, 163))) + F * 0.45).GetSafeNormal();
-				P.HeightCm = FMath::Lerp(34.f, 88.f, K) * FMath::Lerp(0.7f, 1.2f, Hash(Seed, 164));
+				P.HeightCm = FMath::Lerp(24.f, 54.f, K) * FMath::Lerp(0.7f, 1.2f, Hash(Seed, 164)); // sous la hanche : le poing se lit au-dessus
 				P.WidthCm = P.HeightCm * FMath::Lerp(0.6f, 0.9f, Hash(Seed, 165));
 				P.Rise = 0.05f;
 				P.Hold = 0.12f;
@@ -3082,11 +3084,11 @@ namespace BSVfxRecipes
 				Sim.Add(P);
 				if (I >= 1) { RampartGlint(Sim, RampartEdge(Cfg), P, Out); } // l'ivoire vit sur la tranche des dalles
 			}
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.7f, 0.7f, 0.8f, 0.6f, 30.f, RamS * 0.75f * K), Feet + F * static_cast<double>(330.f * K) + UpZ * 14.0, UpZ * 0.3 - F, Cfg.BrecheRamp.Dust);
+			if (I % 2 == 0) { Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.5f, 0.5f, 0.8f, 0.5f, 30.f, RamS * 0.75f * K), Feet + F * static_cast<double>(330.f * K) + UpZ * 14.0, UpZ * 0.3 - F, Cfg.BrecheRamp.Dust); }
 		}
-		Sim.Burst(Cfg.Bursts.Rock, Emit(6.f, 0.9f, 1.2f, 1.f, 1.f, 50.f), Feet + UpZ * 12.0, UpZ * 0.8 - F, Cfg.BrecheRamp.Dust);
-		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("aaa.ram.debris")), 0.8f), Feet + UpZ * 15.0, UpZ - F, Cfg.BrecheRamp.Dust);
-		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("aaa.ram.dust")), 1.2f, 0.7f), Feet + UpZ * 15.0, UpZ * 0.4 - F, Cfg.BrecheRamp.Dust);
+		Sim.Burst(Cfg.Bursts.Rock, Emit(3.f, 0.6f, 0.8f, 1.f, 1.f, 50.f), Feet + UpZ * 12.0, UpZ * 0.45 - F, Cfg.BrecheRamp.Dust);
+		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("aaa.ram.debris")) * 0.5f, 0.6f), Feet + UpZ * 15.0, UpZ * 0.5 - F, Cfg.BrecheRamp.Dust);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("aaa.ram.dust")) * 0.5f, 0.8f, 0.5f), Feet + UpZ * 15.0, UpZ * 0.2 - F, Cfg.BrecheRamp.Dust);
 	}
 
 	void BrecheLeap(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir)
@@ -3605,7 +3607,8 @@ namespace BSVfxRecipes
 			const FBSVfxRamp& R = Cfg.FantassinRamp;
 			const FVector Cut = (UpZ * 0.72 - E.Side).GetSafeNormal(); // de bas à droite vers haut à gauche : le retour de sa grande épée
 			const FVector Belly = (UpZ * 1.0 + E.Side * 0.72).GetSafeNormal();
-			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.8f, 50.f, E.H * 0.11f, 0.3f, 2.f, 1.f);
+			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.72f, 46.f, E.H * 0.07f, 0.24f, 1.3f, 1.f);
+			Great.NearCm = 420.f; // ce qui frôle l'objectif s'éteint : la lame reste sur le boss, jamais sur le héros
 			Sim.Add(Great);
 			// La plaie : un trait mince et blanc qui tient, une fois la lame passée
 			FBSVfxSpear Wound;

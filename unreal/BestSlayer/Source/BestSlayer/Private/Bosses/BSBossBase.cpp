@@ -951,7 +951,7 @@ void ABSBossBase::UpdatePhasePush(float Dt)
 
 void ABSBossBase::EmitStagger()
 {
-	const float V = Stagger.GetValue();
+	const float V = Stagger.GetShown();
 	if (!FMath::IsNearlyEqual(V, LastStaggerSent))
 	{
 		LastStaggerSent = V;

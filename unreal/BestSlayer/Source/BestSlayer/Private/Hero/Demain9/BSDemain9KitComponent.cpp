@@ -1236,6 +1236,7 @@ void UBSDemain9KitComponent::UpdateFrozen()
 			continue;
 		}
 		const FVector SimWorld = Mesh->GetAttachParent()->GetComponentTransform().TransformPosition(F.RelativeLocation);
+		const FVector HeldAt = BSHitstopReturn::Held(F.FrozenWorld, SimWorld, Mesh->GetOwner() == GetOwner());
 		if (bFrozenNow && !F.bReleased)
 		{
 			// La cible encaisse : elle tremble dans l'axe du coup (feedback.json > hitstop_freeze)
@@ -1244,14 +1245,14 @@ void UBSDemain9KitComponent::UpdateFrozen()
 			{
 				Tremble = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Presentation.Impact.PunchM, Presentation.FreezeShakeM, Presentation.FreezeShakeHz) * D9Cm);
 			}
-			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Tremble, F.FrozenRotation);
+			Mesh->SetWorldLocationAndRotation(HeldAt + Tremble, F.FrozenRotation);
 			continue;
 		}
 		if (!F.bReleased)
 		{
 			F.bReleased = true;
 			F.ReleasedAt = Now;
-			F.GapAtRelease = (F.FrozenWorld - SimWorld) / D9Cm;
+			F.GapAtRelease = (HeldAt - SimWorld) / D9Cm;
 			Mesh->bPauseAnims = false;
 			Mesh->SetRelativeRotation(F.RelativeRotation); // l'orientation reprend tout de suite, le corps glisse en place
 		}

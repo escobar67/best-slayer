@@ -827,6 +827,7 @@ void UBSBrecheComponent::UpdateFrozen()
 			continue;
 		}
 		const FVector SimWorld = Mesh->GetAttachParent()->GetComponentTransform().TransformPosition(F.RelativeLocation);
+		const FVector HeldAt = BSHitstopReturn::Held(F.FrozenWorld, SimWorld, Mesh->GetOwner() == GetOwner());
 		if (bFrozenNow && !F.bReleased)
 		{
 			FVector Tremble = FVector::ZeroVector;
@@ -834,14 +835,14 @@ void UBSBrecheComponent::UpdateFrozen()
 			{
 				Tremble = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Impact.PunchM, Config.FreezeShakeM, Config.FreezeShakeHz) * BrecheCm);
 			}
-			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Tremble, F.FrozenRotation);
+			Mesh->SetWorldLocationAndRotation(HeldAt + Tremble, F.FrozenRotation);
 			continue;
 		}
 		if (!F.bReleased)
 		{
 			F.bReleased = true;
 			F.ReleasedAt = Now;
-			F.GapAtRelease = (F.FrozenWorld - SimWorld) / BrecheCm;
+			F.GapAtRelease = (HeldAt - SimWorld) / BrecheCm;
 			Mesh->bPauseAnims = false;
 			Mesh->SetRelativeRotation(F.RelativeRotation); // l'orientation reprend tout de suite, le corps glisse en place
 		}
@@ -926,7 +927,7 @@ FVector UBSBrecheComponent::GetRempartPose(int32 Side, float& OutSpinDeg, bool& 
 		else
 		{
 			const FVector SimWorld = Body->GetAttachParent()->GetComponentTransform().TransformPosition(F.RelativeLocation);
-			Feet += (F.FrozenWorld - SimWorld) / BrecheCm;
+			Feet += (BSHitstopReturn::Held(F.FrozenWorld, SimWorld, true) - SimWorld) / BrecheCm;
 			Forward = F.OwnerForward;
 		}
 	}

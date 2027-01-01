@@ -372,7 +372,13 @@ FBSHeroShotView FBSHeroSequenceCamera::ShotView(float Dt, const FBSHeroShotInput
 	{
 		V = FBSHeroShotRules::Reduce(V, In.GameValues, Config.ReducedAmount);
 	}
-	const FVector Want = In.BodyOffsetM * V.Follow;
+	FVector Want = In.BodyOffsetM * V.Follow;
+	if (Phase == EBSHeroPhase::Death && In.bHasPelvis)
+	{
+		// aim_fwd suppose une chute en avant ; le bassin dit où le corps est vraiment tombé
+		Want = FVector(In.PelvisOffsetM.X, In.PelvisOffsetM.Y, Want.Z);
+		V.AimFwd = 0.f;
+	}
 	Follow = Dt <= 0.f ? Want : Follow + (Want - Follow) * ShotApproach(Config.FollowK, Dt);
 	const FVector Anchor = In.HeroPosM;
 	const double AllyDist = (In.AllyPosM - Anchor).Size();

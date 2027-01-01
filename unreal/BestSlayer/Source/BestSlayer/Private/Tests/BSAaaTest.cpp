@@ -557,6 +557,10 @@ BS_TEST(FBSAaaOcclusionTest, "BestSlayer.Aaa.Heros.Occultation")
 		BS_NEAR("Le héros se voit", Hole.OpenAt(0.f, -0.2f), 1.f, 0.0001f);
 		BS_NEAR("Au-dessus de lui, le boss est plein", Hole.OpenAt(0.f, 0.25f), 0.f, 0.0001f);
 		BS_NEAR("À côté de lui aussi", Hole.OpenAt(0.3f, -0.2f), 0.f, 0.0001f);
+		FBSAaaHole Cut = Hole;
+		Cut.Depth = 500.f;
+		BS_NEAR("Devant le héros, le boss s'ouvre", Cut.OpenAt(0.f, -0.2f, 400.f), 1.f, 0.0001f);
+		BS_NEAR("Derrière lui, il reste plein", Cut.OpenAt(0.f, -0.2f, 600.f), 0.f, 0.0001f);
 		BS_NEAR("Sans trou, tout le corps s'efface", FBSAaaHole().OpenAt(1.5f, 1.f), 1.f, 0.0001f);
 	}
 	float F = 0.f;

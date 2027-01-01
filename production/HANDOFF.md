@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01, après-midi (Claude, PR 595) : **défauts vus dans les films des héros corrigés.** Pendant l'arrêt sur image, le héros qui file reste à 40 cm au plus de sa capsule (`BSHitstopReturn::Held`, charge de Demain-9 qui sortait de l'image). La caméra de mort vise le bassin (`FBSHeroShotInput::PelvisOffsetM`), car les nouvelles morts tombent en arrière.
+  Coup 2 de Sévère : flamme née de la vraie main gauche. Bélier de Brèche : deux fois moins de débris, dalles sous la hanche. Aiguilles d'Élan de Demain-9 plus courtes et plus écartées (`vfx.json > demain_9 > charge`). Ultimes : recul de caméra en 0,28 s (Sévère) et 0,22 s (Demain-9) au lieu de 0,08.
+  Cloud : 12 modules verts. Restent à voir en jeu sur le PC. Connu : pose de plongée de Brèche visible deux images seulement quand elle plonge de bas ; pieds qui glissent (Sévère après sa compétence, Fantassin à l'atterrissage).
 - 2027-01-01, nuit (Claude, PR 595) : **gestes des quatre héros refaits** avec les packs gratuits d'Epic : Fantassin 25, Sévère 22, Brèche 16, Demain-9 7. Fichiers sur le PC seulement ; sans eux, chaque héros garde ses anciens gestes.
   Outils : `unreal/tools/heros/gestes_severe.py`, `gestes_breche.py`, `gestes_demain9.py`. Calage d'un relâché propre au pack : `presentation.json > clip_pack > charge_pose`. Arrêt sur image : un clip lancé sans fondu prend sa pose tout de suite (`BSModelPresenter`).
   **Gel corrigé** : une montée de niveau pendant la mort du héros mettait la partie en pause en pleine chute ; les cartes attendent son retour (`UBSProgressionSubsystem::SendQueued`).
@@ -27,7 +30,8 @@
   Reste : modeler la cape sur ce corps (mode d'emploi : `unreal/README.md`) ; la part Fantassin de la PR 588 (ancienne cape) devient caduque ; portraits et splash montrent encore la cape.
 - 2027-01-01, après-midi (Claude, PR 602, même fil) : **la 602 a tourné une fois sur le PC (courte scène), relue 5,5/10 ; passe « combat de boss ».** Q-136, Q-137, à juger P135 et P136.
   Boss qui s'effaçait en entier : `FBSAaaHole` (à refaire sur le PC : `setup_aaa_materials.py`). Caméra d'un boss à genoux : `FBSBossFraming::Kneel`. Cassures du ciel : hachage entier dans `build_fonderie_kit.py > build_sky` (à refaire sur le PC ; les nuages changent de dessin). Cause probable, pas encore prouvée à l'image.
-  Exécution du Fantassin : lame plus mince, plus brève. Reste à trouver : des éclairs cyan fins autour du boss, source inconnue.
+  Deuxième scène sur le PC : encore 5,5/10 (ciel réparé, sans cassure). Deuxième passe, Q-138, à juger P137 : pose « étourdi » du Contremaître refaite (`animation.json > contremaitre > postures, floor_bones`, aperçu `tools/body-motion/etourdi.sh`),
+  trou franc et limité en profondeur (`HoleZ`, `setup_aaa_materials.py` à refaire), lame d'exécution du Fantassin réduite, jauge « Étourdi » qui se vide, perte de vie qui brille. Les éclairs cyan étaient `FantassinCracks`, posés sur la capsule du boss debout.
 - 2027-01-01 (Claude, fil « plaisir et AAA », posé sur la PR 582, contient la PR 593) : **les cinq manques de l'audit plaisir, sauf les gestes des héros** (fil des animations). Décisions Q-130 à Q-135, à juger P130 à P134. **Rien compilé ni joué dans Unreal : tests cloud et aperçus seulement.**
   Rythme : `BSWaveTables`, `reglages/arena_waves.json > modes.*.rhythm` ; mesure `BestSlayer.CourbeVagues.Rapport` (`BS_SANS_RYTHME=1` donne l'avant). Temps à 3 ennemis ou moins : 54 à 20 % en complète, 61 à 27 % en rapide. Bornes de test changées exprès : complète 12 min au moins (13 avant), gain de temps des pièges 0,85 min (0,75 avant).
   Boss : `BSBossExecution` (règles), `BSBossExecutionStage` (bond, caméra, arrêt), `BSExecutionSign`, `BSVfxRecipes::BossExecution` (une forme par héros). **Reste : un vrai clip `kit__execution` par héros**, sinon repli ; portée des lames de Sévère, Demain-9 et Brèche supposée (`bosses.json > execution > heroes`).

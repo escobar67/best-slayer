@@ -240,9 +240,9 @@ public:
 	bool IsRevealed() const { return bActive && FillElapsed >= 0.f; }
 	/** Jauge de déséquilibre (signal stagger_changed du boss). */
 	void SetStagger(float Value, float Maximum);
-	/** Étourdi (signal staggered) : la jauge passe en blanc pur jusqu'à ce qu'elle retombe à 0 (stun_display_ends). */
+	/** Étourdi (signal staggered) : la jauge passe en blanc pur et se vide avec le temps qu'il reste à en profiter. */
 	void SetStunned();
-	float StaggerRatio() const { return StunShown ? 1.f : FMath::Clamp(StaggerValue / FMath::Max(StaggerMax, 0.001f), 0.f, 1.f); }
+	float StaggerRatio() const { return FMath::Clamp(StaggerValue / FMath::Max(StaggerMax, 0.001f), 0.f, 1.f); }
 	bool IsStunned() const { return StunShown; }
 	/** Garde du boss, à donner avant chaque Update : fermé, il n'encaisse que ClosedMult des dégâts. Faux pour les autres. */
 	void SetGuard(bool bClosed, float ClosedMult) { bGuardClosed = bClosed; GuardMult = ClosedMult; }
@@ -258,6 +258,8 @@ public:
 	/** Éclat d'une marque franchie (1 → 0 sur BossMarkerBurstS), 0 sinon. */
 	float MarkerBurst(int32 Index) const;
 	float HitFlash() const { return BSHudMath::FlashAlpha(SinceHit, Tuning.BossHitFlashS); }
+	/** Étourdi, un seul coup vient d'arracher un gros morceau de sa vie (exécution) : 1 → 0 sur BossHeavyS, le morceau perdu brille avant de fondre. */
+	float HeavyFlash() const { return BSHudMath::FlashAlpha(SinceHeavy, BossHeavyS); }
 	bool IsLow() const { return bActive && !IsFilling() && HealthRatio <= Tuning.BossLowRatio && HealthRatio > 0.f; }
 	/** Pourcentage affiché, arrondi au-dessus. */
 	int32 Percent() const { return FMath::CeilToInt(ShownRatio * 100.f - 0.0001f); }
@@ -271,7 +273,12 @@ public:
 	/** Chiffre romain de la phase (« PHASE II »), 1 à 10. */
 	static const TCHAR* Roman(int32 N);
 
+	/** Part de la vie perdue d'un coup qui compte comme un gros morceau. */
+	static constexpr float BossHeavyShare = 0.03f;
+	static constexpr float BossHeavyS = 1.4f;
+
 private:
+	float SinceHeavy = 1.0e9f;
 	FBSHudTuning Tuning;
 	bool bActive = false;
 	TArray<float> MarkerAnchors;

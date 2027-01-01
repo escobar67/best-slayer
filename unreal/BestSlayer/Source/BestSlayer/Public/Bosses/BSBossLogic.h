@@ -200,6 +200,8 @@ public:
 	void HoldStun(int32 Ticks) { StunLeft = IsStunned() ? FMath::Max(Ticks, 1) : 0; }
 
 	float GetValue() const { return Value; }
+	/** Jauge montrée : elle monte avec les coups puis, étourdi, se vide avec le temps qu'il reste à en profiter. */
+	float GetShown() const { return IsStunned() ? Threshold * FMath::Clamp(static_cast<float>(StunLeft) / static_cast<float>(FMath::Max(StunTicks, 1)), 0.f, 1.f) : Value; }
 	float GetThreshold() const { return Threshold; }
 	float GetBackAngleDeg() const { return BackAngleDeg; }
 

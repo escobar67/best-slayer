@@ -265,6 +265,8 @@ private:
 	FVector HeroFeet() const;
 	FVector HeroFacing() const;
 	/** Main de Sévère qui charge l'Éventail, sur le corps en lévitation. */
+	/** Main du héros local, là où la pose la mène ; faux sans corps. */
+	bool HeroHand(bool bLeft, FVector& Out) const;
 	FVector SevereHand() const;
 	void Eye(FVector& OutAt) const;
 

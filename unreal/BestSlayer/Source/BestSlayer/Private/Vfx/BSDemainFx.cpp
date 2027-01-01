@@ -387,7 +387,7 @@ void FBSDemainFx::ChargeHands(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 		// Aiguilles dressées qui tournent autour d'elle : leur hauteur et leur vitesse disent la charge
 		const FVector Out = Yaw(FVector(1, 0, 0), SpinDeg + 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1)));
 		const FVector Base = Feet + Out * static_cast<double>(U.N(TEXT("charge.hand_side")) * CmPerM) + DemainUp * static_cast<double>(100.f - Tall * 0.5f);
-		FBSVfxSpear L = Lance(Cfg, NearEye, Base, (DemainUp + Yaw(Out, 90.f) * 0.18).GetSafeNormal(), Tall, (K >= 1.f ? 0.12f : FMath::Lerp(0.04f, 0.07f, K)) * Cfg.DemainHeavy.Girth, 0.2f, K >= 1.f ? 1.3f : FMath::Lerp(0.5f, 1.f, K)); // pleine : le trait double, d'un coup
+		FBSVfxSpear L = Lance(Cfg, NearEye, Base, (DemainUp + Yaw(Out, 90.f) * 0.18).GetSafeNormal(), Tall, (K >= 1.f ? 0.08f : FMath::Lerp(0.04f, 0.06f, K)) * Cfg.DemainHeavy.Girth, 0.2f, K >= 1.f ? 1.3f : FMath::Lerp(0.5f, 1.f, K)); // pleine : le trait double, d'un coup
 		L.Sweep = 0.01f;
 		Sim.Hold(L);
 	}
