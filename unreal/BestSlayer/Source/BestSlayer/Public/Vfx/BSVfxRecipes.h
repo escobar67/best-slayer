@@ -76,7 +76,7 @@ namespace BSVfxRecipes
 
 	BESTSLAYER_API void FantassinDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float DistanceCm);
 	BESTSLAYER_API void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm, float Charge = 0.f);
-	BESTSLAYER_API void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm);
+	BESTSLAYER_API void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bShaped = false);
 	BESTSLAYER_API void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 	BESTSLAYER_API void FantassinPlungeDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void FantassinPlungeLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Tip, float RadiusCm);
@@ -135,7 +135,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void SevereSealPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 ZoneId, const FVector& Center, float RadiusCm);
 	/** Braises annonçant une frappe céleste ou un bûcher : elles montent dans la zone pendant Seconds. */
 	BESTSLAYER_API void SevereOmen(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, float RadiusCm, float Seconds);
-	BESTSLAYER_API void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher);
+	BESTSLAYER_API void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher, bool bShaped = false);
 	BESTSLAYER_API void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
 	BESTSLAYER_API void SevereDash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir);
 	BESTSLAYER_API void SevereComet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm);
@@ -172,7 +172,7 @@ namespace BSVfxRecipes
 
 	// --- Brèche (`breche_fx.gd`) ---
 
-	BESTSLAYER_API void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step);
+	BESTSLAYER_API void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bShaped = false);
 	BESTSLAYER_API void BrecheLaunch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, bool bSkill);
 	/** Traîne du rempart qui vole, à chaque image. */
 	BESTSLAYER_API void BrecheRempart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At);
@@ -204,7 +204,7 @@ namespace BSVfxRecipes
 	// --- Demain-9 (`demain_fx.gd`) ---
 
 	/** Lame de temps et ses échos, de plus en plus pâles. */
-	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
+	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher, bool bShaped = false);
 	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
 	/** Écho mûr : quatre aiguilles de temps se dressent autour des pieds, à l'endroit où il frappera. */
 	BESTSLAYER_API void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);

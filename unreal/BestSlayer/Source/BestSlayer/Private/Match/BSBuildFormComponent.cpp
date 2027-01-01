@@ -81,9 +81,17 @@ void UBSBuildFormComponent::Settle(ACharacter& Hero)
 		Vfx->SetOverlay(DrawKey(), [Weak = TWeakObjectPtr<UBSBuildFormComponent>(this), World = Air](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 		{
 			const UBSBuildFormComponent* Live = Weak.Get();
-			// Sans couche opaque, la forme garde ses tranchants de lumière
+			// Sans couche opaque, la forme garde sa lumière
 			FBSVfxMesh Lost;
-			if (Live && World.IsValid()) { Live->Show.Draw(Eye, World->GetEnergyRef(), World->GetSim().GetBladeCalm(), Live->bBody, Glow, Glow.Metal ? *Glow.Metal : Lost); }
+			if (!Live || !World.IsValid()) { return; }
+			FBSFormView View;
+			View.Eye = Eye;
+			View.EnergyRef = World->GetEnergyRef();
+			View.Sim = &World->GetSim();
+			View.Calm = View.Sim->GetBladeCalm();
+			View.Density = View.Sim->Density;
+			View.bBody = Live->bBody;
+			Live->Show.Draw(View, Glow, Glow.Metal ? *Glow.Metal : Lost, &Dust);
 		});
 	}
 	for (const FString& Id : Pending)
@@ -116,6 +124,12 @@ bool UBSBuildFormComponent::Swing(const AActor* Hero, const FBSFormSwing& S)
 	FBSFormSwing Cut = S;
 	Cut.FloorZ = static_cast<float>(Body ? Body->GetActorLocation().Z - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : Hero->GetActorLocation().Z);
 	return Self->Show.Swing(Cut);
+}
+
+bool UBSBuildFormComponent::Replaces(const AActor* Hero)
+{
+	const UBSBuildFormComponent* Self = BSBuildFormComponentDetail::On(Hero);
+	return Self && Self->Show.Replaces();
 }
 
 bool UBSBuildFormComponent::Cue(const AActor* Hero, const FBSItemCue& Cue)

@@ -16,7 +16,8 @@ python3 "$HERE/scenes.py" plan "$WORK" "$GLB"
 bash "$BS_HERE/modules/formes.fixture.sh"
 g++ -std=c++20 -O2 -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$WORK" -o "$WORK/preview" "$HERE/preview.cpp" \
 	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback,Danger}.cpp \
-	"$BS_SRC"/Private/Vfx/BS{BrokenGround,BuildForms}.cpp "$BS_SRC"/Private/Vfx/BSAaa{Extra,Hit,Air,Flip}.cpp "$BS_SRC"/Private/Items/BSItemCueFx.cpp
+	"$BS_SRC"/Private/Vfx/BS{BrokenGround,BuildForms,FormMatter}.cpp "$BS_SRC"/Private/Vfx/BSAaa{Extra,Hit,Air,Flip}.cpp "$BS_SRC"/Private/Items/BSItemCueFx.cpp
+python3 -c 'import sys; from PIL import Image; open(sys.argv[2], "wb").write(Image.open(sys.argv[1]).convert("RGBA").tobytes())' "$HERE/../../BestSlayer/Data/matieres_effets/pierre_brisee.png" "$WORK/pierre.rgba"
 python3 "$HERE/scenes.py" ordres "$WORK"
 "$WORK/preview" "$WORK/scene.txt" "$WORK/raw"
 python3 "$HERE/scenes.py" planches "$WORK" "$DEST"

@@ -1,203 +1,20 @@
 #include "Vfx/BSBuildForms.h"
 
 #include "Items/BSItemEffects.h"
+#include "Vfx/BSFormMatter.h"
 #include "Vfx/BSVfxRecipes.h"
 
 namespace BSBuildFormsDetail
 {
+	using BSFormMatter::FPen;
+	using BSFormMatter::FShard;
+	using BSFormMatter::FSlashPoint;
+	using BSFormMatter::Roll;
+
 	const FVector Sky(0, 0, 1);
-	/** Trait net, sans bruit de flamme (FBSVfxMesh::UVs). */
-	const FVector2D Crisp(0.0, -1.0);
-
-	/** Où l'on dessine, et avec quelle force. */
-	struct FPen
-	{
-		FBSVfxMesh& Glow;
-		FBSVfxMesh& Solid;
-		FVector Eye;
-		float Ref = 4.f;
-		FBSFormPalette C;
-
-		FLinearColor Light(const FLinearColor& Color, float Energy) const { return BSVfxMath::WithAlpha(Color, Energy / FMath::Max(Ref, 0.1f)); }
-	};
 
 	FVector Between(const FVector& A, const FVector& B, float T) { return A + (B - A) * static_cast<double>(T); }
 	float Ease(float T) { const float K = 1.f - FMath::Clamp(T, 0.f, 1.f); return 1.f - K * K * K; }
-
-	/** Un éclat dans son repère : base, axe, large, épais. */
-	struct FShard
-	{
-		FVector Base, X, Y, Z;
-		float Length = 100.f, Width = 10.f, Thick = 4.f, Bend = 0.f, Blunt = 0.f, Root = 0.6f, Tip = 0.f;
-	};
-
-	/** Largeur en T le long de l'éclat : le pied, le ventre, la pointe. */
-	float Profile(const FShard& S, float T)
-	{
-		if (S.Blunt > 0.5f) { return FMath::Lerp(S.Root, S.Blunt, T); }
-		if (S.Tip > 0.f) { return FMath::Lerp(S.Root, 1.f, FMath::Min(T / 0.12f, 1.f)) * (1.f - BSVfxMath::SmoothStep(0.f, 1.f, FMath::Max((T - S.Tip) / FMath::Max(1.f - S.Tip, 0.05f), 0.f))); }
-		const float Belly = FMath::Lerp(S.Root, 1.f, BSVfxMath::SmoothStep(0.f, 0.3f, T));
-		return Belly * FMath::Lerp(FMath::Sqrt(FMath::Max(1.f - T, 0.f)), 1.f, S.Blunt);
-	}
-
-	/** Heat : 0 = matière froide, 1 = tout juste sortie de la forge. */
-	void DrawShard(const FPen& Pen, const FShard& S, float Edge, bool bLight, float Heat)
-	{
-		if (S.Length < 1.f) { return; }
-		constexpr int32 MaxN = 8;
-		const int32 N = FMath::Abs(S.Bend) > 1.f || S.Blunt <= 0.5f ? MaxN : 3;
-		FVector Mid[MaxN + 1], L[MaxN + 1], R[MaxN + 1], F[MaxN + 1], B[MaxN + 1];
-		for (int32 I = 0; I <= N; ++I)
-		{
-			const float T = static_cast<float>(I) / static_cast<float>(N);
-			const float W = S.Width * 0.5f * Profile(S, T);
-			const float H = S.Thick * 0.5f * Profile(S, T);
-			Mid[I] = S.Base + S.X * static_cast<double>(S.Length * T) + S.Y * static_cast<double>(S.Bend * T * T);
-			L[I] = Mid[I] + S.Y * static_cast<double>(W);
-			R[I] = Mid[I] - S.Y * static_cast<double>(W);
-			F[I] = Mid[I] + S.Z * static_cast<double>(H);
-			B[I] = Mid[I] - S.Z * static_cast<double>(H);
-		}
-		if (!bLight)
-		{
-			const FLinearColor Hot = BSVfxMath::Mix(Pen.C.Matter, Pen.C.Body, 0.7f * Heat);
-			for (int32 I = 0; I < N; ++I)
-			{
-				const float T = static_cast<float>(I) / static_cast<float>(N);
-				const FLinearColor A = BSVfxMath::Mix(BSVfxMath::Mix(Hot, FLinearColor(0.f, 0.f, 0.f), 0.45f), Hot, FMath::Min(T * 2.5f, 1.f));
-				const FLinearColor Bright(A.R * 1.35f, A.G * 1.35f, A.B * 1.35f, 1.f);
-				Pen.Solid.Quad(L[I], L[I + 1], F[I + 1], F[I], A, A, Bright, Bright, Crisp, Crisp, Crisp, Crisp);
-				Pen.Solid.Quad(F[I], F[I + 1], R[I + 1], R[I], Bright, Bright, A, A, Crisp, Crisp, Crisp, Crisp);
-				Pen.Solid.Quad(R[I], R[I + 1], B[I + 1], B[I], A, A, Bright, Bright, Crisp, Crisp, Crisp, Crisp);
-				Pen.Solid.Quad(B[I], B[I + 1], L[I + 1], L[I], Bright, Bright, A, A, Crisp, Crisp, Crisp, Crisp);
-			}
-			if (S.Blunt > 0.5f) { Pen.Solid.Quad(L[N], F[N], R[N], B[N], Hot, Hot, Hot, Hot, Crisp, Crisp, Crisp, Crisp); }
-		}
-		const float Power = Edge * (1.f + 2.2f * Heat);
-		const FLinearColor Line = Pen.Light(BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.45f + 0.4f * Heat), Power);
-		const FLinearColor Off = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
-		const float Halo = FMath::Clamp(S.Width * 0.24f, 1.4f, 5.f) * (1.f + Heat);
-		if (bLight)
-		{
-			// Une lame sans matière : cœur blanc, bords à la couleur
-			const FLinearColor Rim = Pen.Light(Pen.C.Body, Power * 0.45f);
-			const FLinearColor Heart = Pen.Light(BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.6f), Power);
-			for (int32 I = 0; I < N; ++I)
-			{
-				Pen.Glow.Quad(L[I], L[I + 1], Mid[I + 1], Mid[I], Rim, Rim, Heart, Heart, Crisp, Crisp, Crisp, Crisp);
-				Pen.Glow.Quad(Mid[I], Mid[I + 1], R[I + 1], R[I], Heart, Heart, Rim, Rim, Crisp, Crisp, Crisp, Crisp);
-			}
-		}
-		if (Edge <= 0.f) { return; }
-		for (int32 Way = 0; Way < 2; ++Way)
-		{
-			const FVector* const P = Way == 0 ? L : R;
-			for (int32 I = 0; I < N; ++I)
-			{
-				const FVector D = (P[I + 1] - P[I]).GetSafeNormal();
-				FVector Out = FVector::CrossProduct(D, (P[I] - Pen.Eye).GetSafeNormal()).GetSafeNormal();
-				if (FVector::DotProduct(Out, P[I] - Mid[I]) < 0.0) { Out = Out * -1.0; }
-				const FVector H = Out * static_cast<double>(Halo);
-				// Le trait passe un peu devant la matière : il ne scintille pas dans ses pans
-				const FVector Fore = (Pen.Eye - P[I]).GetSafeNormal() * 1.2;
-				Pen.Glow.Quad(P[I] + H + Fore, P[I + 1] + H * (I + 1 == N ? 0.2 : 1.0) + Fore, P[I + 1] + Fore, P[I] + Fore, Off, Off, Line, Line, Crisp, Crisp, Crisp, Crisp);
-				Pen.Glow.Quad(P[I] + Fore, P[I + 1] + Fore, P[I + 1] - H * 0.5 + Fore, P[I] - H * 0.5 + Fore, Line, Line, Off, Off, Crisp, Crisp, Crisp, Crisp);
-			}
-		}
-		if (S.Blunt > 0.5f)
-		{
-			const FVector Up = S.X * static_cast<double>(Halo) + (Pen.Eye - Mid[N]).GetSafeNormal() * 1.2;
-			Pen.Glow.Quad(L[N], R[N], R[N] + Up, L[N] + Up, Line, Line, Off, Off, Crisp, Crisp, Crisp, Crisp);
-		}
-	}
-
-	/** Bande courbe dans le plan (F, Lat) autour de Center, entre deux rayons ; Show(T) la dévoile. */
-	template <typename FShow>
-	void Band(const FPen& Pen, const FVector& Center, const FVector& F, const FVector& Lat, float Rin, float Rout, float HalfDeg, float Side, float Energy, FShow Show, float V = -1.f)
-	{
-		constexpr int32 N = 30;
-		FVector P[N + 1][3];
-		FLinearColor C[N + 1][3];
-		for (int32 I = 0; I <= N; ++I)
-		{
-			const float T = static_cast<float>(I) / static_cast<float>(N);
-			const float A = FMath::DegreesToRadians(FMath::Lerp(-HalfDeg, HalfDeg, T)) * Side;
-			const FVector D = F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A));
-			const float Fat = FMath::Pow(FMath::Max(FMath::Sin(PI * T), 0.f), 0.55f);
-			const float Wide = (Rout - Rin) * Fat;
-			P[I][0] = Center + D * static_cast<double>(Rout + 5.f * Fat);
-			P[I][1] = Center + D * static_cast<double>(Rout - Wide * 0.12f);
-			P[I][2] = Center + D * static_cast<double>(Rout - Wide);
-			const float K = Show(T);
-			C[I][0] = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
-			C[I][1] = Pen.Light(Pen.C.Core, Energy * K);
-			C[I][2] = Pen.Light(Pen.C.Deep, Energy * 0.3f * K);
-		}
-		for (int32 I = 0; I < N; ++I)
-		{
-			const FVector2D U0(0.0, V < 0.f ? -1.0 : V + static_cast<double>(I) / N), U1(0.0, V < 0.f ? -1.0 : V + static_cast<double>(I + 1) / N);
-			const FLinearColor M0 = Pen.Light(Pen.C.Body, C[I][1].A * Pen.Ref * 0.85f), M1 = Pen.Light(Pen.C.Body, C[I + 1][1].A * Pen.Ref * 0.85f);
-			Pen.Glow.Quad(P[I][0], P[I + 1][0], P[I + 1][1], P[I][1], C[I][0], C[I + 1][0], C[I + 1][1], C[I][1], U0, U1, U1, U0);
-			Pen.Glow.Quad(P[I][1], P[I + 1][1], P[I + 1][2], P[I][2], M0, M1, C[I + 1][2], C[I][2], U0, U1, U1, U0);
-		}
-	}
-
-	/**
-	 * Croissant tourné vers l'œil : vu de derrière le héros, un arc à plat ne serait qu'un trait. Lift le décale vers le haut (cm) ;
-	 * WideCm : épaisseur à l'écran, au milieu.
-	 */
-	template <typename FShow>
-	void Crescent(const FPen& Pen, const FVector& Center, const FVector& F, const FVector& Lat, float R, float HalfDeg, float Side, float WideCm, float Lift, float Energy, FShow Show)
-	{
-		constexpr int32 N = 30;
-		FVector P[N + 1];
-		for (int32 I = 0; I <= N; ++I)
-		{
-			const float A = FMath::DegreesToRadians(FMath::Lerp(-HalfDeg, HalfDeg, static_cast<float>(I) / N)) * Side;
-			P[I] = Center + (F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A))) * static_cast<double>(R) + Sky * static_cast<double>(Lift);
-		}
-		FVector Out[N + 1];
-		for (int32 I = 0; I <= N; ++I)
-		{
-			const FVector Along = (P[FMath::Min(I + 1, N)] - P[FMath::Max(I - 1, 0)]).GetSafeNormal();
-			Out[I] = FVector::CrossProduct(Along, (P[I] - Pen.Eye).GetSafeNormal()).GetSafeNormal();
-			if (Out[I].Z < 0.0) { Out[I] = Out[I] * -1.0; }
-		}
-		for (int32 I = 0; I < N; ++I)
-		{
-			FVector E[2][4];
-			FLinearColor C[2][4];
-			for (int32 J = 0; J < 2; ++J)
-			{
-				const float T = static_cast<float>(I + J) / static_cast<float>(N);
-				const float Wide = WideCm * FMath::Pow(FMath::Max(FMath::Sin(PI * T), 0.f), 0.8f), K = Show(T) * Energy;
-				const FVector W = Out[I + J] * static_cast<double>(Wide);
-				E[J][0] = P[I + J] + W * 0.62;
-				E[J][1] = P[I + J] + W * 0.5;
-				E[J][2] = P[I + J] + W * 0.28;
-				E[J][3] = P[I + J] - W * 0.5;
-				C[J][0] = BSVfxMath::WithAlpha(Pen.C.Body, 0.f);
-				C[J][1] = Pen.Light(Pen.C.Core, K);
-				C[J][2] = Pen.Light(Pen.C.Body, K * 0.75f);
-				C[J][3] = Pen.Light(Pen.C.Deep, K * 0.12f);
-			}
-			for (int32 J = 0; J < 3; ++J) { Pen.Glow.Quad(E[0][J], E[1][J], E[1][J + 1], E[0][J + 1], C[0][J], C[1][J], C[1][J + 1], C[0][J + 1], Crisp, Crisp, Crisp, Crisp); }
-		}
-	}
-
-	/** Pointe de lumière de A vers A + D × Length, large au pied, dans le plan de Wide. */
-	void Ray(const FPen& Pen, const FVector& A, const FVector& D, const FVector& Wide, float Length, float WidthCm, float Energy)
-	{
-		if (Length < 1.f || Energy <= 0.01f) { return; }
-		const FVector W = Wide * static_cast<double>(WidthCm * 0.5f);
-		const FVector Tip = A + D * static_cast<double>(Length);
-		const FVector Belly = A + D * static_cast<double>(Length * 0.07f);
-		const FLinearColor Rim = Pen.Light(Pen.C.Body, Energy * 0.35f), Heart = Pen.Light(BSVfxMath::Mix(Pen.C.Body, Pen.C.Core, 0.7f), Energy);
-		Pen.Glow.Tri(A, Belly + W, Belly, Heart, Rim, Heart, Crisp, Crisp, Crisp);
-		Pen.Glow.Tri(A, Belly, Belly - W, Heart, Heart, Rim, Crisp, Crisp, Crisp);
-		Pen.Glow.Tri(Belly + W, Tip, Belly, Rim, Rim, Heart, Crisp, Crisp, Crisp);
-		Pen.Glow.Tri(Belly, Tip, Belly - W, Heart, Rim, Rim, Crisp, Crisp, Crisp);
-	}
 
 	/** Repère d'un coup : l'axe, et son travers penché comme l'arc d'origine (FBSVfxSim::BuildBlade). */
 	void SwingAxes(const FBSFormSwing& S, FVector& F, FVector& Lat)
@@ -209,6 +26,14 @@ namespace BSBuildFormsDetail
 		Lat = Lat0 * static_cast<double>(FMath::Cos(Tilt)) + Up0 * static_cast<double>(FMath::Sin(Tilt));
 	}
 
+	/** Point de l'arc d'un coup, T de 0 à 1. */
+	FVector OnArc(const FBSFormSwing& S, const FVector& F, const FVector& Lat, float R, float Half, float T, FVector& OutDir)
+	{
+		const float A = FMath::DegreesToRadians(FMath::Lerp(-Half, Half, T)) * S.Side;
+		OutDir = F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A));
+		return S.Center + OutDir * static_cast<double>(R);
+	}
+
 	/** Présence d'une pièce qui naît à Born (0 à 1 de la vie du coup), puis s'éteint. */
 	float Blink(float L, float Born, float Lasts)
 	{
@@ -216,41 +41,74 @@ namespace BSBuildFormsDetail
 		return K <= 0.f || K >= 1.f ? 0.f : FMath::Min(K / 0.15f, 1.f) * (1.f - K * K);
 	}
 
-	/** Lame de l'Aube : deux tranchants séparés par un vide, et des rayons qui en jaillissent vers l'extérieur. */
-	void StrokeDawn(const FPen& Pen, const FBSFormSwing& S, float L, float Loud)
+	/** Pièce plate face à l'œil, d'axe X depuis Base. */
+	FShard Facing(const FPen& Pen, const FVector& Base, const FVector& X)
+	{
+		FShard P;
+		P.Base = Base;
+		P.X = X;
+		P.Y = FVector::CrossProduct(X, (Base + X * 60.0 - Pen.Eye).GetSafeNormal()).GetSafeNormal();
+		P.Z = FVector::CrossProduct(X, P.Y);
+		return P;
+	}
+
+	/**
+	 * Croissant d'un tranchant, tourné vers l'œil : vu de derrière le héros, un arc à plat ne serait qu'un trait. Lift : décalage vers le haut ;
+	 * WideCm : voile derrière le fil, au milieu de l'arc.
+	 */
+	template <typename FShow>
+	void Crescent(const FPen& Pen, const FBSFormSwing& S, const FVector& F, const FVector& Lat, float R, float HalfDeg, float WideCm, float Lift, float Energy, int32 Seed, FShow Show)
+	{
+		constexpr int32 N = 30;
+		TArray<FSlashPoint> Path;
+		FVector P[N + 1];
+		FVector Unused;
+		for (int32 I = 0; I <= N; ++I) { P[I] = OnArc(S, F, Lat, R, HalfDeg, static_cast<float>(I) / N, Unused) + Sky * static_cast<double>(Lift); }
+		for (int32 I = 0; I <= N; ++I)
+		{
+			const float T = static_cast<float>(I) / N;
+			const FVector Along = (P[FMath::Min(I + 1, N)] - P[FMath::Max(I - 1, 0)]).GetSafeNormal();
+			FVector Out = FVector::CrossProduct(Along, (P[I] - Pen.Eye).GetSafeNormal()).GetSafeNormal();
+			if (Out.Z > 0.0) { Out = Out * -1.0; }
+			FSlashPoint Q;
+			Q.P = P[I];
+			Q.Back = Out * static_cast<double>(FMath::Max(WideCm * FMath::Pow(FMath::Max(FMath::Sin(PI * T), 0.f), 0.8f), 0.3f));
+			// Aux deux bouts le fil s'éteint : aucun trait ne se ferme
+			Q.Show = Show(T) * FMath::Min(FMath::Min(T, 1.f - T) / 0.16f, 1.f);
+			Path.Add(Q);
+		}
+		BSFormMatter::Slash(Pen, Path, Pen.C.Core, Pen.C.Body, 2.2f, Energy, Seed);
+	}
+
+	/** Lame de l'Aube : deux fils séparés par un vide, et trois rais inégaux. Entre eux, on voit les ennemis. */
+	void StrokeDawn(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		FVector F, Lat;
 		SwingAxes(S, F, Lat);
 		constexpr float Sweep = 0.34f;
 		const float Head = FMath::Min(L / Sweep, 1.f) * 1.08f;
 		const auto Show = [&](float T) { return (1.f - BSVfxMath::SmoothStep(Head - 0.06f, Head + 0.01f, T)) * BSVfxMath::SmoothStep(L * 1.3f - 0.5f, L * 1.3f - 0.12f, T) * (1.f - L * L); };
-		const bool bTurn = S.HalfDeg > 120.f;
-		const float Half = bTurn ? 110.f : S.HalfDeg;
-		const float Wide = (S.bFinisher ? 58.f : 42.f) * S.Weight;
-		const float Energy = (S.bFinisher ? 3.f : 2.5f) * Loud;
-		// Deux tranchants superposés, comme les deux lames de l'épée ; le vide entre eux reste noir
-		Crescent(Pen, S.Center, F, Lat, S.ReachCm, Half, S.Side, Wide, 26.f, Energy, Show);
-		Crescent(Pen, S.Center, F, Lat, S.ReachCm * 0.86f, Half * 0.9f, S.Side, Wide * 0.7f, -34.f, Energy * 0.85f, Show);
-		// Les rayons montent du tranchant haut : un soleil qui se lève derrière la lame
-		const int32 Rays = S.bFinisher ? 9 : 7;
+		const float Half = S.HalfDeg > 120.f ? 110.f : S.HalfDeg;
+		const float Wide = (S.bFinisher ? 40.f : 30.f) * S.Weight;
+		const float Energy = (S.bFinisher ? 2.7f : 2.4f) * Loud;
+		Crescent(Pen, S, F, Lat, S.ReachCm, Half, Wide, 26.f, Energy, Seed, Show);
+		Crescent(Pen, S, F, Lat, S.ReachCm * 0.86f, Half * 0.88f, Wide * 0.7f, -30.f, Energy * 0.7f, Seed + 3, Show);
+		constexpr int32 Rays = 3; // avec les deux du demi-soleil, cinq au plus sur le troisième coup
 		for (int32 I = 0; I < Rays; ++I)
 		{
-			const float T = (static_cast<float>(I) + 0.7f) / (static_cast<float>(Rays) + 0.4f);
-			const float K = FMath::Min(Blink(L, T * Sweep, 0.62f), Show(T) * 1.4f);
+			const float T = (static_cast<float>(I) + 0.5f + 0.5f * (Roll(Seed, I) - 0.5f)) / static_cast<float>(Rays);
+			const float K = FMath::Min(Blink(L, T * Sweep, 0.5f), Show(T) * 1.4f);
 			if (K <= 0.02f) { continue; }
-			const float A = FMath::DegreesToRadians(FMath::Lerp(-Half, Half, T)) * S.Side;
-			const FVector D = F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A));
-			const FVector Root = S.Center + D * static_cast<double>(S.ReachCm) + Sky * static_cast<double>(26.f + Wide * 0.4f * FMath::Sin(PI * T));
-			const float Lean = (T - 0.5f) * 1.5f * S.Side;
-			const FVector Aim = (Sky + Lat * static_cast<double>(Lean)).GetSafeNormal();
-			const FVector W = FVector::CrossProduct(Aim, (Root - Pen.Eye).GetSafeNormal()).GetSafeNormal();
-			const float Big = I % 2 == 0 ? 1.f : 0.58f;
-			Ray(Pen, Root, Aim, W, (S.bFinisher ? 104.f : 66.f) * Big * S.Weight * Ease((L - T * Sweep) / 0.2f), (S.bFinisher ? 27.f : 19.f) * Big, Energy * K);
+			FVector D;
+			const FVector Root = OnArc(S, F, Lat, S.ReachCm, Half, T, D) + Sky * 27.0;
+			const FVector Aim = (Sky + Lat * static_cast<double>((T - 0.5f) * 1.5f * S.Side + 0.25f * (Roll(Seed, 20 + I) - 0.5f))).GetSafeNormal();
+			const float Big = 0.35f + 0.65f * Roll(Seed, 10 + I);
+			BSFormMatter::Ray(Pen, Root, Aim, (S.bFinisher ? 92.f : 58.f) * Big * S.Weight * Ease((L - T * Sweep) / 0.2f), 4.f + 5.f * Big, Energy * 0.6f * K);
 		}
 	}
 
-	/** Reine des Braises : les lames de la couronne se rabattent de chaque côté comme deux ailes ; le milieu reste vide, on y voit les ennemis. */
-	void StrokeWings(const FPen& Pen, const FBSFormSwing& S, float L, float Loud)
+	/** Reine des Braises : des lames de braise se rabattent comme une aile, inégales, et se consument ; le milieu reste vide, on y voit les ennemis. */
+	void StrokeWings(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		const FVector F = BSVfxMath::Flat(S.Dir);
 		const FVector Right(-F.Y, F.X, 0.0);
@@ -262,52 +120,42 @@ namespace BSBuildFormsDetail
 			if (!S.bFinisher && Way * static_cast<double>(S.Side) < 0.0) { continue; }
 			for (int32 I = 0; I < Plumes; ++I)
 			{
+				const int32 Id = Seed * 17 + I + (Way < 0.0 ? 50 : 0);
 				const float K = static_cast<float>(I) / static_cast<float>(Plumes - 1);
-				const float Fade = Blink(L, 0.05f * static_cast<float>(I), 0.78f) * Loud;
-				if (Fade <= 0.02f) { continue; }
-				const float Lift = FMath::DegreesToRadians(FMath::Lerp(78.f, 34.f, K) - FMath::Lerp(58.f, 48.f, K) * Beat);
+				const float Born = 0.05f * static_cast<float>(I) + 0.06f * Roll(Id, 1);
+				if (L <= Born) { continue; }
+				const float Lift = FMath::DegreesToRadians(FMath::Lerp(78.f, 34.f, K) - FMath::Lerp(58.f, 48.f, K) * Beat + 15.f * (Roll(Id, 2) - 0.5f));
 				const FVector D = (Right * (Way * static_cast<double>(FMath::Cos(Lift))) + Sky * static_cast<double>(FMath::Sin(Lift)) + F * static_cast<double>(0.55f * Beat)).GetSafeNormal();
-				const FVector W = FVector::CrossProduct(D, F).GetSafeNormal();
-				FShard P;
-				P.Base = S.Center + D * 62.0 + Sky * static_cast<double>(26.f - 22.f * K);
-				P.X = D;
-				P.Y = W;
-				P.Z = FVector::CrossProduct(D, W);
-				P.Length = (S.bFinisher ? 172.f : 128.f) * (1.f - 0.3f * K) * (0.3f + 0.7f * Ease(L / 0.2f));
-				P.Width = S.bFinisher ? 15.f : 12.f;
-				P.Bend = 26.f * (W.Z < 0.0 ? 1.f : -1.f);
-				P.Root = 0.3f;
-				DrawShard(Pen, P, 1.9f * Fade, true, 0.f);
+				FShard P = Facing(Pen, S.Center + D * static_cast<double>(74.f + 16.f * Roll(Id, 3)) + Sky * static_cast<double>(26.f - 22.f * K), D);
+				P.Length = (S.bFinisher ? 122.f : 96.f) * (1.f - 0.3f * K) * (0.55f + 0.55f * Roll(Id, 4)) * (0.3f + 0.7f * Ease((L - Born) / 0.2f));
+				P.Width = (S.bFinisher ? 15.f : 13.f) * (0.65f + 0.6f * Roll(Id, 5));
+				P.Thick = P.Width * 0.5f;
+				P.Bend = (14.f + 24.f * Roll(Id, 6)) * (P.Y.Z < 0.0 ? 1.f : -1.f);
+				P.Root = 0.35f;
+				P.Light = 1.2f * (0.5f + 0.5f * Loud);
+				P.Burnt = BSVfxMath::SmoothStep(0.38f + 0.2f * Roll(Id, 7), 0.86f + 0.14f * Roll(Id, 8), L);
+				P.Seed = Id;
+				if (P.Burnt < 0.97f) { BSFormMatter::Ember(Pen, P); }
 			}
 		}
 	}
 
-	/** Pan de muraille debout : pierre, arête de lumière et créneau. */
-	void Merlon(const FPen& Pen, const FVector& Foot, const FVector& Face, float Up, float WideCm, float HighCm, float Edge)
+	/** Pan de muraille debout, maçonné et crénelé. Up : part montée ; il redescend dans le sol. */
+	void Wall(const FPen& Pen, const FVector& Foot, const FVector& Face, float Up, float WideCm, float HighCm, float Light, int32 Seed)
 	{
 		if (Up <= 0.02f) { return; }
-		const FVector Side(-Face.Y, Face.X, 0.0);
 		FShard B;
-		B.Base = Foot - Sky * static_cast<double>(HighCm * (1.f - Up));
+		B.Base = Foot - Sky * static_cast<double>(HighCm * 1.2f * (1.f - Up));
 		B.X = Sky;
-		B.Y = Side;
+		B.Y = FVector(-Face.Y, Face.X, 0.0);
 		B.Z = Face;
 		B.Length = HighCm;
-		B.Width = WideCm;
+		B.Width = WideCm * (0.9f + 0.2f * Roll(Seed, 1));
 		B.Thick = 26.f;
-		B.Blunt = 0.86f;
-		B.Root = 1.f;
-		DrawShard(Pen, B, Edge, false, 0.f);
-		for (const double Way : {-1.0, 1.0})
-		{
-			FShard T = B;
-			T.Base = B.Base + Sky * static_cast<double>(HighCm - 1.f) + Side * (Way * static_cast<double>(WideCm) * 0.29);
-			T.Length = HighCm * 0.26f;
-			T.Width = WideCm * 0.3f;
-			T.Thick = 22.f;
-			T.Blunt = 0.92f;
-			DrawShard(Pen, T, Edge, false, 0.f);
-		}
+		B.Light = Light;
+		B.Block = 1.2f; // un pan dressé vit un tiers de seconde : des blocs plus gros se lisent mieux, et coûtent moins
+		B.Seed = Seed;
+		BSFormMatter::Masonry(Pen, B, 1.f, FMath::Clamp(FMath::RoundToInt(WideCm / 26.f), 2, 6));
 	}
 
 	float RiseOf(float L, float Born, float Lasts)
@@ -317,8 +165,8 @@ namespace BSBuildFormsDetail
 		return Ease(K / 0.18f) * (1.f - BSVfxMath::SmoothStep(0.62f, 1.f, K));
 	}
 
-	/** Citadelle vivante : un pan de rempart crénelé se dresse sur l'arc du coup. */
-	void StrokeWall(const FPen& Pen, const FBSFormSwing& S, float L, float Loud)
+	/** Citadelle vivante : des pans de rempart se dressent sur l'arc du coup, bas au milieu, plus hauts sur les côtés. */
+	void StrokeWall(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		const FVector F = BSVfxMath::Flat(S.Dir);
 		const int32 N = S.bFinisher ? 5 : 3;
@@ -326,98 +174,92 @@ namespace BSBuildFormsDetail
 		{
 			const float T = (static_cast<float>(I) + 0.5f) / static_cast<float>(N);
 			const float Order = S.bFinisher ? FMath::Abs(T - 0.5f) * 2.f : S.Side > 0.f ? T : 1.f - T;
+			// Devant le héros, le mur s'arrête au genou : sa base dit la largeur frappée, et l'on voit les ennemis derrière
+			const float Edge = FMath::Abs(T - 0.5f) * 2.f;
 			const FVector D = BSVfxMath::Yaw(F, FMath::Lerp(-S.HalfDeg, S.HalfDeg, T));
 			FVector Foot = S.Center + D * static_cast<double>(S.ReachCm);
 			Foot.Z = static_cast<double>(S.FloorZ);
-			Merlon(Pen, Foot, D * -1.0, RiseOf(L, Order * 0.2f, 0.8f), S.bFinisher ? 84.f : 70.f, S.bFinisher ? 118.f : 82.f, 2.3f * Loud);
+			const int32 Id = Seed * 11 + I;
+			Wall(Pen, Foot, D * -1.0, RiseOf(L, Order * 0.2f, 0.8f), S.bFinisher ? 76.f : 64.f, FMath::Lerp(40.f, S.bFinisher ? 88.f : 60.f, Edge * Edge) * (0.85f + 0.3f * Roll(Id, 2)), Loud, Id);
 		}
 	}
 
-	/** Spectre de Demain : l'aiguille d'un cadran balaie le coup et laisse ses graduations ; une seconde aiguille la suit, en retard. */
-	void StrokeHands(const FPen& Pen, const FBSFormSwing& S, float L, float Loud)
+	/** Spectre de Demain : l'aiguille d'un cadran balaie le coup ; une seconde, plus courte, la suit en retard. Quelques graduations restent. */
+	void StrokeHands(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		FVector F, Lat;
 		SwingAxes(S, F, Lat);
 		const float Half = FMath::Min(S.HalfDeg, 100.f);
-		for (int32 Hand = 0; Hand < 2; ++Hand)
+		for (int32 Which = 0; Which < 2; ++Which)
 		{
-			const float Born = 0.3f * static_cast<float>(Hand);
+			const float Born = 0.3f * static_cast<float>(Which);
 			const float K = (L - Born) / 0.42f;
 			if (K <= 0.f || K >= 1.6f) { continue; }
-			const float T = Ease(K);
-			const float Fade = (1.f - BSVfxMath::SmoothStep(0.9f, 1.6f, K)) * Loud * (Hand == 0 ? 1.f : 0.75f);
-			// Trois traînées raides derrière l'aiguille : un mouvement d'horloge, pas un croissant
-			for (int32 I = 0; I < 4; ++I)
-			{
-				const float At = T - 0.1f * static_cast<float>(I) * (1.f - 0.5f * T);
-				if (At < 0.f) { continue; }
-				const float A = FMath::DegreesToRadians(FMath::Lerp(-Half, Half, At)) * S.Side;
-				const FVector D = F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A));
-				FShard P;
-				P.Base = S.Center + D * 34.0;
-				// La face large de l'aiguille regarde l'œil : à plat, elle ne serait qu'un trait
-				const FVector W = FVector::CrossProduct(D, (P.Base + D * 90.0 - Pen.Eye).GetSafeNormal()).GetSafeNormal();
-				P.X = D;
-				P.Y = W;
-				P.Z = FVector::CrossProduct(D, W);
-				P.Length = (S.ReachCm * (Hand == 0 ? 1.06f : 0.74f) - 34.f);
-				P.Width = (Hand == 0 ? 15.f : 22.f) * (1.f - 0.2f * static_cast<float>(I));
-				P.Root = 0.3f;
-				P.Tip = 0.72f;
-				DrawShard(Pen, P, (I == 0 ? 2.f : 0.9f - 0.22f * static_cast<float>(I)) * Fade, true, 0.f);
-			}
+			const float T = Ease(K), Gone = BSVfxMath::SmoothStep(0.95f, 1.6f, K);
+			const float Reach = S.ReachCm * (Which == 0 ? 1.06f : 0.74f);
+			FVector D;
+			OnArc(S, F, Lat, 1.f, Half, T, D);
+			FShard P = Facing(Pen, S.Center + D * 42.0, D);
+			P.Length = (Reach - 42.f) * (1.f - 0.25f * Gone);
+			P.Width = (Which == 0 ? 36.f : 38.f) * (1.f - Gone);
+			P.Thick = 9.f;
+			P.Light = 1.5f * Loud;
+			P.Seed = Seed + Which;
+			if (P.Width > 1.5f) { BSFormMatter::Hand(Pen, P); }
+			// Sa pointe file un trait fin, son corps n'en laisse aucun
+			const auto Show = [&](float V) { return BSVfxMath::SmoothStep(T - 0.55f, T - 0.05f, V) * (V <= T ? 1.f : 0.f) * (1.f - Gone); };
+			Crescent(Pen, S, F, Lat, Reach, Half, 22.f, 0.f, 2.3f * Loud * (Which == 0 ? 1.f : 0.6f), Seed + Which * 2, Show);
 		}
-		const int32 Ticks = S.bFinisher ? 11 : 8;
+		const int32 Ticks = S.bFinisher ? 9 : 7;
 		for (int32 I = 0; I < Ticks; ++I)
 		{
 			const float T = static_cast<float>(I) / static_cast<float>(Ticks - 1);
-			const float K = Blink(L, T * 0.24f, 0.72f);
-			const float A = FMath::DegreesToRadians(FMath::Lerp(-Half, Half, T)) * S.Side;
-			const FVector D = F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A));
-			const FVector W = FVector::CrossProduct(D, (S.Center + D * static_cast<double>(S.ReachCm) - Pen.Eye).GetSafeNormal()).GetSafeNormal();
-			const float Long = I % 3 == 0 ? 46.f : 26.f;
-			Ray(Pen, S.Center + D * static_cast<double>(S.ReachCm * 1.02f + Long), D * -1.0, W, Long, I % 3 == 0 ? 17.f : 11.f, 2.6f * K * Loud);
+			const bool bHour = I % 3 == 0;
+			const float K = Blink(L, T * 0.24f, 0.55f + 0.2f * Roll(Seed, I));
+			FVector D;
+			const FVector At = OnArc(S, F, Lat, S.ReachCm * 1.04f + (bHour ? 34.f : 17.f), Half, T, D);
+			BSFormMatter::Ray(Pen, At, D * -1.0, bHour ? 34.f : 17.f, bHour ? 3.4f : 2.2f, (bHour ? 2.4f : 1.4f) * K * Loud);
 		}
 	}
 
-	/** Arcaniste : le coup laisse derrière lui une rangée de cristaux taillés, dressés l'un après l'autre, reliés par un trait droit. */
-	void StrokeFacets(const FPen& Pen, const FBSFormSwing& S, float L, float Loud)
+	/** Arcaniste : des cristaux inégaux poussent le long du coup, puis rentrent ; un fil mince les relie. */
+	void StrokeFacets(const FPen& Pen, const FBSFormSwing& S, float L, float Loud, int32 Seed)
 	{
 		FVector F, Lat;
 		SwingAxes(S, F, Lat);
 		const float Half = FMath::Min(S.HalfDeg, 100.f);
-		const int32 Count = S.bFinisher ? 7 : 5;
-		FVector Before = FVector::ZeroVector;
+		const int32 Count = S.bFinisher ? 6 : 4;
+		const auto Show = [&](float T) { return BSVfxMath::SmoothStep(T * 0.3f - 0.03f, T * 0.3f + 0.05f, L) * (1.f - BSVfxMath::SmoothStep(0.3f + 0.3f * T, 0.65f + 0.3f * T, L)); };
+		Crescent(Pen, S, F, Lat, S.ReachCm, Half, 24.f, 0.f, 1.4f * Loud, Seed, Show);
 		for (int32 I = 0; I < Count; ++I)
 		{
-			const float T = static_cast<float>(I) / static_cast<float>(Count - 1);
+			const int32 Id = Seed * 13 + I;
+			const float T = (static_cast<float>(I) + 0.5f + 0.4f * (Roll(Id, 1) - 0.5f)) / static_cast<float>(Count);
 			const float Born = 0.3f * T;
-			const float A = FMath::DegreesToRadians(FMath::Lerp(-Half, Half, T)) * S.Side;
-			const FVector D = F * static_cast<double>(FMath::Cos(A)) + Lat * static_cast<double>(FMath::Sin(A));
-			const FVector At = S.Center + D * static_cast<double>(S.ReachCm);
-			const float K = Blink(L, Born, 0.7f) * Loud;
-			if (K > 0.02f)
-			{
-				// Cristal debout, penché vers l'extérieur du coup : deux pointes, le ventre au milieu
-				const FVector X = (Sky + Lat * static_cast<double>((T - 0.5f) * 1.1f * S.Side)).GetSafeNormal();
-				FShard P;
-				P.X = X;
-				P.Y = FVector::CrossProduct(X, (At - Pen.Eye).GetSafeNormal()).GetSafeNormal();
-				P.Z = FVector::CrossProduct(X, P.Y);
-				P.Length = (S.bFinisher ? 128.f : 92.f) * (I % 2 == 0 ? 1.f : 0.66f) * Ease((L - Born) / 0.14f);
-				P.Width = P.Length * 0.27f;
-				P.Thick = P.Width;
-				P.Root = 0.12f;
-				P.Base = At - X * static_cast<double>(P.Length * 0.45f);
-				DrawShard(Pen, P, 2.2f * K, true, 0.f);
-				if (I > 0)
-				{
-					const FVector W = FVector::CrossProduct(At - Before, At - Pen.Eye).GetSafeNormal();
-					Ray(Pen, At, (Before - At).GetSafeNormal(), W, static_cast<float>((Before - At).Size()), 9.f, 1.7f * K);
-				}
-			}
-			Before = At;
+			const float Grown = Ease((L - Born) / 0.16f) * (1.f - BSVfxMath::SmoothStep(0.5f + 0.25f * T, 0.72f + 0.28f * T, L));
+			if (L <= Born || Grown <= 0.03f) { continue; }
+			FVector D;
+			const FVector At = OnArc(S, F, Lat, S.ReachCm, Half, T, D);
+			FShard P = Facing(Pen, At, (Sky + Lat * static_cast<double>((T - 0.5f) * 1.2f * S.Side + 0.35f * (Roll(Id, 2) - 0.5f)) + D * 0.25).GetSafeNormal());
+			P.Length = (S.bFinisher ? 104.f : 78.f) * (0.45f + 0.65f * Roll(Id, 3)) * Grown;
+			P.Width = P.Length * (0.2f + 0.07f * Roll(Id, 4)) * FMath::Min(Grown * 1.5f, 1.f);
+			P.Base = At - P.X * static_cast<double>(P.Length * 0.4f);
+			P.Light = 1.5f * Loud;
+			P.Seed = Id;
+			BSFormMatter::Crystal(Pen, P);
 		}
+	}
+
+	EBSFormMatter MatterOf(const FString& Text, bool& bKnown)
+	{
+		bKnown = true;
+		if (Text == TEXT("steel")) { return EBSFormMatter::Steel; }
+		if (Text == TEXT("ember")) { return EBSFormMatter::Ember; }
+		if (Text == TEXT("stone")) { return EBSFormMatter::Stone; }
+		if (Text == TEXT("hand")) { return EBSFormMatter::Hand; }
+		if (Text == TEXT("crystal")) { return EBSFormMatter::Crystal; }
+		bKnown = false;
+		return EBSFormMatter::Steel;
 	}
 
 	EBSFormAnchor AnchorOf(const FString& Text, bool& bKnown)
@@ -489,7 +331,6 @@ bool FBSFormBook::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 			S.Width = P(TEXT("width"), S.Width);
 			S.Thick = P(TEXT("thick"), S.Thick);
 			S.Bend = P(TEXT("bend"), 0.f);
-			S.Blunt = P(TEXT("blunt"), 0.f);
 			S.Root = P(TEXT("root"), S.Root);
 			S.Tip = P(TEXT("tip"), S.Tip);
 			S.bMirror = Json.BoolOr(Piece + TEXT("mirror"), false);
@@ -497,8 +338,12 @@ bool FBSFormBook::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 			S.Fan = P(TEXT("fan"), 0.f);
 			S.Grow = P(TEXT("grow"), 1.f);
 			S.Delay = FMath::Clamp(P(TEXT("delay"), 0.f), 0.f, 0.9f);
-			S.Edge = P(TEXT("edge"), S.Edge);
-			S.bLight = Json.BoolOr(Piece + TEXT("light"), false);
+			S.Light = P(TEXT("light"), S.Light);
+			S.Core = P(TEXT("core"), 0.f);
+			S.Merlons = FMath::Clamp(Json.IntOr(Piece + TEXT("merlons"), 0), 0, 6);
+			bool bMade = false;
+			S.Matter = MatterOf(Json.TextOr(Piece + TEXT("matter"), FString()), bMade);
+			if (!bMade) { OutErrors.Add(File + Piece + TEXT("matter : absent ou inconnu")); }
 			S.Drift = P(TEXT("drift"), 0.f);
 			if (S.Length <= 0.f) { OutErrors.Add(File + Piece + TEXT("length : doit être positif")); }
 			D.Pieces.Add(S);
@@ -619,7 +464,7 @@ float FBSFormShow::Opened(int32 I) const
 	return FMath::Clamp(Worn[I].Age / Worn[I].Def.OpenS, 0.f, 1.f);
 }
 
-bool FBSFormShow::Swing(const FBSFormSwing& S)
+int32 FBSFormShow::Speaker() const
 {
 	// L'éveil parle d'abord ; les facettes d'une famille ne se dessinent que sans lui
 	int32 Best = -1;
@@ -627,6 +472,18 @@ bool FBSFormShow::Swing(const FBSFormSwing& S)
 	{
 		if (!Worn[I].Def.Stroke.IsEmpty() && (Best == -1 || (Worn[I].Def.bReplaces && !Worn[Best].Def.bReplaces) || (Worn[I].Def.bHeroTint && !Worn[Best].Def.bHeroTint))) { Best = I; }
 	}
+	return Best;
+}
+
+bool FBSFormShow::Replaces() const
+{
+	const int32 Best = Speaker();
+	return Best != -1 && Worn[Best].Def.bReplaces;
+}
+
+bool FBSFormShow::Swing(const FBSFormSwing& S)
+{
+	const int32 Best = Speaker();
 	if (Best == -1) { return false; }
 	FStroke K;
 	K.Form = Best;
@@ -679,17 +536,27 @@ void FBSFormShow::Tick(float Dt)
 	}
 }
 
-void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBody, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const
+void FBSFormShow::Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& Solid, FBSVfxMesh* Veil) const
 {
 	using namespace BSBuildFormsDetail;
-	for (int32 Index = 0; bBody && Index < Worn.Num(); ++Index)
+	const FVector& Eye = View.Eye;
+	const auto PenOf = [&](const FWorn& W, const FVector& At)
+	{
+		FPen Pen{Glow, Solid, Eye, View.EnergyRef, W.Colors};
+		Pen.Clock = Clock;
+		Pen.Veil = Veil;
+		Pen.Density = FMath::Clamp(View.Density, 0.f, 1.f);
+		Pen.Near = View.Sim ? View.Sim->EyeFade(At, Eye, 0.f, false) : 1.f;
+		return Pen;
+	};
+	for (int32 Index = 0; View.bBody && Index < Worn.Num(); ++Index)
 	{
 		const FWorn& W = Worn[Index];
-		const FPen Pen{Glow, Solid, Eye, EnergyRef, W.Colors};
 		const float Open = Opened(Index);
 		for (int32 HoldAt = 0; HoldAt < W.Holds.Num(); ++HoldAt)
 		{
 			const FBSFormHold& H = W.Holds[HoldAt];
+			const FPen Pen = PenOf(W, H.At);
 			const FVector X = H.Along.GetSafeNormal();
 			FVector Y = H.bFaceEye ? FVector::CrossProduct((Eye - H.At).GetSafeNormal(), X).GetSafeNormal() : (H.Side - X * FVector::DotProduct(H.Side, X)).GetSafeNormal();
 			if (Y.IsNearlyZero())
@@ -699,6 +566,8 @@ void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBo
 			}
 			// Deux talons en miroir : la grande aiguille est en haut des deux côtés
 			if (W.Def.Anchor == EBSFormAnchor::Heels && FVector::DotProduct(Y, H.Side) < 0.0) { Y = Y * -1.0; }
+			// Le premier rempart est à gauche : sa tour se range dehors, comme celle de droite
+			if (W.Def.Anchor == EBSFormAnchor::Walls && HoldAt == 0) { Y = Y * -1.0; }
 			const FVector Z = FVector::CrossProduct(X, Y);
 			for (int32 PieceAt = 0; PieceAt < W.Def.Pieces.Num(); ++PieceAt)
 			{
@@ -708,7 +577,6 @@ void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBo
 					// Chaque pièce sort à son tour, dépasse un peu sa taille, puis se pose
 					const float Local = FMath::Clamp((Open - P.Delay) / FMath::Max(1.f - P.Delay - 0.25f, 0.2f), 0.f, 1.f);
 					const float Pop = Local <= 0.f ? 0.f : Ease(Local) + 0.22f * FMath::Sin(PI * Local) * (1.f - Local);
-					const float Heat = 1.f - BSVfxMath::SmoothStep(0.45f, 1.f, Open);
 					const float Back = W.Def.Anchor == EBSFormAnchor::Shoulder ? Ease((Regrow - 0.25f - 0.12f * static_cast<float>(K)) / 0.5f) : 1.f;
 					if (Pop <= 0.01f || Back <= 0.01f) { continue; }
 					for (int32 Way = 0; Way < (P.bMirror ? 2 : 1); ++Way)
@@ -724,14 +592,26 @@ void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBo
 						S.Y = (Y * (M * static_cast<double>(FMath::Cos(A))) - X * static_cast<double>(FMath::Sin(A))).GetSafeNormal();
 						S.Z = FVector::CrossProduct(S.X, S.Y);
 						const float Size = FMath::Pow(P.Grow, static_cast<float>(K)) * H.Scale;
-						S.Length = P.Length * Size * Pop * Back;
-						S.Width = P.Width * FMath::Min(Size, 1.15f) * FMath::Min(0.4f + 0.6f * Pop, 1.1f);
+						const bool bWall = P.Matter == EBSFormMatter::Stone;
+						const float Grown = bWall ? 1.f : Pop;
+						S.Length = P.Length * Size * Grown * Back;
+						S.Width = P.Width * FMath::Min(Size, 1.15f) * FMath::Min(0.4f + 0.6f * Grown, 1.1f);
 						S.Thick = P.Thick;
-						S.Bend = P.Bend * Size * Pop;
-						S.Blunt = P.Blunt;
+						S.Bend = P.Bend * Size * Grown;
 						S.Root = P.Root;
 						S.Tip = P.Tip;
-						DrawShard(Pen, S, P.Edge, P.bLight, Heat);
+						S.Light = P.Light;
+						S.Core = P.Core;
+						S.Forge = 1.f - BSVfxMath::SmoothStep(0.45f, 1.f, Open);
+						S.Seed = 1 + PieceAt * 37 + K * 11 + Way * 5 + HoldAt * 101;
+						switch (P.Matter)
+						{
+						case EBSFormMatter::Ember: BSFormMatter::Ember(Pen, S); break;
+						case EBSFormMatter::Stone: BSFormMatter::Masonry(Pen, S, Local, P.Merlons); break;
+						case EBSFormMatter::Hand: BSFormMatter::Hand(Pen, S); break;
+						case EBSFormMatter::Crystal: BSFormMatter::Crystal(Pen, S); break;
+						default: BSFormMatter::Steel(Pen, S); break;
+						}
 					}
 				}
 			}
@@ -741,68 +621,83 @@ void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBo
 	{
 		if (!Worn.IsValidIndex(K.Form)) { continue; }
 		const FWorn& W = Worn[K.Form];
-		const FPen Pen{Glow, Solid, Eye, EnergyRef, W.Colors};
+		const FPen Pen = PenOf(W, K.S.Center + BSVfxMath::Flat(K.S.Dir) * static_cast<double>(K.S.ReachCm * 0.5f));
 		const float L = FMath::Clamp(K.Age / K.Life, 0.f, 1.f);
-		const float Loud = 1.f - 0.5f * Calm * BSVfxMath::SmoothStep(0.15f, 0.45f, L);
-		if (W.Def.Stroke == TEXT("aube")) { StrokeDawn(Pen, K.S, L, Loud); }
-		else if (W.Def.Stroke == TEXT("ailes")) { StrokeWings(Pen, K.S, L, Loud); }
-		else if (W.Def.Stroke == TEXT("muraille")) { StrokeWall(Pen, K.S, L, Loud); }
-		else if (W.Def.Stroke == TEXT("aiguilles")) { StrokeHands(Pen, K.S, L, Loud); }
-		else if (W.Def.Stroke == TEXT("prismes")) { StrokeFacets(Pen, K.S, L, Loud); }
+		const float Loud = 1.f - 0.5f * View.Calm * BSVfxMath::SmoothStep(0.15f, 0.45f, L);
+		if (W.Def.Stroke == TEXT("aube")) { StrokeDawn(Pen, K.S, L, Loud, K.Seed); }
+		else if (W.Def.Stroke == TEXT("ailes")) { StrokeWings(Pen, K.S, L, Loud, K.Seed); }
+		else if (W.Def.Stroke == TEXT("muraille")) { StrokeWall(Pen, K.S, L, Loud, K.Seed); }
+		else if (W.Def.Stroke == TEXT("aiguilles")) { StrokeHands(Pen, K.S, L, Loud, K.Seed); }
+		else if (W.Def.Stroke == TEXT("prismes")) { StrokeFacets(Pen, K.S, L, Loud, K.Seed); }
 	}
 	for (const FFlight& Q : Flights)
 	{
 		if (!Worn.IsValidIndex(Q.Form)) { continue; }
 		const FWorn& W = Worn[Q.Form];
-		const FPen Pen{Glow, Solid, Eye, EnergyRef, W.Colors};
 		const float L = FMath::Clamp(Q.Age / Q.Life, 0.f, 1.f);
-		const float Loud = 1.f - 0.4f * Calm;
+		const float Loud = 1.f - 0.4f * View.Calm;
 		const FVector D = BSVfxMath::Flat(Q.To - Q.From);
 		const FVector Side(-D.Y, D.X, 0.0);
 		const FVector Now = Between(Q.From, Q.To, FMath::Pow(FMath::Clamp(L * 1.05f, 0.f, 1.f), 0.8f));
 		if (W.Def.Flight == TEXT("soleil"))
 		{
-			// Un demi-soleil debout file droit devant, de face : l'aube se lève sur la ligne
+			// Un demi-soleil debout file droit devant : un front net, presque rien derrière lui
 			const float K = FMath::Min(L / 0.12f, 1.f) * (1.f - BSVfxMath::SmoothStep(0.75f, 1.f, L)) * Loud;
 			const float R = Q.Radius * (0.9f + 0.6f * Ease(L / 0.4f));
 			const FVector Heart(Now.X, Now.Y, Now.Z - 80.0);
-			const auto Whole = [K](float T) { return K * (0.45f + 0.55f * FMath::Sin(PI * T)); };
-			Band(Pen, Heart, Sky, Side, R * 0.72f, R, 88.f, 1.f, 3.8f, Whole);
-			// Deux images en retard : il file, il ne flotte pas
-			for (int32 I = 1; I <= 2; ++I)
+			const FPen Pen = PenOf(W, Heart);
+			for (int32 Echo = 0; Echo < 2; ++Echo)
 			{
-				const FVector Past = Between(Heart, FVector(Q.From.X, Q.From.Y, Heart.Z), 0.16f * static_cast<float>(I));
-				Band(Pen, Past, Sky, Side, R * (0.9f - 0.12f * I), R * (0.97f - 0.12f * I), 86.f, 1.f, 1.7f - 0.5f * I, Whole);
+				constexpr int32 N = 26;
+				const FVector At = Echo == 0 ? Heart : Between(Heart, FVector(Q.From.X, Q.From.Y, Heart.Z), 0.14f);
+				const float Rr = R * (Echo == 0 ? 1.f : 0.9f);
+				TArray<FSlashPoint> Path;
+				for (int32 I = 0; I <= N; ++I)
+				{
+					const float T = static_cast<float>(I) / N;
+					const float A = FMath::DegreesToRadians(FMath::Lerp(-90.f, 90.f, T));
+					const FVector Way = Sky * static_cast<double>(FMath::Cos(A)) + Side * static_cast<double>(FMath::Sin(A));
+					FSlashPoint P;
+					P.P = At + Way * static_cast<double>(Rr);
+					P.Back = Way * static_cast<double>(-Rr * (0.06f + 0.12f * Roll(Q.Seed, 60 + I)));
+					P.Show = K * FMath::Min(FMath::Min(T, 1.f - T) / 0.22f, 1.f) * (Echo == 0 ? 1.f : 0.14f);
+					Path.Add(P);
+				}
+				BSFormMatter::Slash(Pen, Path, Pen.C.Core, Pen.C.Body, 2.6f, 3.f, Q.Seed + Echo);
 			}
-			for (int32 I = 0; I < 9; ++I)
+			for (int32 I = 0; I < 2; ++I)
 			{
-				const float A = FMath::DegreesToRadians(-80.f + 20.f * static_cast<float>(I));
-				const FVector Out = Sky * static_cast<double>(FMath::Cos(A)) + Side * static_cast<double>(FMath::Sin(A));
-				const FVector Wide = Side * static_cast<double>(FMath::Cos(A)) - Sky * static_cast<double>(FMath::Sin(A));
-				Ray(Pen, Heart + Out * static_cast<double>(R * 1.04f), Out, Wide, R * (I % 2 == 0 ? 0.7f : 0.4f), R * 0.24f, 3.6f * K);
+				const float A = FMath::DegreesToRadians(-34.f + 62.f * static_cast<float>(I) + 26.f * (Roll(Q.Seed, I) - 0.5f));
+				const FVector Way = Sky * static_cast<double>(FMath::Cos(A)) + Side * static_cast<double>(FMath::Sin(A));
+				const float Big = 0.25f + 0.75f * Roll(Q.Seed, 10 + I);
+				BSFormMatter::Ray(Pen, Heart + Way * static_cast<double>(R * 1.03f), Way, R * 0.62f * Big, R * 0.05f * (0.6f + Big), 1.7f * K);
 			}
 		}
 		else if (W.Def.Flight == TEXT("retour"))
 		{
-			// Les braises rentrent à la couronne : trois lames courbes qui se croisent, la pointe vers la reine
+			// Les braises rentrent à la couronne : trois lames qui se croisent, la pointe vers la reine, leur feu derrière elles
 			for (int32 I = 0; I < 3; ++I)
 			{
 				const float Late = 0.12f * static_cast<float>(I);
 				const float T = FMath::Clamp((L - Late) / (1.f - 0.24f), 0.f, 1.f);
 				if (T <= 0.f || T >= 1.f) { continue; }
 				const auto Path = [&](float V) { return Between(Q.From, Q.To, V) + Side * static_cast<double>(FMath::Sin(PI * V) * Q.Radius * (static_cast<float>(I) - 1.f) * 1.5f) + Sky * static_cast<double>(FMath::Sin(PI * V) * 45.f); };
-				const FVector Nose = Path(T), Tail = Path(FMath::Max(T - 0.2f, 0.f));
-				FShard P;
-				P.X = (Nose - Tail).GetSafeNormal();
-				if (P.X.IsNearlyZero()) { continue; }
-				P.Y = FVector::CrossProduct(P.X, (Nose - Eye).GetSafeNormal()).GetSafeNormal();
-				P.Z = FVector::CrossProduct(P.X, P.Y);
-				P.Base = Tail;
-				P.Length = static_cast<float>((Nose - Tail).Size()) + 60.f;
-				P.Width = 34.f;
-				P.Root = 0.15f;
-				P.Bend = 16.f * (static_cast<float>(I) - 1.f);
-				DrawShard(Pen, P, 2.6f * FMath::Min((1.f - T) / 0.15f, 1.f) * Loud, true, 0.f);
+				const FVector Nose = Path(T), Tail = Path(FMath::Max(T - 0.16f, 0.f));
+				const FVector X = (Nose - Tail).GetSafeNormal();
+				if (X.IsNearlyZero()) { continue; }
+				const FPen Pen = PenOf(W, Nose);
+				FShard P = Facing(Pen, Nose - X * 96.0, X);
+				P.Length = 110.f - 16.f * static_cast<float>(I);
+				P.Width = 19.f - 2.f * static_cast<float>(I);
+				P.Thick = 9.f;
+				P.Root = 0.4f;
+				P.Tip = 0.55f;
+				P.Light = 1.25f * Loud;
+				P.Burnt = BSVfxMath::SmoothStep(0.8f, 1.f, T);
+				P.Seed = Q.Seed * 5 + I;
+				BSFormMatter::Ember(Pen, P);
+				const float Lit = FMath::Min((1.f - T) / 0.15f, 1.f) * Loud;
+				BSFormMatter::Lick(Pen, P.Base + X * 30.0, X * -1.0, static_cast<float>((Nose - Tail).Size()) * 1.1f + 20.f, 24.f, 1.5f * Lit, static_cast<float>(I + 2));
 			}
 		}
 		else if (W.Def.Flight == TEXT("muraille"))
@@ -813,9 +708,9 @@ void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBo
 			for (int32 I = 0; I < N; ++I)
 			{
 				const float T = (static_cast<float>(I) + 0.6f) / static_cast<float>(N);
-				FVector Foot = Between(Q.From, Q.To, T);
-				Foot = Foot - Sky * 90.0; // le trait part à hauteur de poitrine (BSItemGesture > ChestLift)
-				Merlon(Pen, Foot, D * -1.0, RiseOf(L, 0.42f * T, 0.58f), Q.Radius * 1.75f, 58.f + 40.f * T, 2.f * Loud);
+				const FVector Foot = Between(Q.From, Q.To, T) - Sky * 90.0; // le trait part à hauteur de poitrine (BSItemGesture > ChestLift)
+				const int32 Id = Q.Seed * 11 + I;
+				Wall(PenOf(W, Foot + Sky * 50.0), Foot, D * -1.0, RiseOf(L, 0.42f * T, 0.58f), Q.Radius * 1.75f, (34.f + 12.f * T) * (0.8f + 0.35f * Roll(Id, 2)), Loud, Id);
 			}
 		}
 		else if (W.Def.Flight == TEXT("horloge"))
@@ -823,54 +718,48 @@ void FBSFormShow::Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBo
 			// Demain arrive : les deux aiguilles se referment sur la cible, comme une paire de ciseaux
 			const float K = FMath::Min(L / 0.08f, 1.f) * (1.f - BSVfxMath::SmoothStep(0.55f, 1.f, L)) * Loud;
 			const FVector Mid = Q.From + Sky * 95.0;
-			const FVector View = (Mid - Eye).GetSafeNormal();
-			const FVector Across = FVector::CrossProduct(Sky, View).GetSafeNormal();
-			const FVector Rise = FVector::CrossProduct(View, Across);
-			for (int32 Hand = 0; Hand < 2; ++Hand)
+			const FPen Pen = PenOf(W, Mid);
+			const FVector Gaze = (Mid - Eye).GetSafeNormal();
+			const FVector Across = FVector::CrossProduct(Sky, Gaze).GetSafeNormal();
+			const FVector Rise = FVector::CrossProduct(Gaze, Across);
+			const float Shut = 1.f - BSVfxMath::SmoothStep(0.72f, 1.f, L);
+			for (int32 Which = 0; Which < 2; ++Which)
 			{
-				const float A = FMath::DegreesToRadians(FMath::Lerp(118.f, 14.f, Ease(L / 0.4f)) * (Hand == 0 ? 1.f : -1.f) + 24.f);
+				const float A = FMath::DegreesToRadians(FMath::Lerp(118.f, 14.f, Ease(L / 0.4f)) * (Which == 0 ? 1.f : -1.f) + 24.f);
 				FShard P;
 				P.X = Rise * static_cast<double>(FMath::Cos(A)) + Across * static_cast<double>(FMath::Sin(A));
 				P.Y = Across * static_cast<double>(FMath::Cos(A)) - Rise * static_cast<double>(FMath::Sin(A));
-				P.Z = View;
-				const float Long = Q.Radius * (Hand == 0 ? 2.1f : 1.4f);
-				P.Base = Mid - P.X * static_cast<double>(Long * 0.3f);
-				P.Length = Long;
-				P.Width = Hand == 0 ? 24.f : 36.f;
-				P.Root = 0.3f;
-				P.Tip = 0.7f;
-				DrawShard(Pen, P, 3.3f * K, true, 0.f);
+				P.Z = Gaze * -1.0;
+				P.Base = Mid + P.Z * static_cast<double>(4 * Which);
+				P.Length = Q.Radius * (Which == 0 ? 1.45f : 0.95f);
+				P.Width = (Which == 0 ? 38.f : 42.f) * Shut;
+				P.Thick = 6.f;
+				P.Light = 1.6f * Loud;
+				P.Seed = Q.Seed + Which;
+				if (P.Width > 1.5f) { BSFormMatter::Hand(Pen, P); }
 			}
 			for (int32 I = 0; I < 12; ++I)
 			{
 				const float A = FMath::DegreesToRadians(30.f * static_cast<float>(I));
-				const FVector Out = Rise * static_cast<double>(FMath::Cos(A)) + Across * static_cast<double>(FMath::Sin(A));
-				const FVector Wide = Across * static_cast<double>(FMath::Cos(A)) - Rise * static_cast<double>(FMath::Sin(A));
-				const float R = Q.Radius * 1.12f;
-				Ray(Pen, Mid + Out * static_cast<double>(R), Out * -1.0, Wide, I % 3 == 0 ? 62.f : 34.f, I % 3 == 0 ? 21.f : 13.f, 2.6f * K);
+				const FVector Way = Rise * static_cast<double>(FMath::Cos(A)) + Across * static_cast<double>(FMath::Sin(A));
+				const bool bHour = I % 3 == 0;
+				BSFormMatter::Ray(Pen, Mid + Way * static_cast<double>(Q.Radius * 1.12f), Way * -1.0, bHour ? 40.f : 20.f, bHour ? 4.4f : 2.6f, (bHour ? 2.6f : 1.5f) * (0.6f + 0.4f * Roll(Q.Seed, I)) * K);
 			}
 		}
 		else if (W.Def.Flight == TEXT("lances"))
 		{
-			// Un des prismes de l'épaule part comme une lance droite, sa traîne tendue derrière lui
+			// Un des cristaux de l'épaule part comme une lance droite, sa traîne tendue derrière lui
 			const float T = Ease(FMath::Min(L * 1.35f, 1.f));
 			const float K = (1.f - BSVfxMath::SmoothStep(0.6f, 1.f, L)) * Loud;
-			const FVector Tip = Between(Q.From, Q.To, T);
-			FShard P;
-			P.X = (Q.To - Q.From).GetSafeNormal();
-			P.Y = FVector::CrossProduct(P.X, (Tip - Eye).GetSafeNormal()).GetSafeNormal();
-			P.Z = FVector::CrossProduct(P.X, P.Y);
+			const FVector Tip = Between(Q.From, Q.To, T), X = (Q.To - Q.From).GetSafeNormal();
+			const FPen Pen = PenOf(W, Tip);
+			FShard P = Facing(Pen, Tip - X * 120.0, X);
 			P.Length = 120.f;
-			P.Width = 30.f;
-			P.Thick = 24.f;
-			P.Root = 0.3f;
-			P.Base = Tip - P.X * static_cast<double>(P.Length);
-			if (L < 0.7f) { DrawShard(Pen, P, 3.f * K, false, 0.4f); }
-			P.Base = Q.From;
-			P.Length = FMath::Max(static_cast<float>((Tip - Q.From).Size()) - 60.f, 1.f);
-			P.Width = 18.f * (1.f - 0.6f * L);
-			P.Root = 0.1f;
-			DrawShard(Pen, P, 2.1f * K, true, 0.f);
+			P.Width = 26.f * (1.f - BSVfxMath::SmoothStep(0.62f, 0.85f, L));
+			P.Light = 1.7f * Loud;
+			P.Seed = Q.Seed;
+			if (P.Width > 1.f) { BSFormMatter::Crystal(Pen, P); }
+			BSFormMatter::Lick(Pen, P.Base + X * 20.0, X * -1.0, FMath::Min(FMath::Max(static_cast<float>((Tip - Q.From).Size()) - 60.f, 1.f), 320.f), 15.f * (1.f - 0.5f * L), 2.2f * K, static_cast<float>(Q.Seed % 7 + 1));
 		}
 	}
 }

@@ -1049,39 +1049,39 @@
 		"_doc": "look : ce qui change à l'écran, en une phrase, sur la carte qui rapproche ou achève la transformation. Éveils et Arcaniste : le geste visible est payé par des valeurs retirées (BSFormsValueTest.cpp) ; leur forme est dans Data/formes_armes.json.",
 		"families": {
 			"puissance": {"look": "Ton 3e coup explose."},
-			"cadence": {"look": "La foudre saute d'un ennemi à l'autre."},
-			"vitalite": {"look": "Ton corps grandit, chaque élimination te soigne."},
-			"armure": {"look": "Chaque coup reçu lâche une onde de choc."},
+			"cadence": {"look": "La foudre saute de l'un à l'autre."},
+			"vitalite": {"look": "Tu grandis, tuer te soigne."},
+			"armure": {"look": "Un coup reçu lâche une onde."},
 			"canalisation": {
-				"look": "Trois lances à ton épaule, ta compétence les tire.",
+				"look": "Ta compétence tire 3 lances.",
 				"sub": "Ta compétence tire trois lances ; elle recharge plus vite.",
 				"stats": {"skill_damage_mult": 0.15},
 				"special": "geste_lances"
 			},
-			"recharge": {"look": "Ton dash laisse un écho qui frappe."}
+			"recharge": {"look": "L'écho de ton dash frappe."}
 		},
 		"awakenings": {
 			"fantassin": {
-				"look": "Ta lame s'ouvre en deux, ton 3e coup lance un soleil.",
+				"look": "Ton 3e coup lance un soleil.",
 				"sub": "Ta lame s'ouvre en deux ; ton 3e coup lance un demi-soleil.",
 				"stats": {"sword_reach_mult": 0.075, "skill_damage_mult": null},
 				"special": "geste_aube"
 			},
 			"severe": {
-				"look": "Une couronne de lames, ton 3e coup revient vers toi.",
+				"look": "Ton 3e coup revient vers toi.",
 				"sub": "Détonations plus fortes ; ton 3e coup revient en lames de feu.",
 				"stats": {"ember_count_add": null},
 				"special": "geste_couronne"
 			},
 			"breche": {
-				"look": "Tes remparts deviennent des tours, ton 3e coup lance un mur.",
+				"look": "Ton 3e coup lance un mur.",
 				"sub": "Plus d'armure ; ton 3e coup lance une muraille.",
 				"color": "#f0d9b4",
 				"stats": {"armor_power_mult": null},
 				"special": "geste_muraille"
 			},
 			"demain_9": {
-				"look": "Des aiguilles à tes talons, ton 3e coup frappe deux fois.",
+				"look": "Ton 3e coup frappe deux fois.",
 				"sub": "Kick plus fréquent ; ton 3e coup frappe encore, plus tard.",
 				"stats": {"kick_cooldown_cut": 0.1, "crit_chance": null},
 				"special": "geste_lendemain"

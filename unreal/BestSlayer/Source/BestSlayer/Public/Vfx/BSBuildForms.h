@@ -20,20 +20,36 @@ enum class EBSFormAnchor : uint8
 	Shoulder
 };
 
+/** Ce dont une pièce est faite (formes_armes.json > pieces > matter). */
+enum class EBSFormMatter : uint8
+{
+	/** « acier » : lame à pans, la lumière sort d'une gouttière. */
+	Steel,
+	/** « braise » : métal noir craquelé, cœur incandescent. */
+	Ember,
+	/** « pierre » : maçonnerie ; length est sa hauteur. */
+	Stone,
+	/** « aiguille » : aiguille d'horloge ajourée. */
+	Hand,
+	/** « cristal » : prisme à six pans, sombre au pied. */
+	Crystal
+};
+
 /**
- * Une pièce de la forme : un éclat taillé, à quatre pans et deux tranchants de lumière. Longueurs en cm, dans le repère du porteur
+ * Une pièce de la forme, opaque et éclairée par la scène (Vfx/BSFormMatter.h). Longueurs en cm, dans le repère du porteur
  * (X le long de l'arme, Y à plat, Z vers l'œil).
  */
 struct BESTSLAYER_API FBSFormPiece
 {
+	EBSFormMatter Matter = EBSFormMatter::Steel;
 	FVector At = FVector::ZeroVector;
 	/** Direction à plat (degrés depuis X vers Y), puis hors du plan. */
 	float Angle = 0.f, Tilt = 0.f;
 	float Length = 100.f, Width = 10.f, Thick = 4.f;
 	/** Écart de la pointe par rapport à l'axe : une lame courbe. */
 	float Bend = 0.f;
-	/** Largeur du bout et du pied, en part de la largeur : 0 pointu, 1 carré. */
-	float Blunt = 0.f, Root = 0.6f;
+	/** Largeur du pied, en part de la largeur. */
+	float Root = 0.6f;
 	/** Part de la longueur où commence la pointe d'une vraie lame, aux bords droits ; 0 : feuille ou flamme. */
 	float Tip = 0.f;
 	bool bMirror = false;
@@ -44,10 +60,12 @@ struct BESTSLAYER_API FBSFormPiece
 	float Grow = 1.f;
 	/** Part de l'ouverture où elle commence à sortir (0 à 1). */
 	float Delay = 0.f;
-	/** Force des tranchants. */
-	float Edge = 2.f;
-	/** Lumière sans matière. */
-	bool bLight = false;
+	/** Force de la lumière intérieure ; 0 : matière nue. */
+	float Light = 1.f;
+	/** Acier : place de la gouttière en travers, −1 à 1. */
+	float Core = 0.f;
+	/** Pierre : créneaux au sommet. */
+	int32 Merlons = 0;
 	/** Flottement (cm) autour de sa place. */
 	float Drift = 0.f;
 };
@@ -131,6 +149,21 @@ namespace BSBuildForms
 	BESTSLAYER_API void Trail(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FBSFormPalette& Colors);
 }
 
+/** D'où l'on regarde une forme, et ce qui la fait céder. */
+struct BESTSLAYER_API FBSFormView
+{
+	FVector Eye = FVector::ZeroVector;
+	float EnergyRef = 4.f;
+	/** 0 à 1 : un danger est annoncé tout près, les coups s'effacent. */
+	float Calm = 0.f;
+	/** Faux : corps caché, l'arme aussi. */
+	bool bBody = true;
+	/** Part des flammèches gardées. La matière reste entière : c'est elle qu'on lit. */
+	float Density = 1.f;
+	/** Règle d'effacement près de la caméra (vfx.json > clear_view) ; nul : aucune. */
+	const FBSVfxSim* Sim = nullptr;
+};
+
 /**
  * Les transformations d'un héros, telles qu'on les voit : l'arme changée, la forme de ses coups et de ses gestes. Sans moteur ;
  * UBSBuildFormComponent l'avance et la dessine dans les couches d'ABSVfxWorld, chez soi comme sur le corps d'un allié.
@@ -150,11 +183,13 @@ public:
 
 	/** Un coup part : vrai si une forme le remplace, l'arc d'origine ne se dessine alors plus. */
 	bool Swing(const FBSFormSwing& S);
+	/** Vrai si une forme portée remplace les coups. */
+	bool Replaces() const;
 	/** Le geste d'une forme : vrai s'il est à elle, l'image commune des objets ne se joue alors plus. */
 	bool Cue(const FBSItemCue& Cue, FVector& OutFrom, FVector& OutTo, int32& OutForm);
 	void Tick(float Dt);
-	/** Calm : 0 à 1, un danger est annoncé tout près, les coups s'effacent. bBody faux : corps caché, l'arme aussi. */
-	void Draw(const FVector& Eye, float EnergyRef, float Calm, bool bBody, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	/** Glow.Stone reçoit la matière qui s'échauffe ; sans elle, tout passe dans Solid. Veil : le corps translucide des cristaux. */
+	void Draw(const FBSFormView& View, FBSVfxMesh& Glow, FBSVfxMesh& Solid, FBSVfxMesh* Veil = nullptr) const;
 
 	/** Plus de coups, puis de gestes, en vol à la fois : le plus vieux cède. Un coup dure moins d'une demi-seconde, trois se croisent au plus. */
 	static constexpr int32 MaxStrokes = 3, MaxFlights = 4;
@@ -182,6 +217,8 @@ private:
 		float Age = 0.f, Life = 0.4f;
 		int32 Seed = 0;
 	};
+	/** La forme dont on voit les coups ; −1 : aucune. */
+	int32 Speaker() const;
 	TArray<FWorn> Worn;
 	TArray<FStroke> Strokes;
 	TArray<FFlight> Flights;

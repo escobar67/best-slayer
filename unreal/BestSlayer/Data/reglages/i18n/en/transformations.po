@@ -7,44 +7,44 @@ msgstr ""
 msgid "Ton 3e coup explose."
 msgstr "Your 3rd hit explodes."
 
-msgid "La foudre saute d'un ennemi à l'autre."
-msgstr "Lightning leaps from enemy to enemy."
+msgid "La foudre saute de l'un à l'autre."
+msgstr "Lightning leaps between foes."
 
-msgid "Ton corps grandit, chaque élimination te soigne."
-msgstr "Your body grows, every kill heals you."
+msgid "Tu grandis, tuer te soigne."
+msgstr "You grow, kills heal you."
 
-msgid "Chaque coup reçu lâche une onde de choc."
-msgstr "Every hit you take unleashes a shockwave."
+msgid "Un coup reçu lâche une onde."
+msgstr "Getting hit sends a shockwave."
 
-msgid "Trois lances à ton épaule, ta compétence les tire."
-msgstr "Three lances at your shoulder, your skill fires them."
+msgid "Ta compétence tire 3 lances."
+msgstr "Your skill fires 3 lances."
 
 msgid "Ta compétence tire trois lances ; elle recharge plus vite."
 msgstr "Your skill fires three lances and recharges faster."
 
-msgid "Ton dash laisse un écho qui frappe."
-msgstr "Your dash leaves an echo that strikes."
+msgid "L'écho de ton dash frappe."
+msgstr "Your dash echo strikes."
 
-msgid "Ta lame s'ouvre en deux, ton 3e coup lance un soleil."
-msgstr "Your blade splits in two, your 3rd hit launches a sun."
+msgid "Ton 3e coup lance un soleil."
+msgstr "Your 3rd hit launches a sun."
 
 msgid "Ta lame s'ouvre en deux ; ton 3e coup lance un demi-soleil."
 msgstr "Your blade splits in two; your 3rd hit launches a half-sun."
 
-msgid "Une couronne de lames, ton 3e coup revient vers toi."
-msgstr "A crown of blades, your 3rd hit flies back to you."
+msgid "Ton 3e coup revient vers toi."
+msgstr "Your 3rd hit flies back to you."
 
 msgid "Détonations plus fortes ; ton 3e coup revient en lames de feu."
 msgstr "Stronger detonations; your 3rd hit flies back as blades of fire."
 
-msgid "Tes remparts deviennent des tours, ton 3e coup lance un mur."
-msgstr "Your ramparts become towers, your 3rd hit launches a wall."
+msgid "Ton 3e coup lance un mur."
+msgstr "Your 3rd hit launches a wall."
 
 msgid "Plus d'armure ; ton 3e coup lance une muraille."
 msgstr "More armor; your 3rd hit launches a wall."
 
-msgid "Des aiguilles à tes talons, ton 3e coup frappe deux fois."
-msgstr "Clock hands at your heels, your 3rd hit strikes twice."
+msgid "Ton 3e coup frappe deux fois."
+msgstr "Your 3rd hit strikes twice."
 
 msgid "Kick plus fréquent ; ton 3e coup frappe encore, plus tard."
 msgstr "Kicks come sooner; your 3rd hit strikes again, later."

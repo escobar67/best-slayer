@@ -1362,7 +1362,7 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm)
+	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		const FBSVfxRamp& R = Cfg.FantassinRamp;
@@ -1376,14 +1376,14 @@ namespace BSVfxRecipes
 		Sim.Burst(Cfg.Bursts.Embers, Emit(S.N(TEXT("finisher.embers")), 1.4f), Hit + UpZ * 30.0, UpZ, R.Body);
 		// L'entaille éclate en éventail au point d'impact, décalée côté lame et plus large que le corps du héros
 		const FVector Cut = Hit + Yaw(F, 90.f) * 45.0;
-		for (int32 I = 0; I < 5; ++I)
+		for (int32 I = 0; I < (bShaped ? 0 : 5); ++I) // une forme de transformation montre déjà son propre coup (Vfx/BSBuildForms)
 		{
 			const float K = static_cast<float>(I) - 2.f;
 			const FVector D = Yaw(F, 38.f * K);
 			Spear(Sim, R, Cut + D * 20.0 + UpZ * 15.0, (D + UpZ * (1.1 - 0.2 * FMath::Abs(K))).GetSafeNormal(), 230.f - 22.f * FMath::Abs(K), 0.17f * Cfg.FantassinHeavy.Girth, 0.32f, 2.2f, 0.25f, 0.012f * FMath::Abs(K));
 		}
 		Light(Sim, Hit + UpZ * 40.0, R.Body, S.N(TEXT("finisher.light_energy")), 500.f, 0.18f);
-		if (Cfg.FantassinHeavy.Body > 0.f) { FantassinBody(Sim, Cfg, Feet, F, ReachCm); }
+		if (Cfg.FantassinHeavy.Body > 0.f && !bShaped) { FantassinBody(Sim, Cfg, Feet, F, ReachCm); }
 	}
 
 	void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm)
@@ -2259,7 +2259,7 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher)
+	void SevereCast(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, bool bFinisher, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
 		const FBSVfxRamp& R = Cfg.SevereRamp;
@@ -2268,7 +2268,8 @@ namespace BSVfxRecipes
 		if (!bFinisher)
 		{
 			const FVector Hand = Feet + UpZ * 120.0 + F * 55.0;
-			Tongue(Sim, R, Hand - UpZ * 25.0, S.N(TEXT("aaa.flick.height")), 0.14f * Cfg.SevereHeavy.Girth, 0.26f, 2.2f, F * 0.9);
+			// Les lames d'une transformation remplacent ses flammes (Vfx/BSBuildForms)
+			if (!bShaped) { Tongue(Sim, R, Hand - UpZ * 25.0, S.N(TEXT("aaa.flick.height")), 0.14f * Cfg.SevereHeavy.Girth, 0.26f, 2.2f, F * 0.9); }
 			Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 1.5f), Hand, F + UpZ * 0.4, Mix(R.Body, R.Core, 0.3f));
 			return;
 		}
@@ -2279,11 +2280,11 @@ namespace BSVfxRecipes
 		{
 			const FVector Out = Side * static_cast<float>(K);
 			const FVector Hand = Chest + Out * (S.N(TEXT("aaa.split_cast.reach")) * CmPerM);
-			Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")), 0.16f * Cfg.SevereHeavy.Girth, 0.32f, 2.4f, Out * 1.2);
+			if (!bShaped) { Tongue(Sim, R, Hand - UpZ * 20.0, S.N(TEXT("aaa.split_cast.flame_height")), 0.16f * Cfg.SevereHeavy.Girth, 0.32f, 2.4f, Out * 1.2); }
 			Sim.Burst(Cfg.Bursts.Embers, Emit(6.f, 1.6f), Hand, Out + UpZ * 0.3, Mix(R.Body, R.Core, 0.3f));
 		}
 		Flare(Sim, Cfg, Chest, R.Core, S.N(TEXT("aaa.split_cast.flare_size")));
-		if (Cfg.SevereHeavy.Body > 0.f) { SevereBody(Sim, Cfg, Chest + F * 70.0, F, 1.35f); }
+		if (Cfg.SevereHeavy.Body > 0.f && !bShaped) { SevereBody(Sim, Cfg, Chest + F * 70.0, F, 1.35f); }
 	}
 
 	void SevereSplit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir)
@@ -2644,7 +2645,7 @@ namespace BSVfxRecipes
 
 	// --- Brèche -----------------------------------------------------------------------------------------------------
 
-	void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step)
+	void BrecheSwing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Breche;
 		const FVector F = Flat(Dir);
@@ -2663,9 +2664,10 @@ namespace BSVfxRecipes
 			B.TiltDeg = Side * S.N(TEXT("aaa.arc.tilt_deg"));
 			B.WidthCm *= 0.42f;
 			B.ThickCm *= 0.5f;
-			RampartArc(Sim, Cfg, B, bBoth ? 10 : 8, bBoth ? 84.f : 74.f, 0.06f, 17 * Step + K);
+			// Une transformation dresse sa propre pierre (Vfx/BSBuildForms) : ni dalles ni éboulis par-dessus
+			if (!bShaped) { RampartArc(Sim, Cfg, B, bBoth ? 10 : 8, bBoth ? 84.f : 74.f, 0.06f, 17 * Step + K); }
 			// Le sol suit le balayage : la pierre du coup vient de la dalle, elle ne flotte pas
-			const int32 Roots = bBoth ? 6 : 5;
+			const int32 Roots = bShaped ? 0 : bBoth ? 6 : 5;
 			for (int32 I = 0; I < Roots; ++I)
 			{
 				const float T = (static_cast<float>(I) + 0.4f + 0.4f * Hash(I + Step, 196)) / static_cast<float>(Roots);
@@ -3336,7 +3338,7 @@ namespace BSVfxRecipes
 		Spear(Sim, Cfg.DemainAt(FMath::RoundToInt(DelayS * 60.f)), From, Dir, LengthCm, WidthM * Cfg.DemainHeavy.Girth, LifeS, Cfg.Demain9.N(TEXT("aaa.volume_energy")) * 1.05f * Fade, 0.25f, DelayS);
 	}
 
-	void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher)
+	void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher, bool bShaped)
 	{
 		const FBSVfxSheet& S = Cfg.Demain9;
 		const FBSVfxRamp& R = Cfg.DemainRamp;
@@ -3355,9 +3357,9 @@ namespace BSVfxRecipes
 		B.TiltDeg = S.N(FString(TEXT("aaa.kick.tilt_deg.")) + I);
 		B.Life = S.N(TEXT("aaa.kick.life_s"));
 		B.Energy = S.N(TEXT("aaa.volume_energy")) * 0.75f;
-		if (bFinisher && Cfg.DemainHeavy.Body > 0.f) { DemainBody(Sim, Cfg, B); }
+		if (bFinisher && Cfg.DemainHeavy.Body > 0.f && !bShaped) { DemainBody(Sim, Cfg, B); }
 		const FVector Tip = B.Center + F * B.R0;
-		DemainBlade(Sim, Cfg, B, S.I(TEXT("aaa.kick.echoes")) + (bFinisher ? 1 : 0), S.N(TEXT("aaa.kick.echo_gap_s")));
+		if (!bShaped) { DemainBlade(Sim, Cfg, B, S.I(TEXT("aaa.kick.echoes")) + (bFinisher ? 1 : 0), S.N(TEXT("aaa.kick.echo_gap_s"))); } // l'aiguille d'une transformation la remplace
 		Sim.TimeShards(Tip, S.I(TEXT("aaa.kick.shards")) + (bFinisher ? 5 : 0), 4.f, 0.2f, R.Body, &Cfg.DemainSilk);
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(bFinisher ? 6.f : 4.f, 0.9f), Tip, F + UpZ * 0.2, R.Body);
 		Light(Sim, Tip, R.Body, S.N(TEXT("aaa.kick.light_energy")) * K, 350.f, 0.12f);

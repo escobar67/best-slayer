@@ -699,7 +699,7 @@ BS_TEST(FBSRunHudLookTest, "BestSlayer.Interface.CardSaysWhatChanges")
 	// Une carte qui achève ou rapproche une transformation dit en une phrase ce qui changera à l'écran
 	using namespace BSRunHudTestUtil;
 	const FTunedScope Tuning;
-	int32 All = 0;
+	int32 All = 0, Cut = 0;
 	for (const FString& Hero : BSMenuCatalog::HeroIds())
 	{
 		FPlay P(Hero, {TEXT("puissance_commun"), TEXT("puissance_rare"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});
@@ -709,15 +709,25 @@ BS_TEST(FBSRunHudLookTest, "BestSlayer.Interface.CardSaysWhatChanges")
 			if (V.Extras[0].Look.IsEmpty()) { continue; }
 			FRecorder C;
 			BSRunOfferBoard::Paint(C, V);
-			FString Joined;
-			for (const FRecorder::FLine& L : C.Lines) { Joined += L.Text + FString(TEXT(" ")); }
 			++All;
-			const bool bSays = Joined.Contains(V.Extras[0].Look);
-			BS_TRUE("la carte dit ce qui changera à l'écran", bSays);
+			// D'un seul tenant, en gros corps, et jamais sur l'image (198 de haut en haut de la carte)
+			const float Foot = BSRunOfferBoard::CardRect(C.Width(), 0, 1, 0.f).Y + 198.f;
+			bool bSays = false, bClear = false;
+			for (const FRecorder::FLine& L : C.Lines) { if (L.Text == V.Extras[0].Look) { bSays = L.Px >= 20.f; bClear = L.Y > Foot + 110.f; } }
+			BS_TRUE("la carte dit ce qui changera à l'écran, lisible", bSays);
+			BS_TRUE("sous le nom, pas sur l'image", bClear);
+			// Un effet trop long pour la carte l'était déjà sans la phrase
+			FBSRunOfferView Mute = V;
+			Mute.Extras[0].Look = FString();
+			FRecorder Bare;
+			BSRunOfferBoard::Paint(Bare, Mute);
+			const auto Short = [](const FRecorder& On) { for (const FRecorder::FLine& L : On.Lines) { if (L.Text.Contains(TEXT("voir dessous"))) { return true; } } return false; };
+			Cut += Short(C) && !Short(Bare) ? 1 : 0;
 		}
 	}
 	BS_TRUE("des cartes mènent à une transformation", All > 40);
-	// Les cas serrés, aux trois formats : rien ne déborde, avec la phrase au-dessus de la jauge ou au bas de l'image
+	BS_EQ("la phrase ne chasse aucun effet de la carte", Cut, 0);
+	// Les cas serrés, aux trois formats : rien ne déborde, avec la phrase dans le cadre de la jauge
 	for (const float Width : {1440.f, 1920.f, 2520.f})
 	{
 		FPlay Dawn(TEXT("fantassin"), {TEXT("puissance_commun"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});

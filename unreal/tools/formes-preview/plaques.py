@@ -97,6 +97,16 @@ def corps(glb, names, monde, repos, place):
         t, q, s = m.decompose()
         return FLIP @ Matrix.LocRotScale(t * 0.01, q, s) @ FLIP
     at = {n: i for i, n in enumerate(names)}
+    # Le GLB source n'a pas toujours la taille de l'export lu dans le squelette : sans cette mise à l'échelle, la peau s'étire entre les os
+    if at:
+        bouts = [next(pb for pb in arm.pose.bones if pb.name.endswith(n)) for n in ("Hips", "Head")]
+        ici = [(arm.matrix_world @ pb.bone.matrix_local).to_translation() for pb in bouts]
+        jeu = [blender(repos[at[pb.name] if pb.name in at else at[pb.name.replace(":", "_")]]).to_translation() for pb in bouts]
+        grandir = Matrix.Scale((jeu[1] - jeu[0]).length / (ici[1] - ici[0]).length, 4)
+        for o in new:
+            if o.parent is None:
+                o.matrix_world = grandir @ o.matrix_world
+        bpy.context.view_layer.update()
     inv = arm.matrix_world.inverted()
     goal = {}
     for pb in arm.pose.bones:
