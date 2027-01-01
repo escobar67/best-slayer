@@ -1,4 +1,6 @@
-"""Gestes de la Mère-Crachat, animés à la main : une crapaude blindée de plusieurs tonnes. Tout part du ventre : il se tasse, se gonfle, puis claque.
+"""Gestes de la Mère-Crachat et de l'Astrarique, animés à la main.
+  Mère-Crachat : une crapaude blindée de plusieurs tonnes. Tout part du ventre : il se tasse, se gonfle, puis claque.
+  Astrarique : une horloge de cristal qui flotte. Quatre bras, jamais ensemble : l'un lance, les autres suivent avec leur propre retard.
 
   BS_HEROS_GLB=<bos_*_tripo.glb> python gestes_geants.py <BS_Packs/Saved/reciblage/<id>> <clips.json> <chiffres.json>
 Les temps viennent du jeu (bosses.json) : préparations mortier 0,9 s, jet 3 s, ponte 0,7 s, aspiration 1,4 s ; le coup part à l'image 0 de attack_*.
@@ -238,6 +240,146 @@ def mere(k):
     k.finish("de la Mère-Crachat, animés à la main", "tools/heros/gestes_geants.py", *sys.argv[2:4])
 
 
+ARMS = {"up_L": 1, "up_R": -1, "low_L": 1, "low_R": -1}
+
+
+def late(v, seconds):
+    """La même courbe, en retard."""
+    t = np.arange(len(v)) / FPS
+    return np.interp(t - seconds, t, v)
+
+
+class Star(Forge):
+    """Corps flottant, quatre bras d'un os à lame, une fleur de dix pétales, un anneau à quatre lunes, un poids au bout de sa chaîne."""
+    def __init__(self, folder):
+        super().__init__(folder)
+        m = self.m
+        self.rest = {b: v[:1] for b, v in m.model_clip("idle")[1].items()}
+        self.here = m.world(self.rest, self.rest)
+        self.frame = self.here["root"][:1, 3:]
+
+    def pose(self, n, rise=0, x=0, y=0, pitch=0, roll=0, twist=0, arms=None, blades=None, open=0, flower=0, ring=0, tip=(0, 0), chain=(0, 0), heavy=True, loop=False, shake=None):
+        """arms : {bras: (levée, vers l'avant)} en degrés ; blades : {bras: torsion de la lame} ; open : pétales ouverts ; ring : tour de l'anneau ; tip : anneau penché (avant, côté) ;
+        chain : angle du poids (avant, côté) ; heavy : le poids traîne derrière le corps par son inertie."""
+        m, tracks = self.m, {b: np.repeat(v, n, 0) for b, v in self.rest.items()}
+        t = np.arange(n) / FPS
+        rise, x, y, pitch, roll, twist, open, flower, ring = (chan(n, v) for v in (rise, x, y, pitch, roll, twist, open, flower, ring))
+        if shake is not None:
+            size = chan(n, shake[0])
+            roll, pitch = roll + size * np.sin(2 * np.pi * shake[1] * t), pitch + 0.7 * size * np.sin(2 * np.pi * shake[1] * 1.3 * t + 1)
+        tracks["hover"][:, :3] += turn(np.repeat(inv(self.frame), n, 0), np.stack([x, y, rise], 1))
+        for axis, deg in ((SIDE, pitch), (ROLL, roll), (SPIN, twist)):
+            tracks = self.bend(tracks, "hover", axis, deg)
+        for name, side in ARMS.items():
+            up, ahead = (arms or {}).get(name, (0, 0))
+            tracks = self.bend(self.bend(tracks, "arm_" + name, ROLL, -side * chan(n, up)), "arm_" + name, SPIN, side * chan(n, ahead))
+            blade = m.world(tracks, tracks)["plate_" + name][:, :3] - m.world(tracks, tracks)["arm_" + name][:, :3]
+            deg = np.radians(chan(n, (blades or {}).get(name, 0)))[:, None] / 2
+            own = np.concatenate([unit(blade) * np.sin(deg), np.cos(deg)], 1)
+            dst = m.world(tracks, tracks)
+            tracks["plate_" + name] = np.concatenate([tracks["plate_" + name][:, :3], smooth_signs(mul(inv(dst["arm_" + name][:, 3:]), mul(own, dst["plate_" + name][:, 3:])))], 1)
+        tracks = self.bend(tracks, "core", SPIN, flower)
+        for i in range(1, 11):
+            b = "petal_%d" % i
+            d = self.here[b][0, :3] - self.here["core"][0, :3]
+            out = np.array([-d[1], d[0], 0.0]) if np.hypot(d[0], d[1]) > 1.5 else np.array([1.0, 0, 0])
+            tracks = self.bend(tracks, b, unit(out), late(open, 0.012 * i) if not loop else open)
+        for axis, deg in ((SPIN, ring), (SIDE, tip[0]), (ROLL, tip[1])):
+            tracks = self.bend(tracks, "ring", axis, chan(n, deg))
+        ahead, side = (chan(n, v) for v in chain)
+        if heavy:                                                                                     # il reste vertical, puis rattrape le corps avec son propre élan
+            ahead = ahead - pitch + spring(y * 0.9 + pitch * 0.5, 42, 3.2, loop)
+            side = side - roll - spring(x * 0.9, 42, 3.2, loop)
+        for bone, share, wait in (("chain_1", 1.0, 0.0), ("chain_2", 0.35, 0.05)):
+            lag = lambda v: np.roll(v[:-1], int(wait * FPS))[np.r_[0:n - 1, 0]] if loop else late(v, wait)
+            tracks = self.bend(self.bend(tracks, bone, SIDE, -share * lag(ahead)), bone, ROLL, share * lag(side))
+        return tracks
+
+    def meet(self, tracks, head=0.0, tail=0.0):
+        n, begin = len(tracks["hover"]), self.ready["idle"][1]
+        for w, on in ((ramp(n, (0, 1), (head, 0)) if head else None, head), (ramp(n, ((n - 1) / FPS - tail, 0), ((n - 1) / FPS, 1)) if tail else None, tail)):
+            if on:
+                tracks = {b: between(v, np.repeat(begin[b][:1], n, 0), w) for b, v in tracks.items()}
+        return tracks
+
+
+def astrarique(k):
+    # Chaque bras a son heure : l'ordre du cadran, haut gauche, bas droit, haut droit, bas gauche
+    beat = {"up_L": 0.0, "low_R": 1.0, "up_R": 2.0, "low_L": 3.0}
+    wave = lambda a, size, ahead, gap=1.35: {b: (size * np.sin(a - gap * i), ahead * np.sin(a - gap * i - 0.9)) for b, i in beat.items()}
+    curl = lambda a, size, gap=1.35: {b: size * np.sin(a - gap * i - 1.5) for b, i in beat.items()}
+    add = lambda base, **more: {b: tuple(np.asarray(u) + np.asarray(v) for u, v in zip(base.get(b, (0, 0)), more.get(b, (0, 0)))) for b in ARMS}
+
+    n = frames(4.0)
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    tick = lambda turns, steps: 360 * turns * (np.floor(np.arange(n) / (n - 1) * steps) + np.clip((np.arange(n) / (n - 1) * steps % 1) / 0.28, 0, 1) ** 2 * (3 - 2 * np.clip((np.arange(n) / (n - 1) * steps % 1) / 0.28, 0, 1))) / steps
+    k.keep("idle", "à la main : quatre bras qui se répondent, l'anneau avance d'un cran comme une horloge", k.pose(n, rise=7 * np.sin(a), x=3 * np.sin(a + 1), roll=2 * np.sin(a + 0.6), pitch=1.5 * np.sin(2 * a), twist=5 * np.sin(a), arms=wave(a, 11, 10), blades=curl(a, 16), open=5 + 5 * np.sin(a - 0.8), ring=tick(0.25, 4), tip=(3 * np.sin(a), 3 * np.cos(a)), chain=(3 * np.sin(a), 4 * np.sin(a - 0.8)), loop=True), loop=True)
+
+    n = frames(1.4)
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    k.keep("move", "à la main : elle plane penchée, les bras rament l'un après l'autre", k.pose(n, rise=6 * np.sin(2 * a), pitch=13 + 2 * np.sin(2 * a + 1), roll=4 * np.sin(a), twist=5 * np.sin(a + 1), arms=add(wave(a, 17, 24), **{b: (-4, -16) for b in ARMS}), blades=curl(a, 26), open=-3 + 3 * np.sin(2 * a), ring=360 * 0.25 * np.arange(n) / (n - 1), tip=(-9 + 2 * np.sin(2 * a), 3 * np.sin(a)), chain=(-20 + 5 * np.sin(2 * a - 0.7), 6 * np.sin(a - 0.8)), loop=True), loop=True)
+
+    hit = frames(0.4)
+    k.keep("hit", "à la main : la fleur se referme d'un coup, chaque bras encaisse à son tour", k.meet(k.pose(hit, rise=[(0, 0), (0.07, -7), (0.3, 0)], y=[(0, 0), (0.06, -15), (0.3, 0)], pitch=[(0, 0), (0.06, -14), (0.2, 5), (0.36, 0)], roll=[(0, 0), (0.07, 8), (0.22, -4), (0.36, 0)], open=[(0, 5), (0.06, -13), (0.2, 12), (0.36, 5)],
+           arms={b: ([(0, 0), (0.05 + 0.02 * i, 26), (0.2 + 0.02 * i, -8), (0.37, 0)], [(0, 0), (0.06 + 0.02 * i, 20), (0.37, 0)]) for b, i in beat.items()}, tip=([(0, 0), (0.07, 17), (0.22, -6), (0.38, 0)], [(0, 0), (0.07, -12), (0.24, 5), (0.38, 0)])), head=0.02, tail=0.08))
+
+    # Arrivée : bouton fermé, bras plaqués ; elle éclôt, un bras après l'autre, puis tout claque en croix
+    n = frames(2.2)
+    k.keep("intro", "à la main : elle éclôt, un bras après l'autre", k.meet(k.pose(n, rise=[(0, -34), (0.5, -28), (1.3, 22), (1.5, 15), (2.0, 2)], twist=[(0, 130), (1.25, 0)], open=[(0, -17), (0.6, -14), (1.2, -18), (1.38, 42), (1.7, 32), (2.1, 6)], arms={b: ([(0, -52), (0.45 + 0.2 * i, -54), (0.62 + 0.2 * i, 34), (1.28, 12), (1.42, 44), (1.75, 34), (2.1, 0)], [(0, 34), (0.45 + 0.2 * i, 34), (0.66 + 0.2 * i, -22), (1.42, -8), (2.1, 0)]) for b, i in beat.items()},
+           blades={b: [(0, 70), (0.45 + 0.2 * i, 70), (0.7 + 0.2 * i, 0)] for b, i in beat.items()}, ring=[(0, -200), (1.4, 0), (2.2, 0)], tip=([(0, 30), (1.3, -12), (1.5, 6), (2.0, 0)], [(0, -24), (1.3, 0)]), shake=([(1.34, 0), (1.42, 2.5), (1.9, 0)], 15)), tail=0.25))
+
+    n = frames(1.5)
+    k.keep("phase", "à la main : elle se contracte, puis la fleur explose", k.meet(k.pose(n, rise=[(0, 0), (0.45, -24), (0.56, -26), (0.72, 34), (1.1, 28), (1.45, 2)], twist=[(0, 0), (0.55, -60), (0.74, 30), (1.4, 0)], open=[(0, 5), (0.5, -19), (0.58, -19), (0.72, 58), (1.1, 48), (1.42, 6)], arms={b: ([(0, 0), (0.3 + 0.05 * i, -46), (0.58, -50), (0.72 + 0.03 * i, 62), (1.1 + 0.05 * i, 50), (1.45, 0)], [(0, 0), (0.4, 44), (0.58, 46), (0.74 + 0.03 * i, -26), (1.45, 0)]) for b, i in beat.items()},
+           blades={b: [(0, 0), (0.5, 60), (0.58, 60), (0.76, -20), (1.4, 0)] for b in ARMS}, ring=[(0, 0), (0.56, 90), (1.45, 450)], tip=([(0, 0), (0.56, 16), (0.74, -20), (1.4, 0)], 0), shake=([(0.1, 0), (0.55, 2.5), (0.74, 4), (1.2, 0)], 17)), head=0.05, tail=0.15))
+
+    n = frames(2.0)
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    limp = {"up_L": (-38, 14), "up_R": (-20, -10), "low_L": (-10, 20), "low_R": (-26, -6)}
+    k.keep("stunned", "à la main : fleur béante, bras morts, l'anneau déraille", k.pose(n, rise=-24 + 3 * np.sin(2 * a), x=6 * np.sin(a), roll=11 * np.sin(a), pitch=9 + 3 * np.sin(2 * a), twist=7 * np.sin(a + 1), open=54 + 5 * np.sin(2 * a), arms=add(wave(a, 9, 7), **limp), blades={b: 24 + 10 * np.sin(a - i) for b, i in beat.items()}, ring=0, tip=(20 * np.sin(a), 20 * np.cos(a)), chain=(8 * np.sin(a), 15 * np.sin(a - 0.9)), loop=True), loop=True)
+    n = frames(1.7)
+    k.keep("recover", "à la main : elle se rassemble, bras après bras", k.meet(k.pose(n, rise=[(0, -12), (0.4, -18), (1.2, 4), (1.6, 0)], pitch=[(0, 6), (0.4, 11), (1.2, -3), (1.6, 0)], open=[(0, 20), (0.5, 34), (1.2, 2), (1.6, 5)], arms={b: ([(0, -18), (0.4, -30), (0.75 + 0.14 * i, -28), (0.95 + 0.14 * i, 12), (1.6, 0)], [(0, 8), (0.6, 14), (1.55, 0)]) for b, i in beat.items()}, blades={b: [(0, 14), (0.7 + 0.14 * i, 24), (1.0 + 0.14 * i, 0)] for b, i in beat.items()}, tip=([(0, 8), (0.5, 15), (1.3, 0)], [(0, 0), (0.5, -12), (1.3, 0)])), tail=0.2))
+
+    # Mort : elle se brise à 1,3 s (éclats du jeu). Elle monte en se débattant, chaque bras casse, tout se fige, puis s'ouvre
+    n = frames(2.6)
+    k.keep("death", "à la main : bras qui cassent l'un après l'autre, elle monte, se fige, éclate", k.meet(k.pose(n, rise=[(0, 0), (0.12, -14), (1.12, 46), (1.26, 50), (1.36, 42), (1.9, -58), (2.0, -50), (2.14, -60)], roll=[(0, 0), (0.15, -13), (0.4, 15), (0.66, -12), (0.92, 9), (1.15, 0), (1.9, 26), (2.1, 32)], pitch=[(0, 0), (0.15, -14), (0.5, 10), (1.1, -8), (1.28, -10), (1.9, 16), (2.1, 20)], twist=[(0, 0), (1.2, 150), (1.9, 175)], open=[(0, 5), (0.15, -12), (0.5, 20), (1.05, -14), (1.24, -18), (1.33, 66), (2.0, 62)],
+           arms={b: ([(0, 0), (0.15 + 0.2 * i, 30), (0.24 + 0.2 * i, -46), (0.34 + 0.2 * i, -34), (1.1, -30), (1.28, -36), (1.36, 48), (1.9, -30), (2.1, -36)], [(0, 0), (0.24 + 0.2 * i, 34), (1.2, 30), (1.36, -30), (1.9, 10)]) for b, i in beat.items()}, blades={b: [(0, 0), (0.24 + 0.2 * i, 70), (1.3, 76), (1.5, 20)] for b, i in beat.items()}, ring=[(0, 0), (1.25, 620), (1.7, 680)],
+           tip=([(0, 0), (0.3, 24), (0.6, -22), (1.0, 14), (1.25, 0), (1.9, 46)], [(0, 0), (0.4, -26), (0.8, 20), (1.25, 0), (1.9, -24)]), shake=([(0, 2), (1.0, 3.5), (1.26, 5), (1.34, 1), (1.6, 0)], 18)), head=0.05))
+
+    # Orbites (0,8 s) : les bras arment en cascade comme des aiguilles, puis moulinent tant que les lunes tournent
+    n = frames(0.8)
+    k.keep("windup_orbits", "à la main : les bras arment en cascade, l'anneau part à rebours", k.meet(k.pose(n, rise=[(0, 0), (0.16, -9), (0.6, 5), (0.8, 7)], twist=[(0, 0), (0.62, -24), (0.8, -28)], pitch=[(0, 0), (0.16, 5), (0.6, -4), (0.8, -5)], open=[(0, 5), (0.16, -7), (0.6, 18), (0.8, 22)], arms={b: ([(0, 0), (0.07 + 0.08 * i, -12), (0.30 + 0.08 * i, 24), (0.8, 27)], [(0, 0), (0.10 + 0.08 * i, 8), (0.34 + 0.08 * i, -18), (0.8, -22)]) for b, i in beat.items()},
+           blades={b: [(0.1 + 0.08 * i, 0), (0.36 + 0.08 * i, -34), (0.8, -38)] for b, i in beat.items()}, ring=[(0, 0), (0.1, 0), (0.66, -80), (0.8, -84)], tip=([(0, 0), (0.6, -7), (0.8, -8)], 0), shake=([(0.45, 0), (0.8, 1.4)], 16)), head=0.05))
+    n = frames(1.2)
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    k.keep("attack_orbits", "à la main : elle valse, les quatre bras fauchent l'un après l'autre", k.pose(n, rise=6 + 4 * np.sin(2 * a), roll=6 * np.sin(a), pitch=5 * np.cos(a), twist=11 * np.sin(a), open=20 + 7 * np.sin(2 * a), arms=add(wave(a, 27, 32, np.pi / 2), **{b: (14, 0) for b in ARMS}), blades=curl(a, 42, np.pi / 2), ring=360 * np.arange(n) / (n - 1), tip=(8 * np.sin(a + 0.5), 8 * np.cos(a + 0.5)), chain=(15 * np.cos(a - 0.5), 15 * np.sin(a - 0.5)), loop=True), loop=True, impact=0.0)
+
+    # Balancier : la préparation du jeu part de l'attente ; ici le clip de secours et la frappe (0,25 s par passage) : tout le corps lance le poids
+    n = frames(0.7)
+    k.keep("windup_pendulum", "à la main : tout le corps recule pour lancer le poids", k.meet(k.pose(n, rise=[(0, 0), (0.7, 8)], roll=[(0, 0), (0.15, 6), (0.6, -20), (0.7, -22)], x=[(0, 0), (0.15, -5), (0.6, 16), (0.7, 18)], open=[(0, 5), (0.7, 12)], chain=(0, [(0, 0), (0.15, -16), (0.55, 58), (0.7, 62)]), arms={b: ([(0, 0), (0.2 + 0.05 * i, -12), (0.55 + 0.03 * i, 22 * ARMS[b] * -1 + 8), (0.7, 24 * ARMS[b] * -1 + 8)], 0) for b, i in beat.items()}, heavy=False), head=0.05))
+    n = frames(1.0)
+    a = 2 * np.pi * np.arange(n) / (n - 1)
+    swing = np.cos(a)
+    k.keep("attack_pendulum", "à la main : le poids fauche, le corps part à l'opposé", k.pose(n, rise=7 - 7 * np.cos(2 * a), x=15 * swing, roll=-17 * np.cos(a + 0.35), pitch=4 * np.sin(2 * a), open=10 + 6 * np.cos(2 * a), chain=(8 * np.sin(2 * a), 68 * swing), arms={b: (8 - ARMS[b] * 26 * np.cos(a - 0.35 * (i % 2) - 0.3), 15 * np.sin(a - 0.5 * i)) for b, i in beat.items()}, blades=curl(a, 24, 0.9), ring=90 * np.arange(n) / (n - 1), tip=(0, 12 * np.cos(a - 0.4)), heavy=False, loop=True), loop=True, impact=0.0)
+
+    # Alignement (1,2 s) : tout se fige cran après cran sur un seul axe, puis la fleur s'ouvre d'un coup quand le rayon part
+    n = frames(1.2)
+    k.keep("windup_alignment", "à la main : quatre crans, un bras par cran, puis plus rien ne bouge", k.meet(k.pose(n, rise=[(0, 0), (0.15, -12), (0.8, 10), (1.2, 14)], twist=[(0, 0), (0.2, 14), (0.85, 0)], pitch=[(0, 0), (0.2, 6), (0.85, -3), (1.2, -4)], open=[(0, 5), (0.3, -6), (0.85, -15), (1.2, -20)], arms={b: ([(0, 0), (0.12 + 0.17 * i, 12), (0.22 + 0.17 * i, -17), (0.28 + 0.17 * i, -10), (1.2, -12)], [(0.12 + 0.17 * i, 0), (0.24 + 0.17 * i, 10), (1.2, 12)]) for b, i in beat.items()},
+           blades={b: [(0.12 + 0.17 * i, 0), (0.24 + 0.17 * i, 26), (1.2, 28)] for b, i in beat.items()}, ring=[(0, 0)] + [q for i in range(4) for q in ((0.14 + 0.17 * i, 22.5 * i), (0.22 + 0.17 * i, 22.5 * (i + 1)))] + [(1.2, 90)], shake=([(0.75, 0), (1.2, 2.2)], 19)), head=0.05))
+    n = frames(1.4)
+    k.keep("attack_alignment", "à la main : la fleur s'ouvre, le recul la soulève", k.meet(k.pose(n, rise=[(0, 14), (0.05, -16), (0.16, 4), (0.6, 10), (1.0, -8), (1.35, 0)], y=[(0, 0), (0.06, -30), (0.6, -24), (1.1, 0)], pitch=[(0, -4), (0.06, -19), (0.2, -12), (0.6, -14), (0.95, 9), (1.3, 0)], open=[(0, -20), (0.05, 50), (0.14, 38), (0.6, 44), (0.95, 12), (1.3, 5)], arms={b: ([(0, -12), (0.08 + 0.02 * i, 50), (0.18 + 0.02 * i, 46), (0.62, 52), (0.78 + 0.09 * i, -24), (1.35, 0)], [(0, 12), (0.07 + 0.02 * i, -36), (0.62, -30), (0.85 + 0.08 * i, 14), (1.35, 0)]) for b, i in beat.items()},
+           blades={b: [(0, 28), (0.08, 0), (1.3, 0)] for b in ARMS}, ring=[(0, 90), (0.6, 400), (1.3, 450)], tip=([(0, 0), (0.07, 22), (0.6, 16), (1.1, 0)], 0), shake=([(0, 4), (0.6, 3), (0.9, 0)], 20)), tail=0.2), impact=0.0)
+
+    # Cadran (1 s) : deux aiguilles avancent par à-coups, puis les quatre lames s'abattent l'une après l'autre comme l'heure qui sonne
+    n = frames(1.0)
+    jolt = lambda top, *at: [(0, 0)] + [q for i, s in enumerate(at) for q in ((s, top * i / len(at)), (s + 0.07, top * (i + 1.12) / len(at)), (s + 0.12, top * (i + 1) / len(at)))] + [(1.0, top)]
+    k.keep("windup_dial", "à la main : les aiguilles avancent par à-coups", k.meet(k.pose(n, rise=[(0, 0), (0.14, -8), (0.8, 8), (1.0, 11)], twist=jolt(-20, 0.16, 0.38, 0.60), open=[(0, 5), (0.8, 20), (1.0, 26)], arms={"up_L": (jolt(25, 0.16, 0.38, 0.60), jolt(-14, 0.16, 0.38, 0.60)), "low_R": (jolt(20, 0.22, 0.44, 0.66), jolt(-10, 0.22, 0.44, 0.66)), "up_R": (jolt(28, 0.28, 0.50, 0.72), 0), "low_L": (jolt(18, 0.34, 0.56, 0.78), 0)},
+           blades={b: jolt(36, 0.16 + 0.06 * i, 0.38 + 0.06 * i, 0.60 + 0.06 * i) for b, i in beat.items()}, ring=jolt(-90, 0.16, 0.38, 0.60), shake=([(0.7, 0), (1.0, 1.8)], 17)), head=0.05))
+    n = frames(1.3)
+    k.keep("attack_dial", "à la main : les quatre lames s'abattent l'une après l'autre", k.meet(k.pose(n, rise=[(0, 11), (0.07, -20), (0.16, -8), (0.3, -20), (0.55, -10), (1.2, 0)], twist=[(0, -20), (0.4, 62), (0.6, 54), (1.25, 0)], pitch=[(0, 0), (0.07, 20), (0.3, 12), (0.6, 5), (1.2, 0)], roll=[(0, 0), (0.07, -9), (0.16, 9), (0.26, -8), (0.36, 6), (0.6, 0)], open=[(0, 26), (0.07, -12), (0.3, 20), (0.7, 10), (1.2, 5)],
+           arms={b: ([(0, 27), (0.085 * i + 0.001, 27 + 5 * i), (0.10 + 0.085 * i, -50), (0.19 + 0.085 * i, -36), (0.68 + 0.06 * i, -30), (1.25, 0)], [(0, -12), (0.085 * i + 0.001, -12 - 4 * i), (0.11 + 0.085 * i, 50), (0.7 + 0.06 * i, 34), (1.25, 0)]) for b, i in beat.items()}, blades={b: [(0, 36), (0.08 + 0.085 * i, -32), (0.7, -24), (1.2, 0)] for b, i in beat.items()}, ring=[(0, -90), (0.42, 180), (1.2, 270)], shake=([(0, 3), (0.5, 1.5), (0.8, 0)], 18)), tail=0.2), impact=0.0)
+    k.finish("de l'Astrarique, animés à la main", "tools/heros/gestes_geants.py", *sys.argv[2:4])
+
+
 if __name__ == "__main__":
     who = os.path.basename(os.path.normpath(sys.argv[1]))
-    {"mere_crachat": lambda: mere(Beast(sys.argv[1]))}[who]()
+    {"mere_crachat": lambda: mere(Beast(sys.argv[1])), "astrarique": lambda: astrarique(Star(sys.argv[1]))}[who]()

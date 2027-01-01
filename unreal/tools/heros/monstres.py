@@ -55,7 +55,7 @@ class Monster(Pack):
         for bone, points in self.under.items():
             keys = dst[bone]
             out.append(np.min([keys[:, 2] + turn(keys[:, 3:], np.repeat(p[None], len(keys), 0))[:, 2] for p in points[:: max(len(points) // 24, 1)]], 0))
-        return np.stack(out)
+        return np.stack(out) if out else np.zeros((1, len(next(iter(dst.values())))))      # monstre sans pied (Astrarique)
 
     def raw(self, name):
         data, _, dst = self.clip(name)
