@@ -14,6 +14,7 @@ FPS = 30
 OUT, WHO = os.environ["BS_FILM_SORTIE"], os.environ["BS_FILM_ENNEMI"]
 WATCH, SPAN, AFTER = (float(os.environ.get("BS_FILM_" + k) or d) for k, d in (("REGARDE", 8), ("DUREE", 24), ("APRES", 3)))
 BOSS = WHO in ("contremaitre", "mere_crachat", "grand_recycleur", "astrarique")
+SIDE = float(os.environ.get("BS_FILM_COTE") or (0 if BOSS else 44))        # la vue est tournée d'autant : sinon le héros cache l'ennemi ; un boss a déjà son cadrage
 PACK = "/Game/BestSlayer/AnimationsParagon/%s/" % WHO
 LIB, SYS = unreal.GameplayStatics, unreal.SystemLibrary
 
@@ -87,18 +88,21 @@ class Scene:
         way = (self.foe.get_actor_location() - self.hero.get_actor_location()) if live else None
         if way:
             self.yaw += max(-8.0, min(8.0, (way.rotator().yaw - self.yaw + 180) % 360 - 180))
-        self.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=self.pc.get_control_rotation().pitch, yaw=self.yaw))
+        self.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=self.pc.get_control_rotation().pitch, yaw=self.yaw + SIDE))
         self.combat.set_aim_yaw(self.yaw)
-        strike, near = now >= WATCH and not gone, way is not None and way.length_2d() < (420 if BOSS else 210)
+        strike, near = now >= WATCH and not gone, way is not None and (way.x ** 2 + way.y ** 2) ** 0.5 < (420 if BOSS else 210)
         self.combat.set_move_input(unreal.Rotator(roll=0, pitch=0, yaw=self.yaw).get_forward_vector() if strike and not near else unreal.Vector())
         self.press += 1
         if strike and near and self.press % 3 == 0:
             self.combat.press_attack()
         if live and self.show:
             body = self.foe.get_component_by_class(unreal.SkeletalMeshComponent)
-            self.log.append({"t": round(now, 3), "geste": self.show.get_playing_clip(), "phase": str(self.foe.get_boss_state() if BOSS else self.foe.get_phase()).split(".")[-1].split(":")[0],
+            here = self.foe.get_actor_location()
+            spot = self.pc.project_world_location_to_screen(here, False)
+            spot = spot[-1] if isinstance(spot, tuple) else spot
+            self.log.append({"ecran": [round(spot.x), round(spot.y)] if spot else None, "t": round(now, 3), "geste": self.show.get_playing_clip(), "phase": str(self.foe.get_boss_state() if BOSS else self.foe.get_phase()).split(".")[-1].split(":")[0],
                              "attaque": str(self.foe.get_current_attack()) if BOSS else "", "annonce": round(self.foe.get_windup_amount() if BOSS else self.foe.get_telegraph_amount(), 3),
-                             "pv": round(self.foe.get_health()), "loin": round(way.length_2d()), "corps": body.get_name() if body else ""})
+                             "pv": round(self.foe.get_health()), "loin": round((way.x ** 2 + way.y ** 2) ** 0.5), "corps": body.get_name() if body else ""})
         SYS.execute_console_command(self.world, "shot")
         self.clock += 1
         if self.clock >= SPAN * FPS or self.dead is not None and now > self.dead + AFTER:

@@ -15,7 +15,7 @@
   },
   "attack": {
    "meta": {
-    "impact": 0.15
+    "impact": 0.0
    },
    "loop": false
   },

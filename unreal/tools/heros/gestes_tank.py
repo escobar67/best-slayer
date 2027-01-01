@@ -1,7 +1,7 @@
 """Gestes du Tank, pris à Steel (Paragon) : composition, en Python ordinaire.
 
   BS_HEROS_GLB=<enm_tank_tripo_rig.glb> python gestes_tank.py <BS_Packs/Saved/reciblage/tank> <clips_tank.json> <chiffres.json>
-Les temps viennent du jeu (enemies.json > tank) : annonce 0,8 s (le jeu étire `attack_windup`), coup à 0,15 s d'`attack`, reprise 1,0 s.
+Les temps viennent du jeu (enemies.json > tank) : annonce 0,8 s (le jeu étire `attack_windup`), coup au début d'`attack`, reprise 1,0 s.
 Repère : composant d'Unreal, cm, face à +Y, gauche +X. Aucun geste de pack n'entre dans le dépôt (licence Unreal).
 """
 import sys
@@ -11,6 +11,7 @@ import numpy as np
 from controler_packs import FPS, between, part, ramp, sample
 from monstres import Forge
 
+DROP = 9         # images de la chute du coup, dans l'annonce
 SIDE, SPIN, ROLL = (-1, 0, 0), (0, 0, 1), (0, 1, 0)
 
 
@@ -39,7 +40,7 @@ def bake(folder, out_json, notes):
 
     # Annonce : il se tasse, lève bouclier et poing, puis tremble au sommet
     top = {b: v for b, v in sample(take("Steel_Ability_GroundSmash_End"), [0.0]).items()}
-    n = 48
+    n = n_wind = 48
     stand = {b: np.repeat(v[:1], n + 1, 0) for b, v in idle.items()}
     high = {b: np.repeat(v, n + 1, 0) for b, v in top.items()}
     w = ramp(n + 1, (0.10, 0), (0.50, 1))
@@ -48,7 +49,6 @@ def bake(folder, out_json, notes):
     wind = bend(wind, "torso", SIDE, 14 * sink - ramp(n + 1, (0.3, 0), (0.55, 8), (0.8, 13)))
     shake = ramp(n + 1, (0.5, 0), (0.62, 1)) * np.sin(np.arange(n + 1) / FPS * 2 * np.pi * 11)
     wind = bend(wind, "torso", ROLL, 1.0 * shake)
-    k.keep("attack_windup", "Steel_Ability_GroundSmash_End, pose levée, jambes de l'attente", k.ground(wind))
 
     # Coup : tout le poids tombe ; écrasement à 0,15 s, tenu, puis il se relève lentement
     slam = part(take("Steel_Ability_GroundSmash_End"), [(0, 0), (0.05, 0.02), (0.15, 0.16), (0.24, 0.24), (0.58, 0.52), (1.17, 0.80)])
@@ -66,7 +66,13 @@ def bake(folder, out_json, notes):
             slam[bone] = between(slam[bone], np.repeat(idle[bone][:1], n, 0), 0.75 * stay)
     end = guard(n)
     slam = {b: between(v, end[b], ramp(n, (0.66, 0), (1.15, 1))) for b, v in slam.items()}
-    k.keep("attack", "Steel_Ability_GroundSmash_End, écrasement à 0,15 s", k.ground(slam), impact=0.15)
+    # Le jeu blesse à la fin de l'annonce (vu en jeu : le sol éclatait bras encore levés) : la chute du coup tient dans ses
+    # dernières images, l'écrasement tombe avec les dégâts. L'annonce garde sa durée, sa tenue est plus courte d'autant
+    wind = sample(((len(wind["hips"]) - 1) / FPS, wind), np.linspace(0, 1, n_wind - DROP + 1) * (n_wind / FPS), False)
+    wind = {b: np.concatenate([v[:-1], slam[b][:DROP + 1]]) for b, v in wind.items()}
+    slam = {b: v[DROP:] for b, v in slam.items()}
+    k.keep("attack_windup", "Steel_Ability_GroundSmash_End, pose levée, jambes de l'attente, puis la chute", k.ground(wind))
+    k.keep("attack", "Steel_Ability_GroundSmash_End, écrasement au début", k.ground(slam), impact=0.0)
 
     # Bouclier levé : il s'ancre derrière
     block = {b: np.repeat(v[:1], 27, 0) for b, v in take("Steel_Ability_Block_Idle")[1].items()}
