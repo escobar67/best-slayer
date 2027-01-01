@@ -40,10 +40,18 @@ struct BESTSLAYER_API FBSBodyPostureConfig
 	TArray<FVector> TurnDeg;
 	/** Bassin : droite, avant, haut (m). */
 	FVector ShiftM = FVector::ZeroVector;
+	/** Par jambe, dans l'ordre de `legs` : le pied s'écarte à droite et en avant (m), talon levé (degrés) ; il reste au sol. Vide : les appuis du clip. */
+	TArray<FVector> Feet;
+	/** Genoux ouverts vers le dehors et vers le haut (longueurs de jambe) : un corps très bas ne les enfonce pas dans le sol. */
+	FVector2D KneesLegs = FVector2D(0.0, 0.0);
+	/** Corps repoussé sous cette tenue : un pied posé traîne au plus à cette distance (longueurs de jambe) ; négatif : il tient, puis fait un pas. */
+	float DragLegs = -1.f;
 	/** Montée et retour (s) ; tremblement du bassin (degrés). */
 	float InS = 0.08f;
 	float OutS = 0.2f;
 	float ShakeDeg = 0.f;
+	/** La tenue retombe d'elle-même après ce temps (s) au plus fort, même si son état dure ; négatif : tenue jusqu'au bout. */
+	float HoldS = -1.f;
 };
 
 /** Réglages d'un personnage : `animation.json > body_motion > defaults`, puis `profiles > <id>` par-dessus. */
@@ -66,6 +74,14 @@ struct BESTSLAYER_API FBSBodyConfig
 	TArray<FPaw> Paws;
 	/** Dans l'ordre de EBSBodyPosture ; sans os ni décalage : rien. */
 	TArray<FBSBodyPostureConfig> Postures;
+	/** Pièces qui pendent et se posent au sol sous une tenue : une boule de rayon RadiusM, à AlongM du début de l'os sur son axe, ne s'enfonce pas. */
+	struct FRest
+	{
+		FString Bone;
+		float AlongM = 0.f;
+		float RadiusM = 0.f;
+	};
+	TArray<FRest> Floor;
 	/** Clip joué sous la tenue de la deuxième attaque, à la place de attack_windup et attack ; vide : inchangé. */
 	FString LateWindupClip;
 	FString LateStrikeClip;
@@ -173,6 +189,8 @@ struct BESTSLAYER_API FBSBodyInput
 	FVector Velocity = FVector::ZeroVector;
 	/** Part voulue de chaque tenue. */
 	float Postures[static_cast<int32>(EBSBodyPosture::Count)] = {};
+	/** Sens du coup du sursaut (monde) ; nul : pris de face. */
+	FVector FlinchPush = FVector::ZeroVector;
 	bool bGround = true;
 	/** Geste de riposte en cours : les pieds gardent leurs appuis, quels que soient les pas du clip emprunté. */
 	bool bStance = false;
@@ -246,6 +264,10 @@ private:
 		FBSPoseQuat StandRot;
 		double Stance = 0.0;
 		double Held = 1.0;
+		/** Écart demandé par les tenues (droite, avant : m ; talon levé : degrés), par-dessus l'appui. */
+		FVector Spread = FVector::ZeroVector;
+		/** Sens ajouté au genou par les tenues (repère du modèle). */
+		FVector KneeAim = FVector::ZeroVector;
 	};
 
 	/** Écart d'un os laissé par un changement de clip. */
@@ -304,7 +326,12 @@ private:
 	TArray<FPaw> Paws;
 	/** Os de chaque tenue, dans l'ordre de ses réglages (−1 : absent de ce corps). */
 	TArray<TArray<int32>> PostureBones;
+	TArray<int32> FloorBones;
+	/** Distance au plus (longueurs de jambe) où un pied traîne sous une tenue qui repousse le corps ; négatif : aucune. */
+	double DragLegs = -1.0;
 	double PostureNow[static_cast<int32>(EBSBodyPosture::Count)] = {};
+	/** Temps passé au plus fort d'une tenue qui retombe d'elle-même. */
+	double PostureHeld[static_cast<int32>(EBSBodyPosture::Count)] = {};
 	double ShakeS = 0.0;
 
 	bool bStarted = false;
