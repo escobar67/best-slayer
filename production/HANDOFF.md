@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-02, nuit (Claude, tâche de nuit, PR vers nyxdc1, posée sur la PR 601) : **écran de fin, boss final et cadrage du boss d'Unreal comparés au jeu Godot, 0 écart** (tests seulement, aucun fichier du jeu changé).
+  Module cloud `bilan_golden` (`BestSlayer.BilanGolden.*`), 2 990 cas écrits par Godot (`bilan_golden.golden.gd` → `Private/Tests/Golden/BSBilanGolden.h`) : pièce du kit de chaque étiquette de coup, « d'où viennent tes dégâts », objets décisifs
+  et sources compactes (vrai `hud.json > end_recap` lu par le catalogue des menus, vrais objets, plafonds variés), boss final tiré de la graine (même graine, même boss), champ, lacet, tangage et rattrapage de la caméra d'entrée du boss. Chaque famille vue rouge sur une valeur faussée.
+  Exprès non comparés : textes (libellés, nombres groupés, pourcentages : langue et typographie propres à chaque jeu) ; parts arrondies à 100 % d'Unreal (`Rounded`, propre à Unreal).
+  PC : `Automation RunTests BestSlayer.BilanGolden`.
 - 2027-01-01, nuit (Claude, tâche de nuit, PR vers nyxdc1) : **règles des kits des héros et des effets d'objets d'Unreal comparées au jeu Godot, 0 écart** (tests seulement, aucun fichier du jeu changé).
   Module cloud `kits_golden` (`BestSlayer.KitsGolden.*`), 2 388 cas écrits par Godot (`kits_golden.golden.gd` → `Private/Tests/Golden/BSKitsGolden.h`) : Acier résonant, Blindage réactif, Parade parfaite, charge et garde frontale (Brèche),
   recharge raccourcie, Second souffle, éventail des lames du Fantassin, Éventail de Sévère, éventails de tirs, recul du héros touché, onde tranchante, onde vitale, carapace, Égide, éventail de lames des objets. Chaque règle vue rouge sur une valeur faussée.
